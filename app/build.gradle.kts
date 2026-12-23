@@ -38,11 +38,23 @@ android {
     }
 }
 
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom("$projectDir/detekt.yml")
+    // Test sources are expected-value style; detekt covers production code only.
+    source.setFrom("src/main/kotlin")
+}
+
 dependencies {
+    implementation(project(":core:library"))
+    implementation(project(":core:playback"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
+    implementation(libs.media3.session)
+    implementation(libs.media3.common)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

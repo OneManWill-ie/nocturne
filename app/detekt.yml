@@ -1,0 +1,7 @@
+# App-module detekt tweaks on top of the default config.
+# Compose composables are PascalCase by convention — FunctionNaming must allow them.
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated:
+      - 'Composable'

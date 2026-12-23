@@ -23,6 +23,12 @@ android {
     }
 }
 
+detekt {
+    buildUponDefaultConfig = true
+    // Test sources are op-vector expected values; detekt covers production code only.
+    source.setFrom("src/main/kotlin")
+}
+
 dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

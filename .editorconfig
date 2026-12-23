@@ -1,0 +1,8 @@
+root = true
+
+[*.{kt,kts}]
+# PascalCase functions in this project are Compose composables.
+# detekt enforces function naming with a @Composable exemption (app/detekt.yml);
+# ktlint's ignore_annotated support does not reliably match Composable, so its
+# function-naming rule is disabled (detekt remains the strict gate).
+ktlint_standard_function-naming = disabled

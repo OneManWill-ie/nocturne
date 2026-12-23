@@ -36,7 +36,8 @@ detekt {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.room.runtime)
+    // Room runtime is API-visible: LibraryDatabase (a RoomDatabase) is part of this module's public surface
+    api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
