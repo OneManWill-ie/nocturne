@@ -1,0 +1,87 @@
+package dev.nocturne.library.tags
+
+/**
+ * Vorbis-comment key/value reading shared by FLAC (metadata block type 4)
+ * and Ogg (comment-header packet). Values are UTF-8 "KEY=value".
+ */
+@Suppress("MagicNumber", "TooManyFunctions", "ReturnCount") // byte-level format code: bounds checks return early
+object VorbisComments {
+    fun parse(packet: ByteArray): ParsedTags {
+        val builder = Builder()
+        var pos = 0
+
+        val vendorLen = u32Le(packet, pos)
+        pos += 4
+        if (vendorLen < 0 || pos + vendorLen > packet.size) return builder.build()
+        pos += vendorLen.toInt()
+
+        if (pos + 4 > packet.size) return builder.build()
+        val count = u32Le(packet, pos)
+        pos += 4
+
+        val repeats = if (count in 0..MAX_COMMENTS) count.toInt() else 0
+        repeat(repeats) {
+            if (pos + 4 > packet.size) return builder.build()
+            val len = u32Le(packet, pos)
+            pos += 4
+            if (len < 0 || pos + len > packet.size) return builder.build()
+            val entry = String(packet, pos, len.toInt(), Charsets.UTF_8)
+            pos += len.toInt()
+            builder.apply(entry.substringBefore('='), entry.substringAfter('=', ""))
+        }
+        return builder.build()
+    }
+
+    private const val MAX_COMMENTS = 1_000L
+
+    private fun u32Le(
+        b: ByteArray,
+        at: Int,
+    ): Long {
+        if (at + 4 > b.size) return -1L
+        return (b[at].toLong() and 0xFF) or
+            ((b[at + 1].toLong() and 0xFF) shl 8) or
+            ((b[at + 2].toLong() and 0xFF) shl 16) or
+            ((b[at + 3].toLong() and 0xFF) shl 24)
+    }
+
+    /** Maps one KEY/value pair onto the tag builder. */
+    internal class Builder {
+        private val fields = mutableMapOf<String, String>()
+
+        fun apply(
+            key: String,
+            value: String?,
+        ) {
+            if (key.isNotEmpty() && !value.isNullOrEmpty()) fields[key.uppercase()] = value
+        }
+
+        fun build(): ParsedTags {
+            fun db(k: String) = GainParse.parseDb(fields[k])
+
+            fun text(k: String): String? = fields[k]
+
+            fun int(k: String): Int? =
+                fields[k]?.let { v ->
+                    v.substringBefore('/').toIntOrNull() ?: v.take(4).filter { c -> c.isDigit() }.toIntOrNull()
+                }
+            val rating = fields["RATING"]?.trim()?.toIntOrNull()?.let(Ratings::vorbisToStars) ?: 0
+            return ParsedTags(
+                title = text("TITLE"),
+                artist = text("ARTIST"),
+                albumArtist = text("ALBUMARTIST") ?: text("ALBUM ARTIST"),
+                album = text("ALBUM"),
+                trackNumber = int("TRACKNUMBER"),
+                discNumber = int("DISCNUMBER"),
+                year = int("DATE") ?: int("YEAR"),
+                genre = text("GENRE"),
+                rgTrackGain = db("REPLAYGAIN_TRACK_GAIN"),
+                rgTrackPeak = db("REPLAYGAIN_TRACK_PEAK"),
+                rgAlbumGain = db("REPLAYGAIN_ALBUM_GAIN"),
+                rgAlbumPeak = db("REPLAYGAIN_ALBUM_PEAK"),
+                rgReferenceLoudness = db("REPLAYGAIN_REFERENCE_LOUDNESS"),
+                ratingStars = rating,
+            )
+        }
+    }
+}

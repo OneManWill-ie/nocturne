@@ -1,0 +1,169 @@
+package dev.nocturne.library.scan
+
+import dev.nocturne.library.db.TrackEntity
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.time.Instant
+
+class LibraryScannerTest {
+    private lateinit var dir: Path
+    private val store = InMemoryTrackStore()
+    private val scanner = LibraryScanner()
+
+    @Before
+    fun setUp() {
+        dir = Files.createTempDirectory("nocturne-scan")
+    }
+
+    @After
+    fun tearDown() {
+        dir.toFile().deleteRecursively()
+    }
+
+    private fun write(
+        name: String,
+        bytes: ByteArray,
+    ) {
+        Files.write(dir.resolve(name), bytes)
+    }
+
+    private fun touch(name: String) {
+        val file = dir.resolve(name)
+        Files.setLastModifiedTime(file, FileTime.from(Instant.now().plusSeconds(60)))
+    }
+
+    @Test
+    fun firstScanParsesAndStores() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            write("b.flac", flacFile("Song B"))
+            write("c.txt", "not audio".toByteArray())
+
+            val report = scanner.scan(dir, store)
+
+            assertEquals(2, report.filesSeen)
+            assertEquals(2, report.filesParsed)
+            assertEquals(0, report.filesUnchanged)
+            assertEquals(0, report.filesPruned)
+            assertTrue(report.errors.isEmpty())
+            assertEquals(2, store.count())
+
+            val a = store.byPath(dir.resolve("a.mp3").toString())!!
+            assertEquals("Song A", a.title)
+            assertEquals(3, a.rating)
+            val b = store.byPath(dir.resolve("b.flac").toString())!!
+            assertEquals("Song B", b.title)
+            assertEquals(4, b.rating)
+        }
+
+    @Test
+    fun rescanSkipsUnchangedFiles() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+
+            val report = scanner.scan(dir, store)
+
+            assertEquals(1, report.filesSeen)
+            assertEquals(0, report.filesParsed)
+            assertEquals(1, report.filesUnchanged)
+        }
+
+    @Test
+    fun changedFileReparsesAndTagRatingWins() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            assertEquals(3, store.byPath(dir.resolve("a.mp3").toString())!!.rating)
+
+            write("a.mp3", id3File("Song A", rating = 196))
+            touch("a.mp3")
+            val report = scanner.scan(dir, store)
+
+            assertEquals(1, report.filesParsed)
+            assertEquals(4, store.byPath(dir.resolve("a.mp3").toString())!!.rating)
+        }
+
+    @Test
+    fun vanishedFileIsPruned() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            write("b.flac", flacFile("Song B"))
+            scanner.scan(dir, store)
+            assertEquals(2, store.count())
+
+            Files.delete(dir.resolve("b.flac"))
+            val report = scanner.scan(dir, store)
+
+            assertEquals(1, report.filesPruned)
+            assertEquals(1, store.count())
+            assertEquals(null, store.byPath(dir.resolve("b.flac").toString()))
+        }
+
+    @Test
+    fun favoriteSurvivesRescan() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+
+            val a = store.byPath(dir.resolve("a.mp3").toString())!!
+            store.upsert(a.copy(favorite = true))
+
+            scanner.scan(dir, store)
+
+            assertTrue(store.byPath(dir.resolve("a.mp3").toString())!!.favorite)
+        }
+
+    // -- fixtures --------------------------------------------------------------
+
+    private fun id3File(
+        title: String,
+        rating: Int,
+    ): ByteArray {
+        val tag =
+            dev.nocturne.library.tags.Fixtures.Id3.tag(
+                listOf(
+                    dev.nocturne.library.tags.Fixtures.Id3.textFrame("TIT2", title),
+                    dev.nocturne.library.tags.Fixtures.Id3.popmFrame("noone@noone", rating),
+                ),
+            )
+        return tag + "audio-bytes".toByteArray() // ID3 tag followed by fake audio
+    }
+
+    private fun flacFile(title: String): ByteArray =
+        dev.nocturne.library.tags.Fixtures.flac(
+            listOf(
+                "TITLE" to title,
+                "RATING" to "80",
+            ),
+        )
+}
+
+/** In-memory [TrackStore] for scanner tests. */
+private class InMemoryTrackStore : TrackStore {
+    private val map = LinkedHashMap<String, TrackEntity>()
+    private var nextId = 1L
+
+    override suspend fun byPath(path: String): TrackEntity? = map[path]
+
+    override suspend fun upsert(track: TrackEntity) {
+        val existing = map[track.path]
+        val withId = if (existing != null) track.copy(id = existing.id) else track.copy(id = nextId++)
+        map[track.path] = withId
+    }
+
+    override suspend fun allPaths(): List<String> = map.keys.toList()
+
+    override suspend fun deleteByPaths(paths: List<String>) {
+        paths.forEach(map::remove)
+    }
+
+    override suspend fun count(): Int = map.size
+}

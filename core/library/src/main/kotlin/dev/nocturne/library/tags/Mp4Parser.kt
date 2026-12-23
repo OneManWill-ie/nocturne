@@ -1,0 +1,216 @@
+@file:Suppress("MagicNumber", "TooManyFunctions", "ReturnCount", "LongMethod", "ComplexMethod")
+
+package dev.nocturne.library.tags
+
+/**
+ * MP4/M4A: ftyp sniff + box walk to moov/udta/meta/ilst. Reads text atoms,
+ * trkn/disk/rtng, and ---- freeform atoms (ReplayGain). Tolerant of both
+ * the meta-under-udta and meta-under-moov layouts.
+ */
+object Mp4Parser {
+    private const val FTYP = "ftyp"
+    private const val MOOV = "moov"
+    private const val UDTA = "udta"
+    private const val META = "meta"
+    private const val ILST = "ilst"
+    private const val DATA = "data"
+    private const val NAME = "name"
+    private const val FREEFORM = "----"
+    private const val BOX_HEADER = 8L
+    private const val BOX_HEADER_64 = 16L
+    private const val META_SKIP = 4L // meta's version/flags before children
+    private const val DATA_PREFIX = 8 // data payload: 4 type + 4 locale, then value
+
+    private data class Box(val type: String, val start: Long, val childrenStart: Long, val end: Long)
+
+    fun parse(src: TagSource): ParsedTags {
+        if (src.length < 12L) return ParsedTags()
+        if (String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return ParsedTags()
+
+        val moov = findBox(src, 0, src.length, MOOV) ?: return ParsedTags()
+        val ilst = findIlst(src, moov) ?: return ParsedTags()
+
+        val builder = VorbisComments.Builder()
+        var ratingStars: Int? = null
+
+        forEachBox(src, ilst.childrenStart, ilst.end) { item ->
+            when (item.type) {
+                "\u00A9nam" -> builder.apply("TITLE", textData(src, item))
+                "\u00A9ART" -> builder.apply("ARTIST", textData(src, item))
+                "\u00A9alb" -> builder.apply("ALBUM", textData(src, item))
+                "aART" -> builder.apply("ALBUMARTIST", textData(src, item))
+                "\u00A9day" -> builder.apply("DATE", textData(src, item))
+                "\u00A9gen" -> builder.apply("GENRE", textData(src, item))
+                "trkn" -> builder.apply("TRACKNUMBER", u16At(valueData(src, item), 2))
+                "disk" -> builder.apply("DISCNUMBER", u16At(valueData(src, item), 2))
+                "rtng" -> ratingStars = ratingValue(valueData(src, item))
+                FREEFORM -> applyFreeform(builder, src, item)
+            }
+        }
+
+        val tags = builder.build()
+        return if (ratingStars != null) tags.copy(ratingStars = ratingStars ?: 0) else tags
+    }
+
+    // -- ilst item readers ------------------------------------------------------
+
+    private fun textData(
+        src: TagSource,
+        item: Box,
+    ): String {
+        val value = valueData(src, item) ?: return ""
+        return String(value, Charsets.UTF_8).substringBefore('\u0000').trim()
+    }
+
+    private fun valueData(
+        src: TagSource,
+        item: Box,
+    ): ByteArray? {
+        var dataBox: Box? = null
+        forEachBox(src, item.childrenStart, item.end) { child ->
+            if (child.type == DATA && dataBox == null) dataBox = child
+        }
+        val box = dataBox ?: return null
+        // data box: childrenStart points at its payload; payload = 4 type + 4 locale + value
+        val payloadStart = box.childrenStart
+        if (box.end - payloadStart <= DATA_PREFIX) return null
+        return src.read(payloadStart + DATA_PREFIX, (box.end - payloadStart - DATA_PREFIX).toInt())
+    }
+
+    private fun applyFreeform(
+        builder: VorbisComments.Builder,
+        src: TagSource,
+        item: Box,
+    ) {
+        var name: String? = null
+        var dataBox: Box? = null
+        forEachBox(src, item.childrenStart, item.end) { child ->
+            when (child.type) {
+                NAME -> {
+                    // name box: payload = 4 reserved + key text
+                    if (child.end - child.childrenStart > 4) {
+                        name =
+                            String(
+                                src.read(child.childrenStart + 4, (child.end - child.childrenStart - 4).toInt()),
+                                Charsets.UTF_8,
+                            )
+                    }
+                }
+                DATA -> if (dataBox == null) dataBox = child
+            }
+        }
+        val key = name?.trim()?.uppercase() ?: return
+        val box = dataBox ?: return
+        val payloadStart = box.childrenStart
+        if (box.end - payloadStart <= DATA_PREFIX) return
+        val value =
+            String(
+                src.read(payloadStart + DATA_PREFIX, (box.end - payloadStart - DATA_PREFIX).toInt()),
+                Charsets.UTF_8,
+            )
+        if (key.startsWith("REPLAYGAIN_") || key == "REPLAYGAIN_REFERENCE_LOUDNESS") {
+            builder.apply(key, value.substringBefore('\u0000').trim())
+        }
+    }
+
+    // -- box walking --------------------------------------------------------------
+
+    private fun findIlst(
+        src: TagSource,
+        moov: Box,
+    ): Box? {
+        val udta = findBox(src, moov.childrenStart, moov.end, UDTA)
+        if (udta != null) {
+            val meta = findBox(src, udta.childrenStart, udta.end, META)
+            if (meta != null) return findBox(src, meta.childrenStart + META_SKIP, meta.end, ILST)
+        }
+        val meta = findBox(src, moov.childrenStart, moov.end, META) ?: return null
+        return findBox(src, meta.childrenStart + META_SKIP, meta.end, ILST)
+    }
+
+    private fun findBox(
+        src: TagSource,
+        from: Long,
+        to: Long,
+        wanted: String,
+    ): Box? {
+        var found: Box? = null
+        forEachBox(src, from, to) { box ->
+            if (box.type == wanted && found == null) {
+                found = box
+            }
+        }
+        return found
+    }
+
+    private inline fun forEachBox(
+        src: TagSource,
+        from: Long,
+        to: Long,
+        block: (Box) -> Unit,
+    ) {
+        var pos = from
+        while (pos + BOX_HEADER <= to) {
+            val header = src.read(pos, BOX_HEADER.toInt())
+            val type = String(header, 4, 4, Charsets.ISO_8859_1)
+            var size = u32Be(header, 0)
+            var headerLen = BOX_HEADER
+            if (size == 1L) {
+                if (pos + BOX_HEADER_64 > to) return
+                val ext = src.read(pos + BOX_HEADER, 8)
+                size = u64Be(ext, 0)
+                headerLen = BOX_HEADER_64
+            } else if (size == 0L) {
+                size = to - pos
+            }
+            if (size < headerLen || pos + size > to) return
+            block(Box(type, pos, pos + headerLen, pos + size))
+            pos += size
+        }
+    }
+
+    // -- number helpers ---------------------------------------------------------
+
+    private fun u16At(
+        value: ByteArray?,
+        at: Int,
+    ): String? {
+        if (value == null || value.size < at + 2) return null
+        val v = ((value[at].toInt() and 0xFF) shl 8) or (value[at + 1].toInt() and 0xFF)
+        return if (v > 0) v.toString() else null
+    }
+
+    private fun ratingValue(value: ByteArray?): Int? {
+        if (value == null || value.isEmpty()) return null
+        val v =
+            when {
+                value.size >= 4 -> u32Be(value, value.size - 4).toInt()
+                value.size >= 2 -> u16AtTail(value)
+                else -> value[0].toInt() and 0xFF
+            }
+        return Ratings.mp4ToStars(v)
+    }
+
+    private fun u16AtTail(value: ByteArray): Int =
+        ((value[value.size - 2].toInt() and 0xFF) shl 8) or (value[value.size - 1].toInt() and 0xFF)
+
+    private fun u32Be(
+        b: ByteArray,
+        at: Int,
+    ): Long {
+        if (at + 4 > b.size) return -1L
+        return ((b[at].toLong() and 0xFF) shl 24) or
+            ((b[at + 1].toLong() and 0xFF) shl 16) or
+            ((b[at + 2].toLong() and 0xFF) shl 8) or
+            (b[at + 3].toLong() and 0xFF)
+    }
+
+    private fun u64Be(
+        b: ByteArray,
+        at: Int,
+    ): Long {
+        var out = 0L
+        for (i in 0 until 8) out = (out shl 8) or (b[at + i].toLong() and 0xFF)
+        return out
+    }
+}
