@@ -31,6 +31,7 @@ detekt {
 
 dependencies {
     implementation(project(":core:library"))
+    api(project(":core:dsp"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

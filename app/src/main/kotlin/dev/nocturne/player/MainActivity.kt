@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.RoomTrackStore
 import dev.nocturne.library.db.TrackEntity
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
         }
         buildController()
         observeTracks()
+        rereadTagsIfOutdated()
     }
 
     override fun onDestroy() {
@@ -100,6 +102,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val preferences get() = getSharedPreferences("library", MODE_PRIVATE)
+
+    private fun tagsOutdated() = preferences.getInt(TAGS_KEY, 0) < LibraryContract.TAGS_VERSION
+
+    private fun canReadMusic(): Boolean {
+        val state = ContextCompat.checkSelfPermission(this, audioPermission)
+        return state == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** A library scanned by an older parser is read again, once, in the background. */
+    private fun rereadTagsIfOutdated() {
+        if (!tagsOutdated()) return
+        lifecycleScope.launch {
+            val hasLibrary = withContext(Dispatchers.IO) { dao.count() > 0 }
+            if (hasLibrary && canReadMusic()) scan()
+        }
+    }
+
     private fun observeTracks() {
         lifecycleScope.launch {
             dao.observeAllByTitle().collect { tracksState.value = it }
@@ -113,15 +133,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { dao.setFavorite(track.id, favorite) }
     }
 
-    private fun requestPermissionAndScan() {
-        val permission =
+    private val audioPermission: String
+        get() =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Manifest.permission.READ_MEDIA_AUDIO
             } else {
                 Manifest.permission.READ_EXTERNAL_STORAGE
             }
-        val granted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        if (granted) scan() else permissionLauncher.launch(permission)
+
+    private fun requestPermissionAndScan() {
+        if (canReadMusic()) scan() else permissionLauncher.launch(audioPermission)
     }
 
     private fun scan() {
@@ -132,7 +153,8 @@ class MainActivity : ComponentActivity() {
             if (dir != null && dir.isDirectory) {
                 val database = LibraryDatabase.getInstance(applicationContext)
                 val store = RoomTrackStore.from(database)
-                LibraryScanner().scan(dir.toPath(), store)
+                LibraryScanner().scan(dir.toPath(), store, rereadAll = tagsOutdated())
+                preferences.edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
             }
             withContext(Dispatchers.Main) {
                 scanningState.value = false
@@ -140,3 +162,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private const val TAGS_KEY = "tags_version"

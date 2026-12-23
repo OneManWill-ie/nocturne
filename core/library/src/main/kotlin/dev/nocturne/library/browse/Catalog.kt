@@ -58,17 +58,22 @@ fun buildCatalog(
 /** Multi-value tags are stored joined with ';'. */
 fun tagValues(joined: String?): List<String> = joined.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty)
 
+/** Which album a track belongs to, or null if it names none. */
+fun albumKey(track: TrackEntity): String? {
+    val album = track.album?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    val owner = track.albumArtist?.takeIf(String::isNotBlank) ?: track.folder
+    return "${album.lowercase()}\u0000${owner.lowercase()}"
+}
+
 /*
  * Tracks share an album when the name matches and so does the album artist; a
  * compilation without one is held together by its folder instead.
  */
 private fun albumsOf(tracks: List<TrackEntity>): List<TrackGroup> =
     tracks
-        .filter { !it.album.isNullOrBlank() }
-        .groupBy { track ->
-            val owner = track.albumArtist?.takeIf(String::isNotBlank) ?: track.folder
-            "${track.album!!.trim().lowercase()}\u0000${owner.lowercase()}"
-        }.map { (key, members) ->
+        .filter { albumKey(it) != null }
+        .groupBy { albumKey(it)!! }
+        .map { (key, members) ->
             val ordered = members.sortedWith(albumOrder)
             TrackGroup(key, ordered.first().album!!.trim(), albumArtistLabel(ordered), ordered)
         }.sortedWith(compareBy(byName) { it.name })

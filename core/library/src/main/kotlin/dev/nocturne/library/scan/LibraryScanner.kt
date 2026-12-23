@@ -46,6 +46,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         store: TrackStore,
         clock: () -> Long = System::currentTimeMillis,
         onProgress: (ScanProgress) -> Unit = {},
+        rereadAll: Boolean = false,
     ): ScanReport =
         withContext(Dispatchers.IO) {
             val files = collectFiles(root)
@@ -59,7 +60,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
 
             for (path in files) {
                 seenPaths.add(path.toString())
-                when (val outcome = processFile(path, existingByPath, clock)) {
+                when (val outcome = processFile(path, existingByPath, clock, rereadAll)) {
                     is Outcome.Parsed -> {
                         batch.add(outcome.entity)
                         parsed++
@@ -97,11 +98,12 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         path: Path,
         existingByPath: Map<String, TrackEntity>,
         clock: () -> Long,
+        rereadAll: Boolean,
     ): Outcome =
         try {
             val attrs = Files.readAttributes(path, BasicFileAttributes::class.java)
             val existing = existingByPath[path.toString()]
-            if (isUnchanged(existing, attrs)) {
+            if (!rereadAll && isUnchanged(existing, attrs)) {
                 Outcome.Unchanged
             } else {
                 FileTagSource(path).use { source ->

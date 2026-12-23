@@ -187,6 +187,8 @@ private fun LibraryHeader(
     onScan: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var replayGainOpen by remember { mutableStateOf(false) }
+    if (replayGainOpen) ReplayGainDialog(onDismiss = { replayGainOpen = false })
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = ScreenPadding, end = TabEdge),
         verticalAlignment = Alignment.CenterVertically,
@@ -198,6 +200,13 @@ private fun LibraryHeader(
                 Icon(Glyphs.More, contentDescription = "Library menu")
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("ReplayGain") },
+                    onClick = {
+                        menuOpen = false
+                        replayGainOpen = true
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text(if (isScanning) "Scanning..." else "Rescan library") },
                     enabled = !isScanning,

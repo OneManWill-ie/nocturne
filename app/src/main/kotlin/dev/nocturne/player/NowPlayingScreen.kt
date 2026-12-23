@@ -42,6 +42,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.nocturne.dsp.LoudnessTags
+import dev.nocturne.dsp.ReplayGainMode
+import dev.nocturne.dsp.gainToDb
+import dev.nocturne.dsp.replayGain
+import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.shuffleQueue
 
@@ -207,7 +212,7 @@ private fun Utilities(
     }
     Spacer(Modifier.height(InfoGap))
     Text(
-        text = formatInfo(track, rememberProgress(player).durationMs),
+        text = formatInfo(track, rememberProgress(player).durationMs, appliedGainDb(player, byId)),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -215,15 +220,38 @@ private fun Utilities(
     )
 }
 
-/** "OPUS · 192 kbps": the bitrate is the file average, art and tags included. */
+/** "OPUS · 192 kbps · −6.2 dB": the bitrate is the file average, art and tags included. */
 private fun formatInfo(
     track: TrackEntity?,
     durationMs: Long,
+    gainDb: Double?,
 ): String {
     if (track == null) return ""
     val format = track.path.substringAfterLast('.').uppercase()
     val bitrate = if (durationMs > 0L) " · ${track.sizeBytes * BITS_PER_BYTE / durationMs} kbps" else ""
-    return format + bitrate
+    val gain = if (gainDb != null) " · ${formatDb(gainDb)}" else ""
+    return format + bitrate + gain
+}
+
+/** What the player is applying to the current song, or null when ReplayGain is off. */
+@Composable
+private fun appliedGainDb(
+    player: Player,
+    byId: Map<String, TrackEntity>,
+): Double? {
+    val settings = rememberReplayGainSettings()
+    val index = player.currentMediaItemIndex
+
+    fun track(at: Int) = if (at in 0 until player.mediaItemCount) byId[player.getMediaItemAt(at).mediaId] else null
+
+    val current = track(index)
+    if (current == null || settings.mode == ReplayGainMode.Off) return null
+    val album = albumKey(current)
+    val shares =
+        album != null &&
+            listOf(track(index - 1), track(index + 1)).any { it != null && albumKey(it) == album }
+    val tags = LoudnessTags(current.rgTrackGain, current.rgTrackPeak, current.rgAlbumGain, current.rgAlbumPeak)
+    return gainToDb(replayGain(tags, settings, shares))
 }
 
 private const val BITS_PER_BYTE = 8

@@ -15,6 +15,7 @@ import dev.nocturne.playback.queue.RoomQueueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
@@ -25,11 +26,18 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var queueSync: PlayerQueueSync? = null
+    private var unwatchSettings: (() -> Unit)? = null
+
+    private val loudness = LoudnessBook()
+    private val libraryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
+        val store = ReplayGainStore(this)
+        loudness.settings = store.load()
+        unwatchSettings = store.watch { loudness.settings = it }
         val player =
-            ExoPlayer.Builder(this)
+            ExoPlayer.Builder(this, GainRenderersFactory(this, loudness))
                 // true = ExoPlayer manages audio focus for us
                 .setAudioAttributes(MUSIC_ATTRIBUTES, true)
                 .setHandleAudioBecomingNoisy(true)
@@ -37,6 +45,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player).setCallback(NoSystemQueue).build()
 
         val dao = LibraryDatabase.getInstance(this).dao()
+        libraryScope.launch { dao.observeAllByTitle().collect(loudness::update) }
         queueSync =
             PlayerQueueSync(
                 player = player,
@@ -58,6 +67,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         queueSync?.stop()
+        unwatchSettings?.invoke()
+        libraryScope.cancel()
         mediaSession?.run {
             player.release()
             release()

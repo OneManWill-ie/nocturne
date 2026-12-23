@@ -53,6 +53,9 @@ object VorbisComments {
             ((b[at + 3].toLong() and 0xFF) shl 24)
     }
 
+    private const val R128_STEPS_PER_DB = 256.0
+    private const val R128_TO_REPLAYGAIN_DB = 5.0
+
     /** Maps one KEY/value pair onto the tag builder. */
     internal class Builder {
         private val fields = mutableMapOf<String, String>()
@@ -69,6 +72,13 @@ object VorbisComments {
 
             fun text(k: String): String? = fields[k]
 
+            // Opus files carry R128 gain (RFC 7845): 1/256 dB steps towards -23 LUFS,
+            // where ReplayGain aims 5 dB louder. ReplayGain tags win when both exist.
+            fun r128(k: String): Double? {
+                val steps = fields[k]?.trim()?.toIntOrNull() ?: return null
+                return steps / R128_STEPS_PER_DB + R128_TO_REPLAYGAIN_DB
+            }
+
             fun int(k: String): Int? =
                 fields[k]?.let { v ->
                     v.substringBefore('/').toIntOrNull() ?: v.take(4).filter { c -> c.isDigit() }.toIntOrNull()
@@ -83,9 +93,9 @@ object VorbisComments {
                 discNumber = int("DISCNUMBER"),
                 year = int("DATE") ?: int("YEAR"),
                 genre = text("GENRE"),
-                rgTrackGain = db("REPLAYGAIN_TRACK_GAIN"),
+                rgTrackGain = db("REPLAYGAIN_TRACK_GAIN") ?: r128("R128_TRACK_GAIN"),
                 rgTrackPeak = db("REPLAYGAIN_TRACK_PEAK"),
-                rgAlbumGain = db("REPLAYGAIN_ALBUM_GAIN"),
+                rgAlbumGain = db("REPLAYGAIN_ALBUM_GAIN") ?: r128("R128_ALBUM_GAIN"),
                 rgAlbumPeak = db("REPLAYGAIN_ALBUM_PEAK"),
                 rgReferenceLoudness = db("REPLAYGAIN_REFERENCE_LOUDNESS"),
                 ratingStars = rating,
