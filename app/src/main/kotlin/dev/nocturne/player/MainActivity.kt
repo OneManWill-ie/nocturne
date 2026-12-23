@@ -3,6 +3,7 @@
 package dev.nocturne.player
 
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
@@ -12,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -26,6 +28,7 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.scan.isInside
 import dev.nocturne.playback.PlaybackService
 import dev.nocturne.playback.keepInQueue
+import dev.nocturne.playback.widget.EXTRA_OPEN_PLAYER
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -39,6 +42,9 @@ class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val tracksState = mutableStateOf<List<TrackEntity>?>(null)
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    // Goes up each time a widget opens the app, to bring up Now Playing.
+    private val playerRequests = mutableIntStateOf(0)
     private val dao get() = LibraryDatabase.getInstance(applicationContext).dao()
     private val preferences get() = getSharedPreferences("library", MODE_PRIVATE)
     private val keeper: LibraryKeeper = LibraryKeeper(this, ::onFolderChanged)
@@ -54,6 +60,7 @@ class MainActivity : ComponentActivity() {
                     // Null until the database has answered, so "no music" never flashes up.
                     val tracks = tracksState.value ?: return@Surface
                     NocturneApp(
+                        openPlayer = playerRequests.intValue,
                         controller = controllerState.value,
                         tracks = tracks,
                         library =
@@ -70,10 +77,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null) takeRequest(intent)
         buildController()
         observeTracks()
         keeper.checkOnStart()
         keeper.keepFresh()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeRequest(intent)
+    }
+
+    private fun takeRequest(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) playerRequests.intValue++
     }
 
     override fun onResume() {

@@ -41,6 +41,9 @@ fun SettingsPage(
             Setting("Library tabs", "Which show, and in what order") {
                 actions.navigator.open(DetailKind.Tabs, "")
             }
+            Setting("Widgets", "How the home-screen cover widget looks") {
+                actions.navigator.open(DetailKind.Widgets, "")
+            }
             SectionTitle("Playback")
             Setting("ReplayGain", "Loudness levelling and preamp") {
                 actions.navigator.open(DetailKind.ReplayGain, "")

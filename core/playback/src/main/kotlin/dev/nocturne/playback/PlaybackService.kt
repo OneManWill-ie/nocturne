@@ -13,6 +13,7 @@ import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.playback.lastfm.Scrobbler
 import dev.nocturne.playback.queue.QueueRepository
 import dev.nocturne.playback.queue.RoomQueueStore
+import dev.nocturne.playback.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +30,7 @@ class PlaybackService : MediaSessionService() {
     private var queueSync: PlayerQueueSync? = null
     private var unwatchSettings: (() -> Unit)? = null
     private var scrobbler: Scrobbler? = null
+    private var widgets: WidgetUpdater? = null
 
     private val loudness = LoudnessBook()
     private val libraryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -57,6 +59,7 @@ class PlaybackService : MediaSessionService() {
             )
         // Its sends outlive the service, so the last song of a session still goes.
         scrobbler = Scrobbler(this, player, queueScope).also { it.start() }
+        widgets = WidgetUpdater(this, player, queueScope).also(player::addListener)
         queueScope.launch { queueSync?.restore() }
     }
 
@@ -72,6 +75,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         queueSync?.stop()
         scrobbler?.stop()
+        widgets?.stop()
         unwatchSettings?.invoke()
         libraryScope.cancel()
         mediaSession?.run {

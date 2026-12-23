@@ -36,10 +36,12 @@ fun NocturneApp(
     controller: MediaController?,
     tracks: List<TrackEntity>,
     library: AppLibrary,
+    openPlayer: Int,
 ) {
     val nowPlaying = rememberNowPlaying(controller)
     val playerSheet = rememberSheetState()
     val queueSheet = rememberSheetState()
+    ShowPlayerOnRequest(openPlayer, playerSheet, queueSheet)
     val player = controller?.takeIf { nowPlaying.hasQueue }
     val navigator = rememberNavigator()
     val context = LocalContext.current.applicationContext
@@ -93,10 +95,20 @@ fun NocturneApp(
         }
         if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
     }
-    // The handler declared last wins, so Back closes the queue first.
+    BackSteps(selection, playerSheet, queueSheet, player != null)
+}
+
+/** What Back undoes here. The handler declared last wins, so the queue closes first. */
+@Composable
+private fun BackSteps(
+    selection: Selection,
+    playerSheet: SheetState,
+    queueSheet: SheetState,
+    hasPlayer: Boolean,
+) {
     BackHandler(enabled = selection.isActive) { selection.clear() }
-    BackHandler(enabled = player != null && playerSheet.isOpen) { playerSheet.show(false) }
-    BackHandler(enabled = player != null && queueSheet.isOpen) { queueSheet.show(false) }
+    BackHandler(enabled = hasPlayer && playerSheet.isOpen) { playerSheet.show(false) }
+    BackHandler(enabled = hasPlayer && queueSheet.isOpen) { queueSheet.show(false) }
 }
 
 /** The library with the mini-player, or the selection's actions, under it. */
@@ -172,4 +184,19 @@ private fun uncover(
 ) {
     playerSheet.show(false)
     queueSheet.show(false)
+}
+
+/** A widget was tapped: bring up what's playing, over whatever was there. */
+@Composable
+private fun ShowPlayerOnRequest(
+    request: Int,
+    player: SheetState,
+    queue: SheetState,
+) {
+    LaunchedEffect(request) {
+        if (request > 0) {
+            queue.show(false)
+            player.show(true)
+        }
+    }
 }

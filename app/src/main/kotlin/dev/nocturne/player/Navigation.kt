@@ -22,6 +22,7 @@ enum class DetailKind {
     Lyrics,
     LastFm,
     Artists,
+    Widgets,
 }
 
 /** A page of its own, held by key so it follows rescans. */
