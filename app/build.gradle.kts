@@ -20,7 +20,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // The build that goes on the phone: optimised, and signed with the debug key so it
+            // installs over earlier builds without losing the library. Debug builds run Compose
+            // interpreted and lag badly with a large queue.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

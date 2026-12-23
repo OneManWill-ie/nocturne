@@ -34,6 +34,9 @@ private object ArtCache {
 
     private data class Key(val path: String, val sizePx: Int)
 
+    // A few at a time: decoding a screenful of covers at once churns memory.
+    private val decoders = Dispatchers.IO.limitedParallelism(2)
+
     private val bitmaps =
         object : LruCache<Key, Bitmap>(CACHE_BYTES) {
             override fun sizeOf(
@@ -51,7 +54,7 @@ private object ArtCache {
         path: String,
         sizePx: Int,
     ): Bitmap? =
-        cached(path, sizePx) ?: withContext(Dispatchers.IO) {
+        cached(path, sizePx) ?: withContext(decoders) {
             // A missing or damaged picture is just "no art".
             runCatching { decode(path, sizePx) }.getOrNull()?.also { bitmaps.put(Key(path, sizePx), it) }
         }
@@ -69,6 +72,34 @@ private object ArtCache {
         options.inSampleSize = sample
         return BitmapFactory.decodeByteArray(data, 0, data.size, options)
     }
+
+    /** A small, softened copy of the cover for use behind a screen. */
+    suspend fun backdrop(path: String): Bitmap? =
+        cached(path, BACKDROP_KEY) ?: load(path, BACKDROP_SOURCE_PX)?.let { source ->
+            withContext(decoders) { soften(source).also { bitmaps.put(Key(path, BACKDROP_KEY), it) } }
+        }
+
+    private fun soften(source: Bitmap): Bitmap {
+        val small = Bitmap.createScaledBitmap(source, BACKDROP_PX, BACKDROP_PX, true)
+        val pixels = IntArray(BACKDROP_PX * BACKDROP_PX)
+        small.getPixels(pixels, 0, BACKDROP_PX, 0, 0, BACKDROP_PX, BACKDROP_PX)
+        val blurred = boxBlur(pixels, BACKDROP_PX, BACKDROP_PX, BLUR_RADIUS)
+        return Bitmap.createBitmap(blurred, BACKDROP_PX, BACKDROP_PX, Bitmap.Config.ARGB_8888)
+    }
+
+    private const val BACKDROP_KEY = -1
+    private const val BACKDROP_SOURCE_PX = 144
+    private const val BACKDROP_PX = 48
+    private const val BLUR_RADIUS = 6
+}
+
+@Composable
+fun rememberBackdrop(path: String?): Bitmap? {
+    var art by remember(path) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(path) {
+        if (path != null) art = ArtCache.backdrop(path)
+    }
+    return art
 }
 
 @Composable

@@ -5,6 +5,7 @@ package dev.nocturne.playback
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -33,7 +34,7 @@ class PlaybackService : MediaSessionService() {
                 .setAudioAttributes(MUSIC_ATTRIBUTES, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build()
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player).setCallback(NoSystemQueue).build()
 
         val dao = LibraryDatabase.getInstance(this).dao()
         queueSync =
@@ -63,6 +64,28 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = null
         super.onDestroy()
+    }
+
+    /**
+     * Keeps the queue out of the platform media session: publishing thousands of
+     * rows to it on every change stalls the main thread. Transport controls stay.
+     */
+    private object NoSystemQueue : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val accepted = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            if (session.isMediaNotificationController(controller)) {
+                accepted.setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                        .buildUpon()
+                        .remove(Player.COMMAND_GET_TIMELINE)
+                        .build(),
+                )
+            }
+            return accepted.build()
+        }
     }
 
     private companion object {

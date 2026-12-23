@@ -33,8 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -73,15 +73,16 @@ fun NowPlayingScreen(
     }
 }
 
-/** A tiny copy of the cover, stretched, blurred and dimmed. */
+/** A softened copy of the cover, stretched and dimmed. */
 @Composable
 private fun Backdrop(path: String?) {
-    val art = rememberArt(path, BACKDROP_PX) ?: return
+    val art = rememberBackdrop(path) ?: return
     Image(
         bitmap = art.asImageBitmap(),
         contentDescription = null,
-        modifier = Modifier.fillMaxSize().blur(BackdropBlur),
+        modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,
+        filterQuality = FilterQuality.Medium,
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKDROP_SCRIM)))
 }
@@ -247,9 +248,7 @@ private fun formatInfo(
 }
 
 private const val BITS_PER_BYTE = 8
-private const val BACKDROP_PX = 32
 private const val BACKDROP_SCRIM = 0.65f
-private val BackdropBlur = 48.dp
 private val Edge = 20.dp
 private val CoverCorner = 16.dp
 private val PlayButton = 72.dp

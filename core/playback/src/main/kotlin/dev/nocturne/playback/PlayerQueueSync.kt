@@ -5,7 +5,9 @@ package dev.nocturne.playback
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.queue.PlaybackState
 import dev.nocturne.playback.queue.QueueItem
@@ -48,26 +50,34 @@ class PlayerQueueSync(
 
     private val snapshots = Channel<Snapshot>(Channel.UNLIMITED)
     private var ticker: Job? = null
+    private var listChanged = false
 
     /** False until restore has run: an empty just-started player must not overwrite the saved queue. */
     private var ready = false
 
     private val listener =
         object : Player.Listener {
+            override fun onTimelineChanged(
+                timeline: Timeline,
+                reason: Int,
+            ) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) listChanged = true
+            }
+
             override fun onEvents(
                 player: Player,
                 events: Player.Events,
             ) {
                 val relevant =
                     events.containsAny(
-                        Player.EVENT_TIMELINE_CHANGED,
                         Player.EVENT_MEDIA_ITEM_TRANSITION,
                         Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
                         Player.EVENT_REPEAT_MODE_CHANGED,
                     )
-                if (!ready || !relevant) return
-                save(queueChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
+                if (!ready || !(relevant || listChanged)) return
+                save(queueChanged = listChanged)
+                listChanged = false
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -97,6 +107,7 @@ class PlayerQueueSync(
             repository.restore()?.let { apply(it) }
         } finally {
             ready = true
+            listChanged = false
             if (player.mediaItemCount > 0) save(queueChanged = true)
         }
     }
@@ -152,6 +163,7 @@ fun trackToMediaItem(track: TrackEntity): MediaItem =
     MediaItem.Builder()
         .setMediaId(track.id.toString())
         .setUri(Uri.fromFile(File(track.path)))
+        .setMimeType(mimeTypeFor(track.path))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(track.title)
@@ -160,6 +172,15 @@ fun trackToMediaItem(track: TrackEntity): MediaItem =
                 .build(),
         )
         .build()
+
+private fun mimeTypeFor(path: String): String? =
+    when (path.substringAfterLast('.').lowercase()) {
+        "opus", "ogg", "oga" -> MimeTypes.AUDIO_OGG
+        "mp3" -> MimeTypes.AUDIO_MPEG
+        "flac" -> MimeTypes.AUDIO_FLAC
+        "m4a", "mp4" -> MimeTypes.AUDIO_MP4
+        else -> null
+    }
 
 private fun Int.toRepeatMode(): RepeatMode =
     when (this) {

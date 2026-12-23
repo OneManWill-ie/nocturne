@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import dev.nocturne.playback.queueIds
 import kotlinx.coroutines.delay
 
@@ -47,14 +48,23 @@ fun rememberNowPlaying(player: Player?): NowPlaying {
     DisposableEffect(player) {
         var queued = player?.queueIds()
         var version = 0
+        var listChanged = false
         val listener =
             object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    // Timelines also change when a duration is learnt; that is not a queue change.
+                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) listChanged = true
+                }
+
                 override fun onEvents(
                     player: Player,
                     events: Player.Events,
                 ) {
-                    // The timeline also changes when a duration is learnt; that is not a queue change.
-                    if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+                    if (listChanged) {
+                        listChanged = false
                         val ids = player.queueIds()
                         if (ids != queued) {
                             queued = ids
