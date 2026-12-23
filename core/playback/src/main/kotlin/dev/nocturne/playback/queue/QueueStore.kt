@@ -16,6 +16,13 @@ data class SavedQueue(
 interface QueueStore {
     suspend fun save(queue: SavedQueue)
 
+    /** Updates index/repeat/position only; the stored track list is kept. */
+    suspend fun saveCursor(
+        currentIndex: Int,
+        repeatMode: RepeatMode,
+        positionMs: Long,
+    )
+
     suspend fun restore(): SavedQueue?
 
     suspend fun clear()
@@ -28,19 +35,30 @@ interface QueueStore {
  */
 class RoomQueueStore(private val dao: LibraryDao) : QueueStore {
     override suspend fun save(queue: SavedQueue) {
-        dao.clearQueueItems()
-        dao.upsertQueueItems(
+        dao.replaceQueue(
             queue.trackIds.mapIndexed { position, trackId -> QueueItemEntity(position, trackId) },
-        )
-        dao.upsertPlaybackState(
-            PlaybackStateEntity(
-                id = STATE_ROW,
-                currentIndex = queue.currentIndex,
-                repeatMode = queue.repeatMode.name,
-                positionMs = queue.positionMs,
-            ),
+            stateEntity(queue.currentIndex, queue.repeatMode, queue.positionMs),
         )
     }
+
+    override suspend fun saveCursor(
+        currentIndex: Int,
+        repeatMode: RepeatMode,
+        positionMs: Long,
+    ) {
+        dao.upsertPlaybackState(stateEntity(currentIndex, repeatMode, positionMs))
+    }
+
+    private fun stateEntity(
+        currentIndex: Int,
+        repeatMode: RepeatMode,
+        positionMs: Long,
+    ) = PlaybackStateEntity(
+        id = STATE_ROW,
+        currentIndex = currentIndex,
+        repeatMode = repeatMode.name,
+        positionMs = positionMs,
+    )
 
     override suspend fun restore(): SavedQueue? {
         val state = dao.playbackState(STATE_ROW) ?: return null

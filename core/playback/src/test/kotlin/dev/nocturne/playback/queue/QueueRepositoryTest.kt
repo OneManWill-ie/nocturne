@@ -80,6 +80,23 @@ class QueueRepositoryTest {
         }
 
     @Test
+    fun cursorSaveKeepsTheTrackList() =
+        runBlocking {
+            val repo = QueueRepository(FakeQueueStore())
+            val engine = QueueEngine()
+            engine.play(listOf(1L, 2L, 3L))
+            repo.save(engine.state, positionMs = 0L)
+
+            repo.saveCursor(currentIndex = 2, repeatMode = RepeatMode.ONE, positionMs = 9_000L)
+
+            val restored = repo.restore()!!
+            assertEquals(listOf(1L, 2L, 3L), restored.trackIds)
+            assertEquals(2, restored.currentIndex)
+            assertEquals(RepeatMode.ONE, restored.repeatMode)
+            assertEquals(9_000L, restored.positionMs)
+        }
+
+    @Test
     fun clearRemovesEverything() =
         runBlocking {
             val store = FakeQueueStore()
@@ -116,6 +133,14 @@ class QueueRepositoryTest {
 
         override suspend fun save(queue: SavedQueue) {
             saved = queue
+        }
+
+        override suspend fun saveCursor(
+            currentIndex: Int,
+            repeatMode: RepeatMode,
+            positionMs: Long,
+        ) {
+            saved = saved?.copy(currentIndex = currentIndex, repeatMode = repeatMode, positionMs = positionMs)
         }
 
         override suspend fun restore(): SavedQueue? = saved

@@ -8,15 +8,22 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import dev.nocturne.library.db.LibraryDatabase
+import dev.nocturne.playback.queue.QueueRepository
+import dev.nocturne.playback.queue.RoomQueueStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * The playback service shell: a thin
- * lifecycle shell — the MediaSession owns the player; queue decisions come
- * from the pure QueueEngine via the coordinator (M3 wiring); UI and widgets
- * talk to it through MediaController/Session only.
+ * lifecycle shell — the MediaSession owns the player; queue persistence rides
+ * [PlayerQueueSync]; UI talks through MediaController/Session only.
  */
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
+    private var queueSync: PlayerQueueSync? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -27,6 +34,16 @@ class PlaybackService : MediaSessionService() {
                 .setHandleAudioBecomingNoisy(true)
                 .build()
         mediaSession = MediaSession.Builder(this, player).build()
+
+        val dao = LibraryDatabase.getInstance(this).dao()
+        queueSync =
+            PlayerQueueSync(
+                player = player,
+                repository = QueueRepository(RoomQueueStore(dao)),
+                resolveTracks = { ids -> ids.chunked(SQL_CHUNK).flatMap { dao.byIds(it) } },
+                scope = queueScope,
+            )
+        queueScope.launch { queueSync?.restore() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -39,6 +56,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        queueSync?.stop()
         mediaSession?.run {
             player.release()
             release()
@@ -48,6 +66,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     private companion object {
+        const val SQL_CHUNK = 900
+
+        /** Process-lifetime, not cancelled with the service: the final queue save must finish. */
+        val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
         val MUSIC_ATTRIBUTES: AudioAttributes =
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

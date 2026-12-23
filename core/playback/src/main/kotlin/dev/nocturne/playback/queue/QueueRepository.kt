@@ -21,6 +21,12 @@ class QueueRepository(private val store: QueueStore) {
         )
     }
 
+    suspend fun saveCursor(
+        currentIndex: Int,
+        repeatMode: RepeatMode,
+        positionMs: Long,
+    ) = store.saveCursor(currentIndex, repeatMode, positionMs)
+
     suspend fun restore(): SavedQueue? = store.restore()
 
     suspend fun clear() = store.clear()

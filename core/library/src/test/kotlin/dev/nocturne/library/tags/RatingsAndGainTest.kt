@@ -42,8 +42,11 @@ class RatingsTest {
 
     @Test
     fun vorbisScaleSniffing() {
+        for (stars in 1..5) {
+            assertEquals(stars, Ratings.vorbisToStars(stars)) // 1-5 scale, the user's library
+        }
         assertEquals(5, Ratings.vorbisToStars(10)) // 0-10 scale
-        assertEquals(3, Ratings.vorbisToStars(5))
+        assertEquals(3, Ratings.vorbisToStars(6))
         assertEquals(5, Ratings.vorbisToStars(100)) // 0-100 scale
         assertEquals(4, Ratings.vorbisToStars(80))
         assertEquals(0, Ratings.vorbisToStars(0))

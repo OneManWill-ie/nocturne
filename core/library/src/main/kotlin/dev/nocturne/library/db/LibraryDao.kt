@@ -3,6 +3,7 @@ package dev.nocturne.library.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 
@@ -30,6 +31,13 @@ interface LibraryDao {
     @Query("SELECT * FROM tracks ORDER BY path")
     suspend fun all(): List<TrackEntity>
 
+    /** Callers chunk [ids] under SQLite's 999-variable limit. */
+    @Query("SELECT * FROM tracks WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<Long>): List<TrackEntity>
+
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
+    suspend fun allByTitle(): List<TrackEntity>
+
     // -- batch scan support ------------------------------------------------------
 
     @Query("SELECT * FROM tracks WHERE path IN (:paths)")
@@ -48,6 +56,17 @@ interface LibraryDao {
 
     @Query("DELETE FROM queue_items")
     suspend fun clearQueueItems()
+
+    /** Atomic swap: a process death mid-save must not leave a half-written queue. */
+    @Transaction
+    suspend fun replaceQueue(
+        items: List<QueueItemEntity>,
+        state: PlaybackStateEntity,
+    ) {
+        clearQueueItems()
+        upsertQueueItems(items)
+        upsertPlaybackState(state)
+    }
 
     @Upsert
     suspend fun upsertPlaybackState(state: PlaybackStateEntity)
