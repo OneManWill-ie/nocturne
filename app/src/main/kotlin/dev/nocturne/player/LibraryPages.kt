@@ -8,19 +8,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.SortOrder
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
 
+@Suppress("LongParameterList") // one list, how it is ordered and what it can do
 @Composable
 fun TrackPage(
     tracks: List<TrackEntity>,
@@ -28,9 +32,12 @@ fun TrackPage(
     actions: LibraryActions,
     menus: Menus,
     emptyText: String,
+    order: SortOrder = SortOrder(),
 ) {
     if (tracks.isEmpty()) return EmptyPage(emptyText)
-    val state = rememberLazyListState()
+    // A new order starts at the top rather than following the row that was there.
+    val state = key(order) { rememberLazyListState() }
+    val selection = LocalSelection.current
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             item { ShuffleAllRow(tracks.size) { actions.shuffle(tracks) } }
@@ -39,12 +46,12 @@ fun TrackPage(
                     track = track,
                     isCurrent = currentId == track.id.toString(),
                     onClick = { actions.play(tracks, index) },
-                    onLongClick = { menus.track(track) },
+                    onLongClick = { menus.track(track) { selection.start(picks(tracks), track.id.toString()) } },
                 )
             }
         }
         // The first row of the list is "Shuffle all".
-        val letter = { row: Int -> sectionLetter(tracks[(row - 1).coerceAtLeast(0)].title) }
+        val letter = { row: Int -> trackLabel(tracks[(row - 1).coerceAtLeast(0)], order.key) }
         FastScroll(state, tracks.size + 1, letter, Modifier.align(Alignment.CenterEnd))
     }
 }
@@ -58,10 +65,11 @@ fun GroupList(
     actions: LibraryActions,
     menus: Menus,
     emptyText: String,
+    order: SortOrder = SortOrder(),
     header: (@Composable () -> Unit)? = null,
 ) {
     if (groups.isEmpty() && header == null) return EmptyPage(emptyText)
-    val state = rememberLazyListState()
+    val state = key(order) { rememberLazyListState() }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             if (header != null) item { header() }
@@ -75,7 +83,8 @@ fun GroupList(
             }
             if (groups.isEmpty()) item { EmptyRow(emptyText) }
         }
-        FastScroll(state, groups.size, { sectionLetter(groups[it].name) }, Modifier.align(Alignment.CenterEnd))
+        val label = { row: Int -> groupLabel(groups[row], order.key) }
+        FastScroll(state, groups.size, label, Modifier.align(Alignment.CenterEnd))
     }
 }
 
@@ -84,9 +93,12 @@ fun AlbumGrid(
     albums: List<TrackGroup>,
     actions: LibraryActions,
     menus: Menus,
+    order: SortOrder = SortOrder(),
 ) {
     if (albums.isEmpty()) return EmptyPage("No albums")
+    val state = key(order) { rememberLazyGridState() }
     LazyVerticalGrid(
+        state = state,
         columns = GridCells.Adaptive(TileMinWidth),
         contentPadding = PaddingValues(GridPadding),
         modifier = Modifier.fillMaxSize(),

@@ -160,6 +160,8 @@ internal fun SongRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     missing: String = "Missing track",
+    selected: Boolean = false,
+    canMove: Boolean = true,
 ) {
     Row(
         modifier =
@@ -172,17 +174,21 @@ internal fun SongRow(
                         Color.Transparent
                     },
                 )
+                .picked(selected)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(start = Edge),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        AlbumArt(
-            path = track?.path,
-            sizePx = with(LocalDensity.current) { Thumbnail.roundToPx() },
-            corner = Corner,
-            modifier = Modifier.size(Thumbnail).alpha(if (isPlayed) PLAYED_ALPHA else 1f),
-        )
+        Box(Modifier.size(Thumbnail)) {
+            AlbumArt(
+                path = track?.path,
+                sizePx = with(LocalDensity.current) { Thumbnail.roundToPx() },
+                corner = Corner,
+                modifier = Modifier.size(Thumbnail).alpha(if (isPlayed) PLAYED_ALPHA else 1f),
+            )
+            if (selected) PickedMark(Modifier.size(Thumbnail), Corner)
+        }
         Column(modifier = Modifier.weight(1f).padding(vertical = Gap).alpha(if (isPlayed) PLAYED_ALPHA else 1f)) {
             Text(
                 text = track?.title ?: missing,
@@ -199,8 +205,11 @@ internal fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Box(modifier = handle.size(HandleTarget), contentAlignment = Alignment.Center) {
-            Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Keeps its space when hidden, so the row doesn't change shape.
+        Box(modifier = (if (canMove) handle else Modifier).size(HandleTarget), contentAlignment = Alignment.Center) {
+            if (canMove) {
+                Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

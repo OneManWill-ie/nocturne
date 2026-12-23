@@ -1,0 +1,161 @@
+package dev.nocturne.player
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.SearchIndex
+import dev.nocturne.library.browse.SearchResults
+import dev.nocturne.library.browse.TrackGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Songs, artists, albums and playlists matching what is typed. */
+@Composable
+fun SearchPage(
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { actions.playlists.reload() }
+    val index =
+        remember(state.catalog) {
+            lazy { SearchIndex(state.catalog.tracks, state.catalog.artists, state.catalog.albums) }
+        }
+    var results by remember { mutableStateOf(SearchResults()) }
+    LaunchedEffect(query, index, state.playlists) {
+        results = withContext(Dispatchers.Default) { index.value.find(query, state.allPlaylists) }
+    }
+    Column(Modifier.fillMaxSize()) {
+        SearchField(query, { query = it }, actions.navigator::back)
+        if (query.isNotBlank() && results.isEmpty) EmptyRow("Nothing matches.")
+        Results(results, state.currentId, actions, menus)
+    }
+}
+
+@Composable
+private fun SearchField(
+    query: String,
+    onChange: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    // Not when coming back from a result, where the keyboard would be in the way.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    Row(Modifier.fillMaxWidth().padding(end = Side, bottom = Gap), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onChange,
+            singleLine = true,
+            placeholder = { Text("Songs, artists, albums") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onChange("") }) { Icon(Glyphs.Close, contentDescription = "Clear") }
+                }
+            },
+            modifier = Modifier.weight(1f).focusRequester(focus),
+        )
+    }
+}
+
+@Composable
+private fun Results(
+    results: SearchResults,
+    currentId: String?,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    val manager = LocalFocusManager.current
+    val selection = LocalSelection.current
+    var expanded by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val open: (DetailKind, TrackGroup) -> Unit = { kind, group ->
+        manager.clearFocus()
+        actions.navigator.open(kind, group.key)
+    }
+
+    fun LazyListScope.groups(
+        title: String,
+        kind: DetailKind,
+        found: List<TrackGroup>,
+    ) {
+        if (found.isEmpty()) return
+        item(title) { SectionTitle(title) }
+        val shown = if (title in expanded) found else found.take(FIRST_SHOWN)
+        itemsIndexed(shown, key = { _, group -> "$title:${group.key}" }) { _, group ->
+            GroupRow(
+                group = group,
+                round = kind == DetailKind.Artist,
+                onClick = { open(kind, group) },
+                onLongClick = { menus.group(kind, group) },
+            )
+        }
+        if (shown.size < found.size) {
+            item("more:$title") {
+                TextButton(onClick = { expanded = expanded + title }, modifier = Modifier.padding(start = Gap)) {
+                    Text("Show all ${found.size}")
+                }
+            }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        groups("Artists", DetailKind.Artist, results.artists)
+        groups("Albums", DetailKind.Album, results.albums)
+        groups("Playlists", DetailKind.Playlist, results.playlists)
+        if (results.songs.isNotEmpty()) item("songs") { SectionTitle("Songs") }
+        itemsIndexed(results.songs, key = { _, t -> t.id }) { index, track ->
+            TrackRow(
+                track = track,
+                isCurrent = currentId == track.id.toString(),
+                onClick = {
+                    manager.clearFocus()
+                    actions.play(results.songs, index)
+                    actions.navigator.back()
+                    actions.showPlayer()
+                },
+                onLongClick = {
+                    manager.clearFocus()
+                    menus.track(track) { selection.start(picks(results.songs), track.id.toString()) }
+                },
+            )
+        }
+    }
+}
+
+private const val FIRST_SHOWN = 4
+private const val BACK_ROTATION = 90f
+private val Side = 16.dp
+private val Gap = 8.dp

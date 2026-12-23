@@ -8,6 +8,9 @@ sealed interface PlaylistChange {
 
     data class Remove(val index: Int) : PlaylistChange
 
+    /** Several entries in one save, so that one Undo brings them all back. */
+    data class RemoveSeveral(val indices: Set<Int>) : PlaylistChange
+
     /** [lines] carry the path text that will be written. */
     data class Append(val lines: List<PlaylistLine>) : PlaylistChange
 }
@@ -16,6 +19,8 @@ fun PlaylistDocument.changed(change: PlaylistChange): PlaylistDocument =
     when (change) {
         is PlaylistChange.Move -> moved(change.from, change.to)
         is PlaylistChange.Remove -> removed(change.index)
+        // Last first, so the places still to go don't move.
+        is PlaylistChange.RemoveSeveral -> change.indices.sortedDescending().fold(this) { doc, i -> doc.removed(i) }
         is PlaylistChange.Append -> appended(change.lines.map { it.path })
     }
 
@@ -26,6 +31,7 @@ fun TrackGroup.changed(change: PlaylistChange): TrackGroup {
         when (change) {
             is PlaylistChange.Move -> now.toMutableList().apply { add(change.to, removeAt(change.from)) }
             is PlaylistChange.Remove -> now.filterIndexed { i, _ -> i != change.index }
+            is PlaylistChange.RemoveSeveral -> now.filterIndexed { i, _ -> i !in change.indices }
             is PlaylistChange.Append -> now + change.lines
         }
     return playlistGroup(key, next)

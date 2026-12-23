@@ -19,8 +19,11 @@ import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.browse.tagValues
 import dev.nocturne.library.db.TrackEntity
 
-/** A long-pressed song; [remove] takes it out of the playlist it was pressed in. */
-class TrackTarget(val track: TrackEntity, val remove: (() -> Unit)? = null)
+/**
+ * A long-pressed song; [remove] takes it out of the playlist it was pressed in,
+ * and [select] starts picking songs from the list it was pressed in.
+ */
+class TrackTarget(val track: TrackEntity, val remove: (() -> Unit)? = null, val select: (() -> Unit)? = null)
 
 class GroupTarget(val kind: DetailKind, val group: TrackGroup)
 
@@ -38,8 +41,9 @@ class Menus {
     fun track(
         track: TrackEntity,
         remove: (() -> Unit)? = null,
+        select: (() -> Unit)? = null,
     ) {
-        this.track = TrackTarget(track, remove)
+        this.track = TrackTarget(track, remove, select)
     }
 
     fun group(
@@ -142,6 +146,7 @@ private fun TrackMenu(
         title = track.title,
         actions =
             listOfNotNull(
+                target.select?.let { MenuAction("Select", it) },
                 MenuAction("Play next") { actions.playNext(listOf(track)) },
                 MenuAction("Add to queue") { actions.addToQueue(listOf(track)) },
                 MenuAction("Add to playlist") { menus.adding = listOf(track) },

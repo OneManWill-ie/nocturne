@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.nocturne.library.browse.SearchIndex
 import dev.nocturne.library.db.TrackEntity
 
 /** The whole library with tick boxes; songs are added in the order ticked. */
@@ -38,7 +39,8 @@ fun SongPicker(
 ) {
     var query by remember { mutableStateOf("") }
     val picked = remember { mutableStateListOf<TrackEntity>() }
-    val shown = remember(tracks, query) { tracks.filter { it.mentions(query.trim()) } }
+    val index = remember(tracks) { SearchIndex(tracks) }
+    val shown = remember(index, query) { if (query.isBlank()) tracks else index.find(query).songs }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), contentColor = MaterialTheme.colorScheme.onBackground) {
             Backdrop()
@@ -69,9 +71,6 @@ fun SongPicker(
         }
     }
 }
-
-private fun TrackEntity.mentions(query: String): Boolean =
-    query.isEmpty() || listOfNotNull(title, artist, album).any { it.contains(query, ignoreCase = true) }
 
 @Composable
 private fun PickRow(

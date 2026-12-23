@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.browse.count
 import dev.nocturne.library.playlist.PlaylistChange
 import dev.nocturne.library.playlist.PlaylistLine
 import kotlinx.coroutines.launch
@@ -47,8 +48,8 @@ fun PlaylistPage(
     val scope = rememberCoroutineScope()
     val shelf = actions.playlists
     val current by rememberUpdatedState(playlist)
-    val remove: (Int, String) -> Unit = { index, name ->
-        shelf.change(current, PlaylistChange.Remove(index)) { edit ->
+    val remove: (PlaylistChange, String) -> Unit = { change, name ->
+        shelf.change(current, change) { edit ->
             scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 val answer = snackbar.showSnackbar("Removed $name", actionLabel = "Undo")
@@ -83,9 +84,10 @@ private fun PlaylistLines(
     currentId: String?,
     actions: LibraryActions,
     menus: Menus,
-    onRemove: (index: Int, name: String) -> Unit,
+    onRemove: (change: PlaylistChange, name: String) -> Unit,
 ) {
     val shelf = actions.playlists
+    val selection = LocalSelection.current
     val lines = playlist.lines.orEmpty()
     if (lines.isEmpty()) return EmptyRow("No songs in this playlist yet.")
     val rows =
@@ -99,6 +101,13 @@ private fun PlaylistLines(
         remember(shelf) { { from: Int, to: Int -> shelf.change(current, PlaylistChange.Move(from, to)) } }
     val reorder = rememberReorder(list, swap, drop)
     val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
+    val removePicked: (Set<String>) -> Unit = { keys ->
+        val places = rows.indices.filter { rows[it].key in keys }.toSet()
+        onRemove(PlaylistChange.RemoveSeveral(places), count(places.size, "song"))
+    }
+    val startPicking: (String) -> Unit = { key ->
+        selection.start(rows.mapNotNull { row -> row.line.track?.let { Pick(row.key, it) } }, key, removePicked)
+    }
 
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
@@ -110,24 +119,51 @@ private fun PlaylistLines(
                 }
             val track = row.line.track
             val name = track?.title ?: row.line.path.substringAfterLast('/')
-            val remove = { onRemove(rows.indexOf(row), name) }
+            val remove = { onRemove(PlaylistChange.Remove(rows.indexOf(row)), name) }
+            val taps =
+                rowTaps(
+                    row.key,
+                    onClick = {
+                        // Its place among the lines that have a song behind them.
+                        val at = rows.take(rows.indexOf(row)).count { it.line.track != null }
+                        if (track != null) actions.play(playlist.tracks, at)
+                    },
+                    onLongClick = {
+                        if (track != null) menus.track(track, remove) { startPicking(row.key) }
+                    },
+                )
             Box(placement) {
-                SwipeToRemove(shelf.revision, onRemove = remove) {
-                    SongRow(
-                        track = track,
-                        isCurrent = track != null && currentId == track.id.toString(),
-                        isPlayed = false,
-                        handle = Modifier.reorderHandle(row.key, index, reorder),
-                        onClick = {
-                            // Its place among the lines that have a song behind them.
-                            val at = rows.take(rows.indexOf(row)).count { it.line.track != null }
-                            if (track != null) actions.play(playlist.tracks, at)
-                        },
-                        onLongClick = { if (track != null) menus.track(track, remove) },
-                        missing = name,
-                    )
-                }
+                PlaylistRow(row.line, taps, currentId, Modifier.reorderHandle(row.key, index, reorder), shelf, remove)
             }
         }
     }
+}
+
+@Suppress("LongParameterList") // one line of the file and its gestures
+@Composable
+private fun PlaylistRow(
+    line: PlaylistLine,
+    taps: RowTaps,
+    currentId: String?,
+    handle: Modifier,
+    shelf: PlaylistShelf,
+    onRemove: () -> Unit,
+) {
+    val track = line.track
+    val content: @Composable () -> Unit = {
+        SongRow(
+            track = track,
+            isCurrent = track != null && currentId == track.id.toString(),
+            isPlayed = false,
+            handle = handle,
+            // A missing entry has no song to pick.
+            onClick = if (track == null && taps.picking) ({}) else taps.onClick,
+            onLongClick = taps.onLongClick,
+            missing = line.path.substringAfterLast('/'),
+            selected = taps.selected,
+            canMove = !taps.picking,
+        )
+    }
+    // While picking, a sideways slip must not remove anything.
+    if (taps.picking) content() else SwipeToRemove(shelf.revision, onRemove = onRemove, content)
 }

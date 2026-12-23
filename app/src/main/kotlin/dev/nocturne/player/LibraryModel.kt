@@ -23,6 +23,7 @@ enum class LibraryPage(val title: String) {
 }
 
 /** Where the library's taps and menus go. */
+@Suppress("LongParameterList") // everything the library can reach
 class LibraryActions(
     private val player: MediaController?,
     val rescan: () -> Unit,
@@ -30,6 +31,8 @@ class LibraryActions(
     val track: TrackActions,
     val navigator: Navigator,
     val playlists: PlaylistShelf,
+    /** Brings Now Playing up. */
+    val showPlayer: () -> Unit,
 ) {
     fun play(
         tracks: List<TrackEntity>,
@@ -75,6 +78,7 @@ class LibraryState(
             DetailKind.Genre -> catalog.genres
             DetailKind.Folder -> catalog.folders
             DetailKind.Playlist -> allPlaylists
+            DetailKind.Search -> emptyList()
         }
 
     fun group(destination: Destination): TrackGroup? {

@@ -1,14 +1,18 @@
 package dev.nocturne.player
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,18 +38,23 @@ private fun MediaRow(
     titleColor: Color,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    selected: Boolean = false,
 ) {
     val thumbnailPx = with(LocalDensity.current) { Thumbnail.roundToPx() }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .picked(selected)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(RowSide, RowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
-        AlbumArt(path = artPath, sizePx = thumbnailPx, corner = corner, modifier = Modifier.size(Thumbnail))
+        Box(Modifier.size(Thumbnail), contentAlignment = Alignment.Center) {
+            AlbumArt(path = artPath, sizePx = thumbnailPx, corner = corner, modifier = Modifier.size(Thumbnail))
+            if (selected) PickedMark(Modifier.size(Thumbnail), corner)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -71,15 +80,31 @@ fun TrackRow(
     isCurrent: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-) = MediaRow(
-    artPath = track.path,
-    corner = RowCorner,
-    title = track.title,
-    subtitle = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
-    titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-    onClick = onClick,
-    onLongClick = onLongClick,
-)
+) {
+    val taps = rowTaps(track.id.toString(), onClick, onLongClick)
+    MediaRow(
+        artPath = track.path,
+        corner = RowCorner,
+        title = track.title,
+        subtitle = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
+        titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        onClick = taps.onClick,
+        onLongClick = taps.onLongClick,
+        selected = taps.selected,
+    )
+}
+
+/** A tick over the cover of a picked song. */
+@Composable
+fun PickedMark(
+    modifier: Modifier,
+    corner: Dp,
+) {
+    val color = MaterialTheme.colorScheme.primary.copy(alpha = MARK_ALPHA)
+    Box(modifier.background(color, RoundedCornerShape(corner)), contentAlignment = Alignment.Center) {
+        Icon(Glyphs.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onPrimary)
+    }
+}
 
 @Composable
 fun GroupRow(
@@ -146,6 +171,7 @@ fun AlbumTile(
 }
 
 private const val TILE_ART_PX = 360
+private const val MARK_ALPHA = 0.85f
 private const val MISSING_ALPHA = 0.55f
 private val RowSide = 16.dp
 private val RowPadding = 8.dp

@@ -20,6 +20,12 @@ fun DetailScreen(
     actions: LibraryActions,
     menus: Menus,
 ) {
+    // The empty pointerInput stops touches reaching the pages underneath.
+    val page = Modifier.fillMaxSize().pointerInput(Unit) {}
+    if (destination.kind == DetailKind.Search) {
+        Box(page) { SearchPage(state, actions, menus) }
+        return
+    }
     val group = state.group(destination)
     if (group == null) {
         // Gone in a rescan or an outside edit; unless the playlists just aren't read yet.
@@ -28,8 +34,7 @@ fun DetailScreen(
         }
         return
     }
-    // The empty pointerInput stops touches reaching the pages underneath.
-    Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
+    Box(page) {
         when (destination.kind) {
             DetailKind.Artist -> ArtistPage(group, state, actions, menus)
             DetailKind.Album -> AlbumPage(group, state.currentId, actions, menus)
@@ -40,6 +45,7 @@ fun DetailScreen(
                     SongsPage(group, state.currentId, actions, menus)
                 }
             DetailKind.Genre, DetailKind.Folder -> SongsPage(group, state.currentId, actions, menus)
+            DetailKind.Search -> Unit
         }
     }
 }

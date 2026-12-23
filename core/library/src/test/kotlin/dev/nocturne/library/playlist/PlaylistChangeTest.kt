@@ -23,6 +23,7 @@ class PlaylistChangeTest {
             listOf(
                 PlaylistChange.Move(1, 0),
                 PlaylistChange.Remove(0),
+                PlaylistChange.RemoveSeveral(setOf(0, 2)),
                 PlaylistChange.Append(listOf(PlaylistLine("../c.mp3", track))),
             )
         val document = M3u.parse("#EXTM3U\na.mp3\nb.mp3\n")

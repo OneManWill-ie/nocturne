@@ -41,6 +41,7 @@ fun ArtistPage(
 ) {
     val albums = remember(artist.tracks, state.catalog.albums) { albumsHolding(artist.tracks, state.catalog.albums) }
     val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
+    val selection = LocalSelection.current
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -56,7 +57,7 @@ fun ArtistPage(
                     track = track,
                     isCurrent = state.currentId == track.id.toString(),
                     onClick = { actions.play(songs, index) },
-                    onLongClick = { menus.track(track) },
+                    onLongClick = { menus.track(track) { selection.start(picks(songs), track.id.toString()) } },
                 )
             }
         }

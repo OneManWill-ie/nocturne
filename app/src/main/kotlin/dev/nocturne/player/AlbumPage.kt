@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ fun AlbumPage(
     menus: Menus,
 ) {
     val tracks = album.tracks
+    val selection = LocalSelection.current
     val severalDiscs = remember(tracks) { tracks.map { it.discNumber ?: 1 }.distinct().size > 1 }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
@@ -52,7 +54,7 @@ fun AlbumPage(
                     albumArtist = album.detail,
                     isCurrent = currentId == track.id.toString(),
                     onClick = { actions.play(tracks, index) },
-                    onLongClick = { menus.track(track) },
+                    onLongClick = { menus.track(track) { selection.start(picks(tracks), track.id.toString()) } },
                 )
             }
         }
@@ -127,16 +129,22 @@ private fun NumberedRow(
     onLongClick: () -> Unit,
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val taps = rowTaps(track.id.toString(), onClick, onLongClick)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .picked(taps.selected)
+                .combinedClickable(onClick = taps.onClick, onLongClick = taps.onLongClick)
                 .padding(Side, RowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        Text(track.trackNumber?.toString() ?: "-", color = quiet, modifier = Modifier.width(NumberWidth))
+        if (taps.selected) {
+            Icon(Glyphs.Check, contentDescription = "Selected", modifier = Modifier.width(NumberWidth))
+        } else {
+            Text(track.trackNumber?.toString() ?: "-", color = quiet, modifier = Modifier.width(NumberWidth))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
