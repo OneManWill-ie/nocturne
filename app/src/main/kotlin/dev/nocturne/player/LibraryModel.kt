@@ -25,7 +25,7 @@ enum class LibraryPage(val title: String) {
 class LibraryActions(
     private val player: MediaController?,
     val rescan: () -> Unit,
-    val setFavorite: (TrackEntity, Boolean) -> Unit,
+    val track: TrackActions,
 ) {
     fun play(
         tracks: List<TrackEntity>,
@@ -64,7 +64,13 @@ class AppLibrary(
     val musicRoot: String,
     val isScanning: Boolean,
     val rescan: () -> Unit,
+    val track: TrackActions,
+)
+
+/** What can be changed about a single song, from the library or Now Playing. */
+class TrackActions(
     val setFavorite: (TrackEntity, Boolean) -> Unit,
+    val rate: (TrackEntity, Int) -> Unit,
 )
 
 /** The fast-scroll bubble: the first letter, or '#' for anything else. */

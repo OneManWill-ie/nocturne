@@ -92,6 +92,20 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun rereadKeepsARatingThatOnlyTheAppHas() =
+        runBlocking {
+            write("a.flac", flacFile("A"))
+            val store = InMemoryTrackStore()
+            LibraryScanner().scan(root, store)
+            val path = store.allPaths().single()
+            store.upsert(store.byPath(path)!!.copy(rating = 3))
+
+            LibraryScanner().scan(root, store, rereadAll = true)
+
+            assertEquals(3, store.byPath(path)!!.rating)
+        }
+
+    @Test
     fun vanishedFileIsPruned() =
         runBlocking {
             write("a.mp3", id3File("Song A", rating = 128))

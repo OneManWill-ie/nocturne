@@ -57,7 +57,7 @@ fun LibraryScreen(
         if (state.catalog.tracks.isEmpty()) {
             EmptyLibrary(state.isScanning, actions.rescan, Modifier.weight(1f))
         } else {
-            LibraryHeader(state.isScanning, actions.rescan)
+            LibraryHeader(state.isScanning, actions)
             LibraryPages(state, actions, Modifier.weight(1f))
         }
     }
@@ -114,7 +114,7 @@ private fun groupsOn(
     playlists: List<TrackGroup>?,
 ): List<TrackGroup> =
     when (page) {
-        LibraryPage.Playlists -> playlists.orEmpty()
+        LibraryPage.Playlists -> catalog.rated + playlists.orEmpty()
         LibraryPage.Albums -> catalog.albums
         LibraryPage.Recent -> catalog.recentAlbums
         LibraryPage.Artists -> catalog.artists
@@ -184,7 +184,7 @@ private fun PageTabs(pager: PagerState) {
 @Composable
 private fun LibraryHeader(
     isScanning: Boolean,
-    onScan: () -> Unit,
+    actions: LibraryActions,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var replayGainOpen by remember { mutableStateOf(false) }
@@ -212,7 +212,7 @@ private fun LibraryHeader(
                     enabled = !isScanning,
                     onClick = {
                         menuOpen = false
-                        onScan()
+                        actions.rescan()
                     },
                 )
             }

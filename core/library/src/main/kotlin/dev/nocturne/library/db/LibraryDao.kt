@@ -49,6 +49,19 @@ interface LibraryDao {
         favorite: Boolean,
     )
 
+    @Query("UPDATE tracks SET rating = :rating WHERE id = :id")
+    suspend fun setRating(
+        id: Long,
+        rating: Int,
+    )
+
+    /** After the app itself rewrites a file, so the next scan doesn't think it changed elsewhere. */
+    @Query("UPDATE tracks SET sizeBytes = :sizeBytes WHERE id = :id")
+    suspend fun setSize(
+        id: Long,
+        sizeBytes: Long,
+    )
+
     // -- batch scan support ------------------------------------------------------
 
     @Query("SELECT * FROM tracks WHERE path IN (:paths)")

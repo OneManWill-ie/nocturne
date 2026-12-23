@@ -107,11 +107,27 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                 Outcome.Unchanged
             } else {
                 FileTagSource(path).use { source ->
-                    Outcome.Parsed(trackEntity(path, parser.parse(source), attrs, existing, clock()))
+                    val entity = trackEntity(path, parser.parse(source), attrs, existing, clock())
+                    Outcome.Parsed(keepAppRating(entity, existing, attrs))
                 }
             }
         } catch (e: Exception) {
             Outcome.Failed("${path.fileName}: ${e.message}")
+        }
+
+    /**
+     * A file that hasn't changed and carries no rating, but has one in the
+     * library, was rated without permission to write to it: keep that.
+     */
+    private fun keepAppRating(
+        entity: TrackEntity,
+        existing: TrackEntity?,
+        attrs: BasicFileAttributes,
+    ): TrackEntity =
+        if (entity.rating == 0 && existing != null && isUnchanged(existing, attrs)) {
+            entity.copy(rating = existing.rating)
+        } else {
+            entity
         }
 
     private suspend fun flush(

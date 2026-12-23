@@ -24,6 +24,8 @@ data class Catalog(
     val artists: List<TrackGroup>,
     val genres: List<TrackGroup>,
     val folders: List<TrackGroup>,
+    /** "Top rated" and "Low rated" (spec-ratings §4), when anything falls in them. */
+    val rated: List<TrackGroup> = emptyList(),
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -52,8 +54,18 @@ fun buildCatalog(
         artists = tagGroups(tracks) { it.artist },
         genres = tagGroups(tracks) { it.genre },
         folders = foldersOf(tracks, musicRoot),
+        rated =
+            listOfNotNull(
+                ratedGroup("Top rated", tracks.filter { it.rating >= 2 }.sortedByDescending { it.rating }),
+                ratedGroup("Low rated", tracks.filter { it.rating == 1 }),
+            ),
     )
 }
+
+private fun ratedGroup(
+    name: String,
+    tracks: List<TrackEntity>,
+): TrackGroup? = if (tracks.isEmpty()) null else TrackGroup("rated:$name", name, count(tracks.size, "song"), tracks)
 
 /** Multi-value tags are stored joined with ';'. */
 fun tagValues(joined: String?): List<String> = joined.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty)

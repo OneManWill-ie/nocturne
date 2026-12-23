@@ -38,7 +38,7 @@ fun NocturneApp(
         catalog = withContext(Dispatchers.Default) { buildCatalog(tracks, library.musicRoot) }
     }
     // Held on to, so the library is only redrawn when what it shows has changed.
-    val actions = remember(controller) { LibraryActions(controller, library.rescan, library.setFavorite) }
+    val actions = remember(controller) { LibraryActions(controller, library.rescan, library.track) }
     val libraryState =
         remember(catalog, nowPlaying.mediaId, library.isScanning) {
             catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, library.musicRoot) }
@@ -65,7 +65,7 @@ fun NocturneApp(
                     player,
                     nowPlaying,
                     byId,
-                    library.setFavorite,
+                    library.track,
                     onClose = { playerSheet.show(false) },
                     onShowQueue = { queueSheet.show(true) },
                 )

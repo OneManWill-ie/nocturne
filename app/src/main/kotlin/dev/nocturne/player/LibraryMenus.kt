@@ -6,6 +6,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import dev.nocturne.library.browse.TrackGroup
@@ -18,12 +19,13 @@ private fun ActionDialog(
     title: String,
     actions: List<MenuAction>,
     onDismiss: () -> Unit,
+    footer: @Composable () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 for (action in actions) {
                     TextButton(
                         onClick = {
@@ -33,6 +35,7 @@ private fun ActionDialog(
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(action.label) }
                 }
+                footer()
             }
         },
         confirmButton = {},
@@ -52,10 +55,15 @@ fun TrackMenu(
             listOf(
                 MenuAction("Play next") { actions.playNext(listOf(track)) },
                 MenuAction("Add to queue") { actions.addToQueue(listOf(track)) },
-                MenuAction(favorite) { actions.setFavorite(track, !track.favorite) },
+                MenuAction(favorite) { actions.track.setFavorite(track, !track.favorite) },
             ),
         onDismiss = onDismiss,
-    )
+    ) {
+        StarBar(rating = track.rating, onRate = {
+            actions.track.rate(track, it)
+            onDismiss()
+        })
+    }
 }
 
 /** For an album, artist, genre, folder or playlist. */

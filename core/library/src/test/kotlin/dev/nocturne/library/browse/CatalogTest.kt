@@ -77,6 +77,19 @@ class CatalogTest {
     }
 
     @Test
+    fun ratedListsSplitAtOneStar() {
+        val result =
+            catalog(
+                track("/music/a/1.opus").copy(rating = 1),
+                track("/music/a/2.opus").copy(rating = 3),
+                track("/music/a/3.opus").copy(rating = 5),
+                track("/music/a/4.opus"),
+            )
+        assertEquals(listOf("Top rated", "Low rated"), result.rated.map { it.name })
+        assertEquals(listOf("3.opus", "2.opus"), result.rated.first().tracks.map { it.title })
+    }
+
+    @Test
     fun genresFoldersFavoritesAndRecency() {
         val result =
             catalog(

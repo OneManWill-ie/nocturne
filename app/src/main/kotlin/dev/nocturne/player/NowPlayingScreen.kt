@@ -57,7 +57,7 @@ fun NowPlayingScreen(
     player: Player,
     nowPlaying: NowPlaying,
     byId: Map<String, TrackEntity>,
-    onFavorite: (TrackEntity, Boolean) -> Unit,
+    actions: TrackActions,
     onClose: () -> Unit,
     onShowQueue: () -> Unit,
 ) {
@@ -75,7 +75,8 @@ fun NowPlayingScreen(
             Titles(nowPlaying)
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
-            Utilities(player, nowPlaying.repeatMode, track, byId, onFavorite)
+            if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
+            Utilities(player, nowPlaying.repeatMode, track, byId, actions)
         }
     }
 }
@@ -200,7 +201,7 @@ private fun Utilities(
     repeatMode: Int,
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
-    onFavorite: (TrackEntity, Boolean) -> Unit,
+    actions: TrackActions,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Edge)) {
         // Shuffle here reorders the whole queue around the current track.
@@ -208,7 +209,7 @@ private fun Utilities(
             Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
         }
         RepeatButton(player, repeatMode)
-        if (track != null) FavoriteButton(track, onFavorite)
+        if (track != null) FavoriteButton(track, actions.setFavorite)
     }
     Spacer(Modifier.height(InfoGap))
     Text(
