@@ -71,7 +71,8 @@ fun NowPlayingScreen(
                 Icon(Glyphs.Down, contentDescription = "Close")
             }
             val lyrics = rememberLyricSettings()
-            TrackPager(player, nowPlaying, Modifier.weight(1f)) { mediaId ->
+            // Edge to edge, so a tilted cover isn't cut off at the page's margins.
+            TrackPager(player, nowPlaying, Modifier.weight(1f).bleed(Edge), { pose(coverPose(it)) }) { mediaId ->
                 CoverSquare { square ->
                     val path = byId[mediaId]?.path
                     Crossfade(targetState = lyrics.shown, modifier = square, label = "lyrics") { shown ->
@@ -99,7 +100,7 @@ fun NowPlayingScreen(
 /** The square in the middle of a pager page that the cover or the lyrics fill. */
 @Composable
 private fun CoverSquare(content: @Composable (Modifier) -> Unit) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Edge), Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
         content(Modifier.size(side).aspectRatio(1f).clip(RoundedCornerShape(CoverCorner)))
     }

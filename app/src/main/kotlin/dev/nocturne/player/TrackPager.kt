@@ -1,6 +1,7 @@
 package dev.nocturne.player
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -13,6 +14,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.media3.common.Player
 import kotlin.math.abs
 
@@ -25,6 +28,8 @@ fun TrackPager(
     player: Player,
     nowPlaying: NowPlaying,
     modifier: Modifier = Modifier,
+    /** Shapes a page [offset] places from the middle while it is swiped. */
+    pageLayer: GraphicsLayerScope.(offset: Float) -> Unit = {},
     page: @Composable (mediaId: String) -> Unit,
 ) {
     val size by rememberUpdatedState(nowPlaying.queueSize)
@@ -51,7 +56,10 @@ fun TrackPager(
             remember(index, nowPlaying.queueVersion) {
                 if (index < player.mediaItemCount) player.getMediaItemAt(index).mediaId else ""
             }
-        page(mediaId)
+        // Read in the layer block, so a swipe redraws without recomposing.
+        Box(Modifier.graphicsLayer { pageLayer(pager.getOffsetDistanceInPages(index)) }) {
+            page(mediaId)
+        }
     }
 }
 
