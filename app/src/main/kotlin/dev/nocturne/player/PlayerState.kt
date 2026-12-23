@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
+import dev.nocturne.playback.queueIds
 import kotlinx.coroutines.delay
 
 /** What the UI shows about the session, as one observable value. */
@@ -20,9 +21,13 @@ data class NowPlaying(
     val isPlaying: Boolean = false,
     val hasQueue: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val index: Int = 0,
+    val queueSize: Int = 0,
+    /** Bumps only when the queued tracks or their order change. */
+    val queueVersion: Int = 0,
 )
 
-private fun Player.nowPlaying() =
+private fun Player.nowPlaying(queueVersion: Int) =
     NowPlaying(
         mediaId = currentMediaItem?.mediaId,
         title = currentMediaItem?.mediaMetadata?.title?.toString(),
@@ -31,23 +36,36 @@ private fun Player.nowPlaying() =
         isPlaying = isPlaying,
         hasQueue = mediaItemCount > 0,
         repeatMode = repeatMode,
+        index = currentMediaItemIndex,
+        queueSize = mediaItemCount,
+        queueVersion = queueVersion,
     )
 
 @Composable
 fun rememberNowPlaying(player: Player?): NowPlaying {
     var nowPlaying by remember { mutableStateOf(NowPlaying()) }
     DisposableEffect(player) {
+        var queued = player?.queueIds()
+        var version = 0
         val listener =
             object : Player.Listener {
                 override fun onEvents(
                     player: Player,
                     events: Player.Events,
                 ) {
-                    nowPlaying = player.nowPlaying()
+                    // The timeline also changes when a duration is learnt; that is not a queue change.
+                    if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+                        val ids = player.queueIds()
+                        if (ids != queued) {
+                            queued = ids
+                            version++
+                        }
+                    }
+                    nowPlaying = player.nowPlaying(version)
                 }
             }
         player?.addListener(listener)
-        nowPlaying = player?.nowPlaying() ?: NowPlaying()
+        nowPlaying = player?.nowPlaying(version) ?: NowPlaying()
         onDispose { player?.removeListener(listener) }
     }
     return nowPlaying

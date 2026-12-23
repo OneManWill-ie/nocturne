@@ -21,6 +21,13 @@ object Glyphs {
             "M7,7 H17 V4 L21,8 L17,12 V9 H9 V12 H7 Z M17,17 H7 V20 L3,16 L7,12 V15 H15 V12 H17 Z " +
                 "M11,10.5 H13 V14 H11.8 V11.6 H11 Z",
         )
+    val Shuffle =
+        glyph(
+            "M4,6 H8 L16,16 H17 V13.5 L21,17 L17,20.5 V18 H15 L7,8 H4 Z M4,16 H7 L9,13.7 L10.3,15.3 L8,18 H4 Z " +
+                "M13.7,8.7 L15,7 H17 V4 L21,7.5 L17,11 V9 H16 L15,10.3 Z",
+        )
+    val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
+    val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")
     val Note = glyph("M11,4 L18,6 V9 L13,7.6 V16.5 A3.5,3.5 0 1 1 11,13.4 Z")
 
     private fun glyph(path: String): ImageVector =

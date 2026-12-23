@@ -1,7 +1,9 @@
 package dev.nocturne.player
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,29 +43,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.playback.shuffleQueue
 
-/** Single artwork-led screen (spec-ui §2). */
+/** Single artwork-led screen (spec-ui §2). Its vertical drags belong to the sheet. */
 @Composable
 fun NowPlayingScreen(
     player: Player,
     nowPlaying: NowPlaying,
-    track: TrackEntity?,
+    byId: Map<String, TrackEntity>,
     onClose: () -> Unit,
+    onShowQueue: () -> Unit,
 ) {
+    val track = byId[nowPlaying.mediaId]
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Backdrop(track?.path)
+        Crossfade(targetState = track?.path, label = "backdrop") { Backdrop(it) }
         Column(
-            modifier = Modifier.fillMaxSize().swipeDown(onClose).safeDrawingPadding().padding(horizontal = Edge),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Edge),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.Start)) {
                 Icon(Glyphs.Down, contentDescription = "Close")
             }
-            Cover(player, track?.path, Modifier.weight(1f))
+            TrackPager(player, nowPlaying, Modifier.weight(1f)) { Cover(byId[it]?.path, onShowQueue) }
             Titles(nowPlaying)
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
-            Utilities(player, nowPlaying.repeatMode, track)
+            Utilities(player, nowPlaying.repeatMode, track, byId)
         }
     }
 }
@@ -81,16 +86,21 @@ private fun Backdrop(path: String?) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKDROP_SCRIM)))
 }
 
+/** One page of the cover pager; tapping it opens the queue. */
 @Composable
 private fun Cover(
-    player: Player,
     path: String?,
-    modifier: Modifier,
+    onTap: () -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth().swipeTracks(player), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
         val sidePx = with(LocalDensity.current) { side.roundToPx() }
-        AlbumArt(path = path, sizePx = sidePx, corner = CoverCorner, modifier = Modifier.size(side).aspectRatio(1f))
+        AlbumArt(
+            path = path,
+            sizePx = sidePx,
+            corner = CoverCorner,
+            modifier = Modifier.size(side).aspectRatio(1f).clickable(onClick = onTap),
+        )
     }
 }
 
@@ -174,12 +184,35 @@ private fun Transport(
     }
 }
 
-/** Repeat toggle plus the format readout. */
+/** Shuffle and repeat, plus the format readout. */
 @Composable
 private fun Utilities(
     player: Player,
     repeatMode: Int,
     track: TrackEntity?,
+    byId: Map<String, TrackEntity>,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Edge)) {
+        // Shuffle here reorders the whole queue around the current track.
+        IconButton(onClick = { player.shuffleQueue(wholeQueue = true) { byId[it.toString()] } }) {
+            Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
+        }
+        RepeatButton(player, repeatMode)
+    }
+    Spacer(Modifier.height(InfoGap))
+    Text(
+        text = formatInfo(track, rememberProgress(player).durationMs),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(bottom = InfoGap),
+    )
+}
+
+@Composable
+private fun RepeatButton(
+    player: Player,
+    repeatMode: Int,
 ) {
     IconButton(onClick = { player.repeatMode = nextRepeat(repeatMode) }) {
         Icon(
@@ -193,14 +226,6 @@ private fun Utilities(
                 },
         )
     }
-    Spacer(Modifier.height(InfoGap))
-    Text(
-        text = formatInfo(track, rememberProgress(player).durationMs),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(bottom = InfoGap),
-    )
 }
 
 private fun nextRepeat(mode: Int): Int =

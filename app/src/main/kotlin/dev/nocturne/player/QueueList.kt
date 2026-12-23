@@ -1,0 +1,198 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package dev.nocturne.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.media3.common.Player
+import dev.nocturne.library.db.TrackEntity
+
+private class QueueRow(val key: String, val track: TrackEntity?)
+
+private const val PLAYED_ALPHA = 0.5f
+private const val DISMISS_AT = 0.4f
+
+/** Swipe left removes a row; the handle drags it elsewhere; tap jumps to it. */
+@Composable
+fun QueueList(
+    player: Player,
+    nowPlaying: NowPlaying,
+    byId: Map<String, TrackEntity>,
+    list: LazyListState,
+) {
+    val rows =
+        remember(nowPlaying.queueVersion, byId) {
+            val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+            queueKeys(ids).mapIndexed { i, key -> QueueRow(key, byId[ids[i]]) }.toMutableStateList()
+        }
+    val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
+    val drop = remember(player) { { from: Int, to: Int -> player.moveMediaItem(from, to) } }
+    val reorder = rememberReorder(list, swap, drop)
+
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+            val dragging = reorder.index == index
+            val placement =
+                if (dragging) {
+                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }
+                } else {
+                    Modifier.animateItem()
+                }
+            Box(modifier = placement) {
+                SwipeToRemove(nowPlaying.queueVersion, onRemove = { player.removeMediaItem(rows.indexOf(row)) }) {
+                    QueueItem(
+                        track = row.track,
+                        isCurrent = index == nowPlaying.index,
+                        isPlayed = index < nowPlaying.index,
+                        handle = Modifier.reorderHandle(row.key, index, reorder),
+                        onClick = {
+                            player.seekToDefaultPosition(rows.indexOf(row))
+                            player.play()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.reorderHandle(
+    key: String,
+    index: Int,
+    reorder: Reorder,
+): Modifier {
+    val current by rememberUpdatedState(index)
+    return pointerInput(key, reorder) {
+        detectDragGestures(
+            onDragStart = { reorder.start(current) },
+            onDragEnd = reorder::end,
+            onDragCancel = reorder::end,
+        ) { change, amount ->
+            change.consume()
+            reorder.drag(amount.y)
+        }
+    }
+}
+
+@Composable
+private fun SwipeToRemove(
+    queueVersion: Int,
+    onRemove: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val remove by rememberUpdatedState(onRemove)
+    val density = LocalDensity.current
+    // Not saveable, and reset with the queue: a stale "dismissed" state would remove a second row.
+    val state =
+        remember(queueVersion) {
+            SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, density) { it * DISMISS_AT }
+        }
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) remove()
+    }
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text("Remove", modifier = Modifier.padding(horizontal = Edge))
+            }
+        },
+    ) { content() }
+}
+
+@Suppress("LongParameterList") // one row's state plus its two gestures
+@Composable
+private fun QueueItem(
+    track: TrackEntity?,
+    isCurrent: Boolean,
+    isPlayed: Boolean,
+    handle: Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    if (isCurrent) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                )
+                .clickable(onClick = onClick)
+                .padding(start = Edge),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        AlbumArt(
+            path = track?.path,
+            sizePx = with(LocalDensity.current) { Thumbnail.roundToPx() },
+            corner = Corner,
+            modifier = Modifier.size(Thumbnail).alpha(if (isPlayed) PLAYED_ALPHA else 1f),
+        )
+        Column(modifier = Modifier.weight(1f).padding(vertical = Gap).alpha(if (isPlayed) PLAYED_ALPHA else 1f)) {
+            Text(
+                text = track?.title ?: "Missing track",
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = displayArtist(track?.artist),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(modifier = handle.size(HandleTarget), contentAlignment = Alignment.Center) {
+            Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private val Edge = 16.dp
+private val Gap = 10.dp
+private val Thumbnail = 44.dp
+private val Corner = 6.dp
+private val HandleTarget = 56.dp

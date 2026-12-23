@@ -1,0 +1,61 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package dev.nocturne.playback
+
+import androidx.media3.common.Player
+import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.playback.queue.shuffledOrder
+import kotlin.random.Random
+
+/*
+ * spec-queue §2 operations on the player's own list (the player IS the queue).
+ * Items are always rebuilt from the library: a controller's copies of queued
+ * items have no URI, so handing them back would leave them unplayable.
+ */
+
+fun Player.queueIds(): List<Long> = (0 until mediaItemCount).mapNotNull { getMediaItemAt(it).mediaId.toLongOrNull() }
+
+fun Player.playNext(track: TrackEntity) = insert(track, currentMediaItemIndex + 1)
+
+fun Player.addToQueue(track: TrackEntity) = insert(track, mediaItemCount)
+
+private fun Player.insert(
+    track: TrackEntity,
+    at: Int,
+) {
+    val wasEmpty = mediaItemCount == 0
+    addMediaItem(at.coerceIn(0, mediaItemCount), trackToMediaItem(track))
+    if (wasEmpty) {
+        prepare()
+        play()
+    }
+}
+
+/** Removes every row after the current one. */
+fun Player.clearUpcoming() {
+    val from = currentMediaItemIndex + 1
+    if (from < mediaItemCount) removeMediaItems(from, mediaItemCount)
+}
+
+/** Removes everything but the current row, which keeps playing. */
+fun Player.clearQueue() {
+    clearUpcoming()
+    if (currentMediaItemIndex > 0) removeMediaItems(0, currentMediaItemIndex)
+}
+
+/** Shuffles around the current item without interrupting it. */
+fun Player.shuffleQueue(
+    wholeQueue: Boolean,
+    random: Random = Random.Default,
+    track: (Long) -> TrackEntity?,
+) {
+    val ids = queueIds()
+    val current = currentMediaItemIndex
+    if (ids.size != mediaItemCount || current !in ids.indices) return
+    val items = shuffledOrder(ids, current, wholeQueue, random).map { id -> track(id)?.let(::trackToMediaItem) }
+    // Never drop rows silently: leave the queue alone if a track has gone.
+    if (items.any { it == null }) return
+    val rows = items.filterNotNull()
+    if (current + 1 < rows.size) replaceMediaItems(current + 1, rows.size, rows.subList(current + 1, rows.size))
+    if (wholeQueue && current > 0) replaceMediaItems(0, current, rows.subList(0, current))
+}

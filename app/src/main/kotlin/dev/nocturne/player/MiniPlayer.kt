@@ -23,28 +23,26 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.nocturne.library.db.TrackEntity
 
-/** The persistent bar: tap opens Now Playing, swiping the title changes track. */
+/** The persistent bar: tap or swipe up for Now Playing, swipe sideways to change track. */
 @Composable
 fun MiniPlayer(
     player: Player,
     nowPlaying: NowPlaying,
-    artPath: String?,
-    onOpen: () -> Unit,
+    byId: Map<String, TrackEntity>,
+    sheet: SheetState,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(topStart = Corner, topEnd = Corner),
     ) {
-        Column(modifier = Modifier.navigationBarsPadding().clickable(onClick = onOpen)) {
+        Column(modifier = Modifier.sheetDrag(sheet).navigationBarsPadding().clickable { sheet.show(true) }) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(Gap),
+                modifier = Modifier.fillMaxWidth().padding(end = Gap),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Gap),
             ) {
-                val artPx = with(LocalDensity.current) { Art.roundToPx() }
-                AlbumArt(path = artPath, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(Art))
-                Titles(player, nowPlaying, Modifier.weight(1f))
+                TrackPager(player, nowPlaying, Modifier.weight(1f)) { mediaId -> Page(byId[mediaId]) }
                 IconButton(onClick = { if (nowPlaying.isPlaying) player.pause() else player.play() }) {
                     Icon(
                         if (nowPlaying.isPlaying) Glyphs.Pause else Glyphs.Play,
@@ -56,37 +54,47 @@ fun MiniPlayer(
                     Icon(Glyphs.Next, contentDescription = "Next", modifier = Modifier.size(Control))
                 }
             }
-            val progress = rememberProgress(player)
-            LinearProgressIndicator(
-                progress = { progress.fraction },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Gap).height(Line),
-                drawStopIndicator = {},
-            )
+            ProgressLine(player)
         }
     }
 }
 
 @Composable
-private fun Titles(
-    player: Player,
-    nowPlaying: NowPlaying,
-    modifier: Modifier,
-) {
-    Column(modifier = modifier.swipeTracks(player)) {
-        Text(
-            text = nowPlaying.title ?: "Not playing",
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = displayArtist(nowPlaying.artist),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun Page(track: TrackEntity?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(Gap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        val artPx = with(LocalDensity.current) { Art.roundToPx() }
+        AlbumArt(path = track?.path, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(Art))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track?.title ?: "",
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = displayArtist(track?.artist),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
+}
+
+/** On its own so the position ticking redraws only this line. */
+@Composable
+private fun ProgressLine(player: Player) {
+    val progress = rememberProgress(player)
+    LinearProgressIndicator(
+        progress = { progress.fraction },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gap).height(Line),
+        drawStopIndicator = {},
+    )
 }
 
 private val Art = 48.dp

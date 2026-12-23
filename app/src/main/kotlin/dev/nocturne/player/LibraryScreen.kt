@@ -2,7 +2,8 @@
 
 package dev.nocturne.player
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +15,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -27,9 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
 import dev.nocturne.library.db.TrackEntity
-import dev.nocturne.playback.trackToMediaItem
+import dev.nocturne.playback.addToQueue
+import dev.nocturne.playback.playNext
 
-/** The track list. Tapping a track plays the whole library from that position. */
+/** The track list. Tap plays the library from there; long-press offers queueing. */
 @Suppress("LongParameterList") // screen state plus its one action
 @Composable
 fun LibraryScreen(
@@ -46,25 +53,50 @@ fun LibraryScreen(
             return@Column
         }
         LibraryHeader(trackCount = tracks.size, isScanning = isScanning, onScan = onScan)
+        var menuFor by remember { mutableStateOf<TrackEntity?>(null) }
+        menuFor?.let { TrackMenu(it, controller, onDismiss = { menuFor = null }) }
         LazyColumn(modifier = Modifier.weight(1f)) {
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 TrackRow(
                     track = track,
                     isCurrent = currentId == track.id.toString(),
                     onClick = { controller?.playAll(tracks, index) },
+                    onLongClick = { menuFor = track },
                 )
             }
         }
     }
 }
 
-private fun MediaController.playAll(
-    tracks: List<TrackEntity>,
-    index: Int,
+@Composable
+private fun TrackMenu(
+    track: TrackEntity,
+    controller: MediaController?,
+    onDismiss: () -> Unit,
 ) {
-    setMediaItems(tracks.map(::trackToMediaItem), index, 0L)
-    prepare()
-    play()
+    @Composable
+    fun action(
+        label: String,
+        run: MediaController.() -> Unit,
+    ) = TextButton(
+        onClick = {
+            controller?.run()
+            onDismiss()
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(label) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column {
+                action("Play next") { playNext(track) }
+                action("Add to queue") { addToQueue(track) }
+            }
+        },
+        confirmButton = {},
+    )
 }
 
 @Composable
@@ -113,15 +145,21 @@ private fun LibraryHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRow(
     track: TrackEntity,
     isCurrent: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val thumbnailPx = with(LocalDensity.current) { Thumbnail.roundToPx() }
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(ScreenPadding, RowPadding),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(ScreenPadding, RowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
