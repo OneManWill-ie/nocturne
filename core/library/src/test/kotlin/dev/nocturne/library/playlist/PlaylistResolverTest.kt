@@ -50,9 +50,20 @@ class PlaylistResolverTest {
     }
 
     @Test
+    fun playlistFoldersAndTheRootAreEnoughWhenTheyHoldAny() {
+        val root = temp.root.toPath()
+        listOf("_mobilePlaylists/old/b.m3u8", "a.m3u", "artist/album/stray.m3u").forEach {
+            val file = root.resolve(it)
+            Files.createDirectories(file.parent)
+            Files.write(file, ByteArray(0))
+        }
+        assertEquals(listOf("a.m3u", "b.m3u8"), PlaylistFiles.find(root).map { it.fileName.toString() })
+    }
+
+    @Test
     fun findsPlaylistsSkippingHiddenFolders() {
         val root = temp.root.toPath()
-        listOf("_playlists/b.m3u8", "a.M3U", ".trash/c.m3u8", "x/song.opus").forEach {
+        listOf("lists/b.m3u8", "x/a.M3U", ".trash/c.m3u8", "x/song.opus").forEach {
             val file = root.resolve(it)
             Files.createDirectories(file.parent)
             Files.write(file, ByteArray(0))

@@ -14,9 +14,39 @@ import java.nio.file.attribute.BasicFileAttributes
 object PlaylistFiles {
     private val extensions = setOf("m3u", "m3u8")
 
-    /** Every playlist under [root], by file name; hidden folders are skipped. */
+    /**
+     * The playlists under [root], by file name. They are looked for in [root]
+     * itself and in its folders named like "_playlists"; only when that finds
+     * nothing is the whole tree walked, which takes many seconds on a large
+     * library on a phone. Hidden folders are skipped.
+     */
     fun find(root: Path): List<Path> {
         val found = ArrayList<Path>()
+        for (child in childrenOf(root)) {
+            val name = child.fileName.toString()
+            if (name.contains("playlist", ignoreCase = true) && !name.startsWith(".") && Files.isDirectory(child)) {
+                walk(child, found)
+            } else if (isPlaylist(child) && Files.isRegularFile(child)) {
+                found.add(child)
+            }
+        }
+        if (found.isEmpty()) walk(root, found)
+        return found.sortedBy { it.fileName.toString().lowercase() }
+    }
+
+    private fun childrenOf(dir: Path): List<Path> =
+        try {
+            Files.newDirectoryStream(dir).use { it.toList() }
+        } catch (ignored: IOException) {
+            emptyList()
+        }
+
+    private fun isPlaylist(file: Path): Boolean = file.toString().substringAfterLast('.').lowercase() in extensions
+
+    private fun walk(
+        root: Path,
+        found: MutableList<Path>,
+    ) {
         Files.walkFileTree(
             root,
             object : SimpleFileVisitor<Path>() {
@@ -34,7 +64,7 @@ object PlaylistFiles {
                     file: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
-                    if (file.toString().substringAfterLast('.').lowercase() in extensions) found.add(file)
+                    if (isPlaylist(file)) found.add(file)
                     return FileVisitResult.CONTINUE
                 }
 
@@ -45,7 +75,6 @@ object PlaylistFiles {
                 ): FileVisitResult = FileVisitResult.CONTINUE
             },
         )
-        return found.sortedBy { it.fileName.toString().lowercase() }
     }
 
     /** UTF-8, falling back to the Western code page for old .m3u files. */
