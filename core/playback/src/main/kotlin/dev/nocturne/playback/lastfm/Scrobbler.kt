@@ -6,6 +6,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import dev.nocturne.library.browse.ArtistSeparators
+import dev.nocturne.library.browse.splitArtists
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,6 +21,7 @@ class Scrobbler(
     private val scope: CoroutineScope,
 ) : Player.Listener {
     private val store = LastFmStore(context)
+    private val separators = ArtistSeparators(context)
     private val sending = Mutex()
     private val tracker =
         ListenTracker(SystemClock::elapsedRealtime, { System.currentTimeMillis() / MS_PER_S }) { listen ->
@@ -51,7 +54,7 @@ class Scrobbler(
         if (carriesOn(same, edited, player.currentPosition)) return
         mediaId = mediaItem?.mediaId
         announced = false
-        tracker.start(mediaItem?.mediaMetadata?.let { listenOf(it.songTags(), store.load().tags) })
+        tracker.start(mediaItem?.mediaMetadata?.let { listenOf(it.songTags(separators.load()), store.load().tags) })
         if (player.isPlaying) begin()
     }
 
@@ -123,5 +126,10 @@ class Scrobbler(
     }
 }
 
-private fun MediaMetadata.songTags(): SongTags =
-    SongTags(title?.toString(), artist?.toString(), albumArtist?.toString(), albumTitle?.toString())
+private fun MediaMetadata.songTags(separators: Set<String>): SongTags =
+    SongTags(
+        title = title?.toString(),
+        artist = splitArtists(artist?.toString(), separators),
+        albumArtist = splitArtists(albumArtist?.toString(), separators),
+        album = albumTitle?.toString(),
+    )

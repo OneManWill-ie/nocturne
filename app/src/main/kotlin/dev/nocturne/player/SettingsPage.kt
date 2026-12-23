@@ -34,6 +34,9 @@ fun SettingsPage(
             Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
                 actions.navigator.open(DetailKind.Favorites, "")
             }
+            Setting("Multiple artists", "What separates names in an artist tag") {
+                actions.navigator.open(DetailKind.Artists, "")
+            }
             SectionTitle("Layout")
             Setting("Library tabs", "Which show, and in what order") {
                 actions.navigator.open(DetailKind.Tabs, "")

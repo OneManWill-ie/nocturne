@@ -19,11 +19,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import dev.nocturne.library.browse.ArtistSeparators
+import dev.nocturne.library.browse.withSplitArtists
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.scan.isInside
 import dev.nocturne.playback.PlaybackService
 import dev.nocturne.playback.keepInQueue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 /**
@@ -104,7 +109,9 @@ class MainActivity : ComponentActivity() {
 
     private fun observeTracks() {
         lifecycleScope.launch {
-            dao.observeAllByTitle().collect { tracksState.value = it }
+            combine(dao.observeAllByTitle(), ArtistSeparators(this@MainActivity).changes(), ::withSplitArtists)
+                .flowOn(Dispatchers.Default)
+                .collect { tracksState.value = it }
         }
     }
 
