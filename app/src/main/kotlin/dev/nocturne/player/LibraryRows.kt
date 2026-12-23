@@ -80,13 +80,15 @@ fun TrackRow(
     isCurrent: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    /** Said under the title in place of the artist and album. */
+    detail: String? = null,
 ) {
     val taps = rowTaps(track.id.toString(), onClick, onLongClick)
     MediaRow(
         artPath = track.path,
         corner = RowCorner,
         title = track.title,
-        subtitle = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
+        subtitle = detail ?: listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
         titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         onClick = taps.onClick,
         onLongClick = taps.onLongClick,

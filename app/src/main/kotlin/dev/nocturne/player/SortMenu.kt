@@ -18,6 +18,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -146,12 +147,7 @@ private fun <T> Chips(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option)) },
-                // The default is too close to the dialog's own colour to read as chosen.
-                colors =
-                    FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                colors = chosenChipColors(),
             )
         }
     }
@@ -205,3 +201,11 @@ private fun yearOf(millis: Long): String =
 private const val SECOND_REVERSED = 3
 private const val MS_PER_MINUTE = 60_000L
 private val ChipGap = 8.dp
+
+/** The default is too close to the background's own colour to read as chosen. */
+@Composable
+fun chosenChipColors(): SelectableChipColors =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    )

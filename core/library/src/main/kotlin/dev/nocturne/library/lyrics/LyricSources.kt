@@ -41,6 +41,15 @@ fun readLyrics(
     return chooseLyrics(readEmbedded(track), file, preference)
 }
 
+/**
+ * Every line of every version of [track]'s lyrics, each said once: searching
+ * goes by all of them, not just the one that would be shown.
+ */
+fun allLyricLines(track: Path): List<String> {
+    val versions = lyricFiles(track).mapNotNull(::readFile) + listOfNotNull(readEmbedded(track))
+    return versions.flatMap { lyrics -> lyrics.lines.map { it.text } }.filter { it.isNotBlank() }.distinct()
+}
+
 private fun readFile(path: Path): Lyrics? =
     try {
         parseLyrics(decode(Files.readAllBytes(path)))

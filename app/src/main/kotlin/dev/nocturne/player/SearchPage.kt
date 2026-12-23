@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,12 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.SearchIndex
 import dev.nocturne.library.browse.SearchResults
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.db.TrackEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -53,10 +58,43 @@ fun SearchPage(
     LaunchedEffect(query, index, state.playlists) {
         results = withContext(Dispatchers.Default) { index.value.find(query, state.allPlaylists) }
     }
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    var byLyrics by remember { mutableStateOf(preferences.getBoolean(BY_LYRICS_KEY, false)) }
+    val lyrics = rememberLyricMatches(query, byLyrics, state.catalog.tracks)
     Column(Modifier.fillMaxSize()) {
         SearchField(query, { query = it }, actions.navigator::back)
-        if (query.isNotBlank() && results.isEmpty) EmptyRow("Nothing matches.")
-        Results(results, state.currentId, actions, menus)
+        LyricSwitch(byLyrics, lyrics) {
+            byLyrics = it
+            preferences.edit().putBoolean(BY_LYRICS_KEY, it).apply()
+        }
+        if (query.isNotBlank() && results.isEmpty && lyrics.songs.isEmpty()) EmptyRow("Nothing matches.")
+        Results(results, lyrics, state.currentId, actions, menus)
+    }
+}
+
+/** Whether lyrics are searched too, and how far reading them has got. */
+@Composable
+private fun LyricSwitch(
+    on: Boolean,
+    matches: LyricMatches,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(Modifier.padding(horizontal = Side), verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(
+            selected = on,
+            onClick = { onChange(!on) },
+            label = { Text("Search lyrics") },
+            colors = chosenChipColors(),
+        )
+        if (matches.isReading) {
+            Text(
+                "Reading lyrics: ${matches.read} of ${matches.total}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Gap),
+            )
+        }
     }
 }
 
@@ -94,6 +132,7 @@ private fun SearchField(
 @Composable
 private fun Results(
     results: SearchResults,
+    lyrics: LyricMatches,
     currentId: String?,
     actions: LibraryActions,
     menus: Menus,
@@ -131,31 +170,44 @@ private fun Results(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize()) {
-        groups("Artists", DetailKind.Artist, results.artists)
-        groups("Albums", DetailKind.Album, results.albums)
-        groups("Playlists", DetailKind.Playlist, results.playlists)
-        if (results.songs.isNotEmpty()) item("songs") { SectionTitle("Songs") }
-        itemsIndexed(results.songs, key = { _, t -> t.id }) { index, track ->
+    // A song tapped plays on through the rest of its list.
+    fun LazyListScope.songs(
+        title: String,
+        found: List<TrackEntity>,
+        details: List<String> = emptyList(),
+    ) {
+        if (found.isEmpty()) return
+        item(title) { SectionTitle(title) }
+        itemsIndexed(found, key = { _, t -> "$title:${t.id}" }) { index, track ->
             TrackRow(
                 track = track,
                 isCurrent = currentId == track.id.toString(),
                 onClick = {
                     manager.clearFocus()
-                    actions.play(results.songs, index)
+                    actions.play(found, index)
                     actions.navigator.back()
                     actions.showPlayer()
                 },
                 onLongClick = {
                     manager.clearFocus()
-                    menus.track(track) { selection.start(picks(results.songs), track.id.toString()) }
+                    menus.track(track) { selection.start(picks(found), track.id.toString()) }
                 },
+                detail = details.getOrNull(index),
             )
         }
+    }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        groups("Artists", DetailKind.Artist, results.artists)
+        groups("Albums", DetailKind.Album, results.albums)
+        groups("Playlists", DetailKind.Playlist, results.playlists)
+        songs("Songs", results.songs)
+        songs("In lyrics", lyrics.songs, lyrics.lines)
     }
 }
 
 private const val FIRST_SHOWN = 4
+private const val BY_LYRICS_KEY = "search_lyrics"
 private const val BACK_ROTATION = 90f
 private val Side = 16.dp
 private val Gap = 8.dp
