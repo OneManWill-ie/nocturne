@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +70,19 @@ fun NowPlayingScreen(
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.Start)) {
                 Icon(Glyphs.Down, contentDescription = "Close")
             }
-            TrackPager(player, nowPlaying, Modifier.weight(1f)) { Cover(byId[it]?.path, onShowQueue) }
+            val lyrics = rememberLyricSettings()
+            TrackPager(player, nowPlaying, Modifier.weight(1f)) { mediaId ->
+                CoverSquare { square ->
+                    val path = byId[mediaId]?.path
+                    Crossfade(targetState = lyrics.shown, modifier = square, label = "lyrics") { shown ->
+                        if (shown) {
+                            LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
+                        } else {
+                            Cover(path, onShowQueue)
+                        }
+                    }
+                }
+            }
             Titles(
                 nowPlaying,
                 onArtist = { track?.let(onArtist) },
@@ -76,26 +91,29 @@ fun NowPlayingScreen(
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
-            Utilities(player, nowPlaying.repeatMode, track, byId, actions)
+            Utilities(player, nowPlaying.repeatMode, track, byId, actions) { LyricsButton(lyrics) }
         }
     }
 }
 
-/** One page of the cover pager; tapping it opens the queue. */
+/** The square in the middle of a pager page that the cover or the lyrics fill. */
+@Composable
+private fun CoverSquare(content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        content(Modifier.size(side).aspectRatio(1f).clip(RoundedCornerShape(CoverCorner)))
+    }
+}
+
+/** The picture itself; tapping it opens the queue. */
 @Composable
 private fun Cover(
     path: String?,
     onTap: () -> Unit,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight)
-        val sidePx = with(LocalDensity.current) { side.roundToPx() }
-        AlbumArt(
-            path = path,
-            sizePx = sidePx,
-            corner = CoverCorner,
-            modifier = Modifier.size(side).aspectRatio(1f).clickable(onClick = onTap),
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sidePx = with(LocalDensity.current) { maxWidth.roundToPx() }
+        AlbumArt(path, sidePx, CoverCorner, Modifier.fillMaxSize().clickable(onClick = onTap))
     }
 }
 
@@ -209,6 +227,7 @@ private fun Utilities(
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
     actions: TrackActions,
+    extra: @Composable () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Edge)) {
         // Shuffle here reorders the whole queue around the current track.
@@ -217,6 +236,7 @@ private fun Utilities(
         }
         RepeatButton(player, repeatMode)
         if (track != null) FavoriteButton(track, actions.setFavorite)
+        extra()
     }
     Spacer(Modifier.height(InfoGap))
     Text(

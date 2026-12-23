@@ -61,9 +61,11 @@ fun ReplayGainDialog(onDismiss: () -> Unit) {
         title = { Text("ReplayGain") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Choices(ReplayGainMode.entries, settings.mode, ::modeLabel) { store.save(settings.copy(mode = it)) }
-                Heading("Which gain")
-                Choices(ReplayGainSource.entries, settings.source, ::sourceLabel) {
+                DialogChoices(ReplayGainMode.entries, settings.mode, ::modeLabel) {
+                    store.save(settings.copy(mode = it))
+                }
+                DialogHeading("Which gain")
+                DialogChoices(ReplayGainSource.entries, settings.source, ::sourceLabel) {
                     store.save(settings.copy(source = it))
                 }
                 Preamp("Preamp", settings.preampDb) { store.save(settings.copy(preampDb = it)) }
@@ -91,12 +93,12 @@ private fun sourceLabel(source: ReplayGainSource): String =
     }
 
 @Composable
-private fun Heading(text: String) {
+fun DialogHeading(text: String) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
-private fun <T> Choices(
+fun <T> DialogChoices(
     options: List<T>,
     selected: T,
     label: (T) -> String,
@@ -120,7 +122,7 @@ private fun Preamp(
     value: Float,
     onChange: (Float) -> Unit,
 ) {
-    Heading("$title: ${formatDb(value.toDouble())}")
+    DialogHeading("$title: ${formatDb(value.toDouble())}")
     Slider(
         value = value,
         onValueChange = { onChange((it * TENTHS_PER_DB).roundToInt() / TENTHS_PER_DB) },

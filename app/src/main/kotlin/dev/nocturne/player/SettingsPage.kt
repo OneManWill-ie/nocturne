@@ -25,6 +25,8 @@ fun SettingsPage(
 ) {
     var replayGainOpen by rememberSaveable { mutableStateOf(false) }
     if (replayGainOpen) ReplayGainDialog(onDismiss = { replayGainOpen = false })
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    if (lyricsOpen) LyricsDialog(onDismiss = { lyricsOpen = false })
     val idle = !state.isScanning
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, "Settings")
@@ -39,6 +41,7 @@ fun SettingsPage(
             }
             SectionTitle("Playback")
             Setting("ReplayGain", "Loudness levelling and preamp") { replayGainOpen = true }
+            Setting("Lyrics", "Which to show, and their timing") { lyricsOpen = true }
         }
     }
 }

@@ -60,6 +60,17 @@ class LyricsTest {
     }
 
     @Test
+    fun delaysMoveLinesAndWordsSeparately() {
+        val lyrics = parseLyrics("[00:01.00]<00:01.00>a <00:02.00>b\n[00:05.00]c")!!
+
+        assertEquals(LyricMoment(0, 1), lyrics.momentAt(1500, 0, 0))
+        assertEquals(LyricMoment(-1, 0), lyrics.momentAt(1500, 600, 0))
+        assertEquals(LyricMoment(1, 0), lyrics.momentAt(4800, -200, 0))
+        assertEquals(LyricMoment(0, 2), lyrics.momentAt(1500, 0, -500))
+        assertEquals(LyricMoment(0, 0), lyrics.momentAt(1500, 0, 600))
+    }
+
+    @Test
     fun thePreferenceDecidesBetweenTagAndFile() {
         val words = Lyrics(emptyList(), LyricSync.Words)
         val lines = Lyrics(listOf(LyricLine(0, "tag")), LyricSync.Lines)

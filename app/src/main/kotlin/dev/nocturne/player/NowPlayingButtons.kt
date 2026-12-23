@@ -4,6 +4,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
 
@@ -18,6 +19,24 @@ fun FavoriteButton(
             contentDescription = if (track.favorite) "Remove from favorites" else "Add to favorites",
             tint =
                 if (track.favorite) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+    }
+}
+
+/** Puts the lyrics over the cover, or takes them away. */
+@Composable
+fun LyricsButton(settings: LyricSettings) {
+    val context = LocalContext.current
+    IconButton(onClick = { LyricStore(context).save(settings.copy(shown = !settings.shown)) }) {
+        Icon(
+            Glyphs.Lyrics,
+            contentDescription = if (settings.shown) "Hide lyrics" else "Show lyrics",
+            tint =
+                if (settings.shown) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant

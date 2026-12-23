@@ -20,6 +20,20 @@ data class Lyrics(val lines: List<LyricLine>, val sync: LyricSync) {
 /** How many of the line's words have started by [positionMs]. */
 fun LyricLine.wordsSungAt(positionMs: Long): Int = words.count { it.timeMs <= positionMs }
 
+/** Where the display has got to: the line, and how many of its words are lit. */
+data class LyricMoment(val line: Int, val words: Int)
+
+/** Positive delays show things later than the lyrics say, negative ones sooner. */
+fun Lyrics.momentAt(
+    positionMs: Long,
+    lineDelayMs: Int,
+    wordDelayMs: Int,
+): LyricMoment {
+    val line = lineAt(positionMs - lineDelayMs)
+    val words = lines.getOrNull(line)?.wordsSungAt(positionMs - wordDelayMs) ?: 0
+    return LyricMoment(line, words)
+}
+
 private val lineTag = Regex("""^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 private val infoTag = Regex("""^\s*\[([A-Za-z#]+):(.*)]\s*$""")

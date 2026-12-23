@@ -12,7 +12,8 @@ import androidx.core.content.ContextCompat
 
 /**
  * Permission to change files in the library: saving ratings into music files
- * and editing playlist files both need it. Reading does not.
+ * and editing playlist files both need it. Reading music does not, but on
+ * Android 11+ .elrc files are hidden without it (.lrc files are not).
  */
 object FileAccess {
     fun canWrite(context: Context): Boolean =

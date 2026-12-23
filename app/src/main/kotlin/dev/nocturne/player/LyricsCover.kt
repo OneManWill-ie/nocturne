@@ -1,0 +1,259 @@
+package dev.nocturne.player
+
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import dev.nocturne.library.lyrics.LyricLine
+import dev.nocturne.library.lyrics.LyricMoment
+import dev.nocturne.library.lyrics.LyricSync
+import dev.nocturne.library.lyrics.Lyrics
+import dev.nocturne.library.lyrics.momentAt
+import dev.nocturne.library.lyrics.readLyrics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.nio.file.Paths
+
+/** A read that has finished; [lyrics] is null if the song has none. */
+private class Found(val lyrics: Lyrics?)
+
+/**
+ * The cover, blurred, with the song's lyrics over it. Only the song that is
+ * playing ([isCurrent]) follows along.
+ */
+@Composable
+fun LyricsCover(
+    path: String?,
+    player: Player,
+    isCurrent: Boolean,
+    settings: LyricSettings,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var access by remember { mutableStateOf(FileAccess.canWrite(context)) }
+    var found by remember(path, settings.preference, access) { mutableStateOf<Found?>(null) }
+    LaunchedEffect(path, settings.preference, access) {
+        found = Found(withContext(Dispatchers.IO) { path?.let { readLyrics(Paths.get(it), settings.preference) } })
+    }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Blurred(path)
+        val read = found ?: return@Box
+        val lyrics = read.lyrics
+        when {
+            lyrics == null ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("No lyrics found", color = Color.White)
+                    ElrcAccess { access = it }
+                }
+            lyrics.sync == LyricSync.None -> PlainLyrics(lyrics)
+            else -> SyncedLyrics(lyrics, player, isCurrent, settings)
+        }
+    }
+}
+
+/** Shown only while .elrc files can't be seen; reports when that changes. */
+@Composable
+fun ElrcAccess(onChange: (Boolean) -> Unit = {}) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(FileAccess.canWrite(context)) }
+    val settingsScreen =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            allowed = FileAccess.canWrite(context)
+            onChange(allowed)
+        }
+    // Older Android shows every file to anyone who can read music.
+    if (allowed || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    TextButton(onClick = { settingsScreen.launch(FileAccess.settingsIntent(context)) }) {
+        Text("Allow access to .elrc files")
+    }
+}
+
+@Composable
+private fun Blurred(path: String?) {
+    var art by remember(path) { mutableStateOf<Bitmap?>(path?.let(::cachedBackdrop)) }
+    LaunchedEffect(path) { art = path?.let { loadBackdrop(it) } }
+    art?.let {
+        Image(
+            bitmap = it.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.Medium,
+        )
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SHADE)))
+}
+
+@Composable
+private fun PlainLyrics(lyrics: Lyrics) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Inset)) {
+        itemsIndexed(lyrics.lines) { _, line ->
+            Text(
+                line.text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = PlainGap),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyncedLyrics(
+    lyrics: Lyrics,
+    player: Player,
+    isCurrent: Boolean,
+    settings: LyricSettings,
+) {
+    val position = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(player, isCurrent) {
+        while (isCurrent) {
+            position.longValue = player.currentPosition
+            delay(TICK_MS)
+        }
+    }
+    // Read through derived state, so the list redraws only when a line or word changes.
+    val moment by remember(lyrics, isCurrent, settings) {
+        derivedStateOf {
+            if (isCurrent) {
+                lyrics.momentAt(position.longValue, settings.lineDelayMs, settings.wordDelayMs)
+            } else {
+                NOT_STARTED
+            }
+        }
+    }
+    val list = remember(lyrics) { LazyListState() }
+    Following(list, moment.line)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Room above and below, so the first and last lines can sit in the middle.
+        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(horizontal = Inset, vertical = maxHeight / 2)) {
+            itemsIndexed(lyrics.lines) { index, line ->
+                SyncedLine(line, moment.takeIf { it.line == index }) {
+                    val time = (line.timeMs ?: 0L) + settings.lineDelayMs
+                    if (isCurrent) player.seekTo(time.coerceAtLeast(0L))
+                }
+            }
+        }
+    }
+}
+
+/** Keeps [line] in the middle, standing aside for a while after a finger scrolls. */
+@Composable
+private fun Following(
+    list: LazyListState,
+    line: Int,
+) {
+    var held by remember(list) { mutableStateOf(false) }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) {
+        if (dragged) {
+            held = true
+        } else if (held) {
+            delay(HANDS_OFF_MS)
+            held = false
+        }
+    }
+    LaunchedEffect(list, line, held) {
+        if (!held) list.centre(line.coerceAtLeast(0))
+    }
+}
+
+private suspend fun LazyListState.centre(index: Int) {
+    fun shown() = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    if (shown() == null) scrollToItem(index)
+    val item = shown() ?: return
+    val middle = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+    animateScrollBy((item.offset + item.size / 2 - middle).toFloat())
+}
+
+/** [moment] is set only on the line being sung. */
+@Composable
+private fun SyncedLine(
+    line: LyricLine,
+    moment: LyricMoment?,
+    onClick: () -> Unit,
+) {
+    val waiting = Color.White.copy(alpha = WAITING)
+    val text =
+        when {
+            line.text.isEmpty() -> AnnotatedString("♪")
+            moment != null && line.words.isNotEmpty() -> byWord(line, moment.words, waiting)
+            else -> AnnotatedString(line.text)
+        }
+    Text(
+        text,
+        style =
+            if (moment != null) {
+                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+        color = if (moment != null) Color.White else waiting,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = LineGap),
+    )
+}
+
+/** The first [sung] words lit, the rest still waiting. */
+private fun byWord(
+    line: LyricLine,
+    sung: Int,
+    waiting: Color,
+): AnnotatedString =
+    buildAnnotatedString {
+        for ((index, word) in line.words.withIndex()) {
+            withStyle(SpanStyle(color = if (index < sung) Color.White else waiting)) { append(word.text) }
+        }
+    }
+
+private val NOT_STARTED = LyricMoment(-1, 0)
+private val Inset = 16.dp
+private val LineGap = 8.dp
+private val PlainGap = 2.dp
+private const val SHADE = 0.5f
+private const val WAITING = 0.45f
+private const val TICK_MS = 50L
+private const val HANDS_OFF_MS = 3000L
