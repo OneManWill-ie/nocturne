@@ -13,4 +13,9 @@ interface TrackStore {
     suspend fun deleteByPaths(paths: List<String>)
 
     suspend fun count(): Int
+
+    // batch scan support (M3): chunked lookups + batched upserts
+    suspend fun byPaths(paths: List<String>): List<TrackEntity>
+
+    suspend fun upsertAll(tracks: List<TrackEntity>)
 }

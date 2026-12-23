@@ -10,12 +10,12 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
-import java.util.stream.Collectors
 
 /**
- * Incremental library scanner: walks supported files under [root],
- * skips unchanged (size + mtime), parses tags (tags win on rating — D4),
- * preserves app-side favorites, and prunes vanished files.
+ * Incremental library scanner (M3: batched + progress-aware): walks supported
+ * files under [root], skips unchanged (size + mtime), parses tags (tags win
+ * on rating — D4), preserves app-side favorites, prunes vanished files.
+ * Upserts are batched; [onProgress] fires per batch plus once at the end.
  */
 class LibraryScanner(private val parser: TagParser = TagParser) {
     data class ScanReport(
@@ -26,8 +26,15 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         val errors: List<String>,
     )
 
+    data class ScanProgress(
+        val filesSeen: Int,
+        val filesParsed: Int,
+        val filesUnchanged: Int,
+        val errors: Int,
+    )
+
     private sealed interface Outcome {
-        data object Parsed : Outcome
+        data class Parsed(val entity: dev.nocturne.library.db.TrackEntity) : Outcome
 
         data object Unchanged : Outcome
 
@@ -38,21 +45,35 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         root: Path,
         store: TrackStore,
         clock: () -> Long = System::currentTimeMillis,
+        onProgress: (ScanProgress) -> Unit = {},
     ): ScanReport =
         withContext(Dispatchers.IO) {
+            val files = collectFiles(root)
+            val existingByPath = store.byPaths(files.map(Path::toString)).associateBy(TrackEntity::path)
+
             var parsed = 0
             var unchanged = 0
             val errors = mutableListOf<String>()
-            val seenPaths = HashSet<String>()
+            val seenPaths = HashSet<String>(files.size * EXPECTED_PATHS_FACTOR)
+            val batch = ArrayList<TrackEntity>(BATCH_SIZE)
 
-            for (path in collectFiles(root)) {
+            for (path in files) {
                 seenPaths.add(path.toString())
-                when (val outcome = processFile(path, store, clock)) {
-                    Outcome.Parsed -> parsed++
+                when (val outcome = processFile(path, existingByPath, clock)) {
+                    is Outcome.Parsed -> {
+                        batch.add(outcome.entity)
+                        parsed++
+                        if (batch.size >= BATCH_SIZE) {
+                            flush(store, batch)
+                            onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size))
+                        }
+                    }
                     Outcome.Unchanged -> unchanged++
                     is Outcome.Failed -> errors.add(outcome.message)
                 }
             }
+            flush(store, batch)
+            onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size))
 
             val pruned = prune(root, store, seenPaths)
             ScanReport(
@@ -68,30 +89,38 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         Files.walk(root).use { stream ->
             stream.filter { path -> Files.isRegularFile(path) }
                 .filter { path -> supportedExtensions.contains(extensionOf(path)) }
-                .collect(Collectors.toList()) // Stream.toList() needs API 34; minSdk is 26
+                .collect(java.util.stream.Collectors.toList())
         }
 
     @Suppress("TooGenericExceptionCaught") // deliberate per-file boundary: one corrupt file never aborts the scan
     private suspend fun processFile(
         path: Path,
-        store: TrackStore,
+        existingByPath: Map<String, TrackEntity>,
         clock: () -> Long,
     ): Outcome =
         try {
             val attrs = Files.readAttributes(path, BasicFileAttributes::class.java)
-            val existing = store.byPath(path.toString())
+            val existing = existingByPath[path.toString()]
             if (isUnchanged(existing, attrs)) {
                 Outcome.Unchanged
             } else {
                 FileTagSource(path).use { source ->
-                    val tags = parser.parse(source)
-                    store.upsert(trackEntity(path, tags, attrs, existing, clock()))
+                    Outcome.Parsed(trackEntity(path, parser.parse(source), attrs, existing, clock()))
                 }
-                Outcome.Parsed
             }
         } catch (e: Exception) {
             Outcome.Failed("${path.fileName}: ${e.message}")
         }
+
+    private suspend fun flush(
+        store: TrackStore,
+        batch: MutableList<TrackEntity>,
+    ) {
+        if (batch.isNotEmpty()) {
+            store.upsertAll(batch)
+            batch.clear()
+        }
+    }
 
     private fun isUnchanged(
         existing: TrackEntity?,
@@ -153,4 +182,9 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
     }
 
     private fun extensionOf(path: Path): String = path.toString().substringAfterLast('.', "").lowercase()
+
+    private companion object {
+        const val BATCH_SIZE = 200
+        const val EXPECTED_PATHS_FACTOR = 2
+    }
 }

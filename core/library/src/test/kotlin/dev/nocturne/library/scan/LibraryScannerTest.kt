@@ -166,4 +166,10 @@ private class InMemoryTrackStore : TrackStore {
     }
 
     override suspend fun count(): Int = map.size
+
+    override suspend fun byPaths(paths: List<String>): List<TrackEntity> = paths.mapNotNull(map::get)
+
+    override suspend fun upsertAll(tracks: List<TrackEntity>) {
+        for (track in tracks) upsert(track)
+    }
 }

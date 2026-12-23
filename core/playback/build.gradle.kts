@@ -30,8 +30,10 @@ detekt {
 }
 
 dependencies {
+    implementation(project(":core:library"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.common)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

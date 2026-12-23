@@ -153,6 +153,16 @@ class QueueEngine(initialState: PlaybackState = PlaybackState()) {
         return state
     }
 
+    /**
+     * Replaces the whole state without touching the undo slot — used by the
+     * launch restore path (disk -> engine), which is not a user "play" and
+     * must not clobber the in-session restore-previous slot.
+     */
+    fun load(restored: PlaybackState): PlaybackState {
+        state = restored
+        return state
+    }
+
     /** User jump within the queue (same state effect as [moveToIndex]). */
     fun jumpTo(index: Int): PlaybackState = moveToIndex(index)
 

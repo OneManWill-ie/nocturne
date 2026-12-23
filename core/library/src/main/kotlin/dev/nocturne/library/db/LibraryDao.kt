@@ -4,8 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 
 @Dao
+@Suppress("TooManyFunctions") // a DAO's function count IS the data surface
 interface LibraryDao {
     @Query("SELECT * FROM tracks WHERE path = :path LIMIT 1")
     suspend fun byPath(path: String): TrackEntity?
@@ -27,4 +29,32 @@ interface LibraryDao {
 
     @Query("SELECT * FROM tracks ORDER BY path")
     suspend fun all(): List<TrackEntity>
+
+    // -- batch scan support ------------------------------------------------------
+
+    @Query("SELECT * FROM tracks WHERE path IN (:paths)")
+    suspend fun byPaths(paths: List<String>): List<TrackEntity>
+
+    @Upsert
+    suspend fun upsertAllTracks(tracks: List<TrackEntity>)
+
+    // -- queue persistence (schema v2, spec-queue §3) ------------------------------
+
+    @Query("SELECT * FROM queue_items ORDER BY position")
+    suspend fun queueItems(): List<QueueItemEntity>
+
+    @Upsert
+    suspend fun upsertQueueItems(items: List<QueueItemEntity>)
+
+    @Query("DELETE FROM queue_items")
+    suspend fun clearQueueItems()
+
+    @Upsert
+    suspend fun upsertPlaybackState(state: PlaybackStateEntity)
+
+    @Query("SELECT * FROM playback_state WHERE id = :id")
+    suspend fun playbackState(id: Int): PlaybackStateEntity?
+
+    @Query("DELETE FROM playback_state")
+    suspend fun clearPlaybackState()
 }

@@ -21,7 +21,23 @@ class RoomTrackStore private constructor(private val dao: LibraryDao) : TrackSto
 
     override suspend fun count(): Int = dao.count()
 
+    override suspend fun byPaths(paths: List<String>): List<TrackEntity> {
+        return paths.chunked(SQL_CHUNK).flatMap { chunk -> dao.byPaths(chunk) }
+    }
+
+    override suspend fun upsertAll(tracks: List<TrackEntity>) {
+        val existing = byPaths(tracks.map(TrackEntity::path)).associateBy(TrackEntity::path)
+        dao.upsertAllTracks(
+            tracks.map { track ->
+                existing[track.path]?.let { track.copy(id = it.id) } ?: track
+            },
+        )
+    }
+
     companion object {
         fun from(database: LibraryDatabase): RoomTrackStore = RoomTrackStore(database.dao())
+
+        // SQLite host-parameter limit is 999; stay well under it
+        private const val SQL_CHUNK = 500
     }
 }
