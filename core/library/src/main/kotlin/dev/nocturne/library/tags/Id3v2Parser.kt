@@ -21,34 +21,11 @@ object Id3v2Parser {
     private const val FLAG_EXTENDED = 0x40
 
     fun parse(src: TagSource): ParsedTags {
-        val head = src.read(0, HEADER_SIZE)
-        if (head.size < HEADER_SIZE || String(head, 0, 3, Charsets.ISO_8859_1) != MAGIC) {
-            return ParsedTags()
-        }
-        val major = head[3].toInt() and 0xFF
-        if (major < 3) return ParsedTags() // v2.2 unsupported
-        val flags = head[5].toInt() and 0xFF
-        val tagSize = syncsafe(head, 6)
-        val raw = src.read(HEADER_SIZE.toLong(), tagSize)
-        val body = if (flags and FLAG_UNSYNC != 0 && major == 3) deunsync(raw) else raw
-
-        var pos = 0
-        if (flags and FLAG_EXTENDED != 0) {
-            pos = skipExtendedHeader(body, pos, major)
-        }
-
         val builder = VorbisComments.Builder()
         var popmBest = 0
         var hasPopm = false
 
-        while (pos + HEADER_SIZE <= body.size) {
-            val frameId = String(body, pos, 4, Charsets.ISO_8859_1)
-            if (!frameId[0].isLetter()) break // padding reached
-            val frameSize = if (major == 4) syncsafe(body, pos + 4) else u32Be(body, pos + 4)
-            val dataStart = pos + HEADER_SIZE
-            if (frameSize < 0 || dataStart + frameSize > body.size) break
-            val payload = body.copyOfRange(dataStart, dataStart + frameSize)
-
+        forEachFrame(src) { frameId, payload ->
             when (frameId) {
                 "TIT2" -> builder.apply("TITLE", textFrame(payload))
                 "TPE1" -> builder.apply("ARTIST", textFrame(payload))
@@ -67,11 +44,41 @@ object Id3v2Parser {
                     }
                 }
             }
-            pos = dataStart + frameSize
         }
 
         val tags = builder.build()
         return if (hasPopm) tags.copy(ratingStars = popmBest) else tags
+    }
+
+    /** Visits each frame of a leading v2.3/v2.4 tag. */
+    internal fun forEachFrame(
+        src: TagSource,
+        visit: (frameId: String, payload: ByteArray) -> Unit,
+    ) {
+        if (src.length < HEADER_SIZE) return
+        val head = src.read(0, HEADER_SIZE)
+        if (String(head, 0, 3, Charsets.ISO_8859_1) != MAGIC) return
+        val major = head[3].toInt() and 0xFF
+        if (major < 3) return // v2.2 unsupported
+        val flags = head[5].toInt() and 0xFF
+        val tagSize = syncsafe(head, 6)
+        val raw = src.read(HEADER_SIZE.toLong(), tagSize)
+        val body = if (flags and FLAG_UNSYNC != 0 && major == 3) deunsync(raw) else raw
+
+        var pos = 0
+        if (flags and FLAG_EXTENDED != 0) {
+            pos = skipExtendedHeader(body, pos, major)
+        }
+
+        while (pos + HEADER_SIZE <= body.size) {
+            val frameId = String(body, pos, 4, Charsets.ISO_8859_1)
+            if (!frameId[0].isLetter()) break // padding reached
+            val frameSize = if (major == 4) syncsafe(body, pos + 4) else u32Be(body, pos + 4)
+            val dataStart = pos + HEADER_SIZE
+            if (frameSize < 0 || dataStart + frameSize > body.size) break
+            visit(frameId, body.copyOfRange(dataStart, dataStart + frameSize))
+            pos = dataStart + frameSize
+        }
     }
 
     // -- frame payload readers -------------------------------------------------

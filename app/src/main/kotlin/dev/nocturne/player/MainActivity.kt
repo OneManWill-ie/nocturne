@@ -5,14 +5,16 @@ package dev.nocturne.player
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -46,11 +48,12 @@ class MainActivity : ComponentActivity() {
         ) { granted -> if (granted) scan() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            NocturneTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    LibraryScreen(
+                    NocturneApp(
                         controller = controllerState.value,
                         tracks = tracksState.value,
                         isScanning = scanningState.value,

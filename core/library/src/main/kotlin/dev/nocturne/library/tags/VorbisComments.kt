@@ -8,28 +8,36 @@ package dev.nocturne.library.tags
 object VorbisComments {
     fun parse(packet: ByteArray): ParsedTags {
         val builder = Builder()
+        forEachEntry(packet) { key, value -> builder.apply(key, value) }
+        return builder.build()
+    }
+
+    /** Visits every "KEY=value" entry; stops quietly at the first truncated one. */
+    internal fun forEachEntry(
+        packet: ByteArray,
+        visit: (key: String, value: String) -> Unit,
+    ) {
         var pos = 0
 
         val vendorLen = u32Le(packet, pos)
         pos += 4
-        if (vendorLen < 0 || pos + vendorLen > packet.size) return builder.build()
+        if (vendorLen < 0 || pos + vendorLen > packet.size) return
         pos += vendorLen.toInt()
 
-        if (pos + 4 > packet.size) return builder.build()
+        if (pos + 4 > packet.size) return
         val count = u32Le(packet, pos)
         pos += 4
 
         val repeats = if (count in 0..MAX_COMMENTS) count.toInt() else 0
         repeat(repeats) {
-            if (pos + 4 > packet.size) return builder.build()
+            if (pos + 4 > packet.size) return
             val len = u32Le(packet, pos)
             pos += 4
-            if (len < 0 || pos + len > packet.size) return builder.build()
+            if (len < 0 || pos + len > packet.size) return
             val entry = String(packet, pos, len.toInt(), Charsets.UTF_8)
             pos += len.toInt()
-            builder.apply(entry.substringBefore('='), entry.substringAfter('=', ""))
+            visit(entry.substringBefore('='), entry.substringAfter('=', ""))
         }
-        return builder.build()
     }
 
     private const val MAX_COMMENTS = 1_000L

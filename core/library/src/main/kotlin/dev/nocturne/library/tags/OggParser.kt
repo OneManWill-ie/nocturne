@@ -23,10 +23,13 @@ object OggParser {
     private const val VORBIS_COMMENT_PREFIX = 7 // 0x03 "vorbis"
     private const val OPUS_TAGS_PREFIX = 8 // "OpusTags"
 
-    fun parse(src: TagSource): ParsedTags {
-        if (src.length < PAGE_HEADER_SIZE) return ParsedTags()
+    fun parse(src: TagSource): ParsedTags = commentBlock(src)?.let(VorbisComments::parse) ?: ParsedTags()
+
+    /** The Vorbis comment structure from the comment-header packet, prefix stripped. */
+    internal fun commentBlock(src: TagSource): ByteArray? {
+        if (src.length < PAGE_HEADER_SIZE) return null
         val magic = src.read(0, 4)
-        if (String(magic, Charsets.ISO_8859_1) != PAGE_MAGIC) return ParsedTags()
+        if (String(magic, Charsets.ISO_8859_1) != PAGE_MAGIC) return null
 
         var pos = 0L
         val packet = PacketBuffer()
@@ -54,10 +57,10 @@ object OggParser {
             }
             pos += PAGE_HEADER_SIZE + segCount + payloadLen
         }
-        return ParsedTags()
+        return null
     }
 
-    private fun tryCommentPacket(bytes: ByteArray): ParsedTags? {
+    private fun tryCommentPacket(bytes: ByteArray): ByteArray? {
         val isVorbis =
             bytes.size > VORBIS_COMMENT_PREFIX &&
                 bytes[0].toInt() == 0x03 &&
@@ -67,7 +70,7 @@ object OggParser {
                 String(bytes, 0, 8, Charsets.ISO_8859_1) == "OpusTags"
         if (!isVorbis && !isOpus) return null
         val skip = if (isVorbis) VORBIS_COMMENT_PREFIX else OPUS_TAGS_PREFIX
-        return VorbisComments.parse(bytes.copyOfRange(skip, bytes.size))
+        return bytes.copyOfRange(skip, bytes.size)
     }
 
     /** Growable byte buffer for multi-page packet reassembly. */

@@ -52,6 +52,15 @@ object Mp4Parser {
         return if (ratingStars != null) tags.copy(ratingStars = ratingStars ?: 0) else tags
     }
 
+    /** The first `covr` image, if any. */
+    internal fun cover(src: TagSource): ByteArray? {
+        if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null
+        val moov = findBox(src, 0, src.length, MOOV) ?: return null
+        val ilst = findIlst(src, moov) ?: return null
+        val covr = findBox(src, ilst.childrenStart, ilst.end, "covr") ?: return null
+        return valueData(src, covr)
+    }
+
     // -- ilst item readers ------------------------------------------------------
 
     private fun textData(
