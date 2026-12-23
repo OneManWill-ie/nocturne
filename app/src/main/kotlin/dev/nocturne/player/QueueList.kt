@@ -2,8 +2,9 @@
 
 package dev.nocturne.player
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,7 @@ fun QueueList(
                 }
             Box(modifier = placement) {
                 SwipeToRemove(nowPlaying.queueVersion, onRemove = { player.removeMediaItem(rows.indexOf(row)) }) {
-                    QueueItem(
+                    SongRow(
                         track = row.track,
                         isCurrent = index == nowPlaying.index,
                         isPlayed = index < nowPlaying.index,
@@ -90,7 +91,7 @@ fun QueueList(
 }
 
 @Composable
-private fun Modifier.reorderHandle(
+internal fun Modifier.reorderHandle(
     key: String,
     index: Int,
     reorder: Reorder,
@@ -109,7 +110,7 @@ private fun Modifier.reorderHandle(
 }
 
 @Composable
-private fun SwipeToRemove(
+internal fun SwipeToRemove(
     queueVersion: Int,
     onRemove: () -> Unit,
     content: @Composable () -> Unit,
@@ -138,14 +139,18 @@ private fun SwipeToRemove(
     ) { content() }
 }
 
-@Suppress("LongParameterList") // one row's state plus its two gestures
+/** A row of a list that can be rearranged: the queue, or a playlist. */
+@OptIn(ExperimentalFoundationApi::class)
+@Suppress("LongParameterList") // one row's state plus its gestures
 @Composable
-private fun QueueItem(
+internal fun SongRow(
     track: TrackEntity?,
     isCurrent: Boolean,
     isPlayed: Boolean,
     handle: Modifier,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    missing: String = "Missing track",
 ) {
     Row(
         modifier =
@@ -158,7 +163,7 @@ private fun QueueItem(
                         MaterialTheme.colorScheme.background
                     },
                 )
-                .clickable(onClick = onClick)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(start = Edge),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
@@ -171,14 +176,14 @@ private fun QueueItem(
         )
         Column(modifier = Modifier.weight(1f).padding(vertical = Gap).alpha(if (isPlayed) PLAYED_ALPHA else 1f)) {
             Text(
-                text = track?.title ?: "Missing track",
+                text = track?.title ?: missing,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = displayArtist(track?.artist),
+                text = if (track == null) "Not in the library" else displayArtist(track.artist),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

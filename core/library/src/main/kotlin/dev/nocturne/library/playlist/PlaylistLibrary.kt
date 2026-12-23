@@ -3,6 +3,7 @@ package dev.nocturne.library.playlist
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
+import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
@@ -21,9 +22,17 @@ fun loadPlaylists(
             }
         val folder = file.parent.toString()
         val lines = document.entries.map { PlaylistLine(it.path, resolver.resolve(it.path, folder)) }
-        val found = lines.mapNotNull { it.track }
-        val missing = lines.size - found.size
-        val detail = count(found.size, "song") + if (missing > 0) " · $missing missing" else ""
-        TrackGroup(file.toString(), file.fileName.toString().substringBeforeLast('.'), detail, found, lines)
+        playlistGroup(file.toString(), lines)
     }
+}
+
+/** The playlist in [file] as the library shows it. */
+fun playlistGroup(
+    file: String,
+    lines: List<PlaylistLine>,
+): TrackGroup {
+    val found = lines.mapNotNull { it.track }
+    val missing = lines.size - found.size
+    val detail = count(found.size, "song") + if (missing > 0) " · $missing missing" else ""
+    return TrackGroup(file, File(file).nameWithoutExtension, detail, found, lines)
 }

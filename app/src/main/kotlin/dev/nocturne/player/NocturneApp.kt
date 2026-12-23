@@ -32,18 +32,25 @@ fun NocturneApp(
     val playerSheet = rememberSheetState()
     val queueSheet = rememberSheetState()
     val player = controller?.takeIf { nowPlaying.hasQueue }
+    val navigator = rememberNavigator()
+    val menus = remember { Menus() }
+    val shelf = library.playlists
     // Null until first built, so "no music" never flashes up.
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     LaunchedEffect(tracks) {
+        shelf.tracks = tracks
         catalog = withContext(Dispatchers.Default) { buildCatalog(tracks, library.musicRoot) }
     }
     // Held on to, so the library is only redrawn when what it shows has changed.
-    val actions = remember(controller) { LibraryActions(controller, library.rescan, library.track) }
-    val libraryState =
-        remember(catalog, nowPlaying.mediaId, library.isScanning) {
-            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, library.musicRoot) }
+    val actions =
+        remember(controller, navigator) {
+            LibraryActions(controller, library.rescan, library.track, navigator, shelf)
         }
-
+    val playlists = shelf.playlists
+    val libraryState =
+        remember(catalog, nowPlaying.mediaId, library.isScanning, playlists) {
+            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, playlists) }
+        }
     Box(
         modifier =
             Modifier.onSizeChanged {
@@ -53,30 +60,60 @@ fun NocturneApp(
     ) {
         Column {
             if (libraryState != null) {
-                LibraryScreen(libraryState, actions, Modifier.weight(1f))
+                LibraryScreen(libraryState, actions, menus, Modifier.weight(1f))
             } else {
                 Spacer(Modifier.weight(1f))
             }
             if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
         }
         if (player != null) {
-            Sheet(playerSheet, Modifier.playerDrag(playerSheet, queueSheet)) {
-                NowPlayingScreen(
-                    player,
-                    nowPlaying,
-                    byId,
-                    library.track,
-                    onClose = { playerSheet.show(false) },
-                    onShowQueue = { queueSheet.show(true) },
-                )
-            }
-            // The empty pointerInput stops touches reaching Now Playing underneath.
-            Sheet(queueSheet, Modifier.pointerInput(Unit) {}) {
-                QueueScreen(player, nowPlaying, byId, queueSheet)
-            }
+            PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
         }
     }
+    if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
     // The handler declared last wins, so Back closes the queue first.
     BackHandler(enabled = player != null && playerSheet.isOpen) { playerSheet.show(false) }
     BackHandler(enabled = player != null && queueSheet.isOpen) { queueSheet.show(false) }
+}
+
+/** Now Playing and the queue over it. */
+@Suppress("LongParameterList") // what both sheets show and do
+@Composable
+private fun PlayerSheets(
+    player: MediaController,
+    nowPlaying: NowPlaying,
+    byId: Map<String, TrackEntity>,
+    actions: LibraryActions,
+    menus: Menus,
+    playerSheet: SheetState,
+    queueSheet: SheetState,
+) {
+    Sheet(playerSheet, Modifier.playerDrag(playerSheet, queueSheet)) {
+        NowPlayingScreen(
+            player,
+            nowPlaying,
+            byId,
+            actions.track,
+            onClose = { playerSheet.show(false) },
+            onShowQueue = { queueSheet.show(true) },
+            onArtist = { track -> menus.goToArtist(track, actions) { uncover(playerSheet, queueSheet) } },
+            onAlbum = {
+                actions.openAlbum(it)
+                uncover(playerSheet, queueSheet)
+            },
+        )
+    }
+    // The empty pointerInput stops touches reaching Now Playing underneath.
+    Sheet(queueSheet, Modifier.pointerInput(Unit) {}) {
+        QueueScreen(player, nowPlaying, byId, queueSheet)
+    }
+}
+
+/** For going to a page from Now Playing: both sheets get out of the way. */
+private fun uncover(
+    playerSheet: SheetState,
+    queueSheet: SheetState,
+) {
+    playerSheet.show(false)
+    queueSheet.show(false)
 }

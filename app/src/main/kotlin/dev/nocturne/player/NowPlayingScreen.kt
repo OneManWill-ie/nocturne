@@ -60,6 +60,8 @@ fun NowPlayingScreen(
     actions: TrackActions,
     onClose: () -> Unit,
     onShowQueue: () -> Unit,
+    onArtist: (TrackEntity) -> Unit,
+    onAlbum: (TrackEntity) -> Unit,
 ) {
     val track = byId[nowPlaying.mediaId]
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -72,7 +74,11 @@ fun NowPlayingScreen(
                 Icon(Glyphs.Down, contentDescription = "Close")
             }
             TrackPager(player, nowPlaying, Modifier.weight(1f)) { Cover(byId[it]?.path, onShowQueue) }
-            Titles(nowPlaying)
+            Titles(
+                nowPlaying,
+                onArtist = { track?.let(onArtist) },
+                onAlbum = { track?.let(onAlbum) },
+            )
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
@@ -114,7 +120,11 @@ private fun Cover(
 }
 
 @Composable
-private fun Titles(nowPlaying: NowPlaying) {
+private fun Titles(
+    nowPlaying: NowPlaying,
+    onArtist: () -> Unit,
+    onAlbum: () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = Edge)) {
         Text(
             text = nowPlaying.title ?: "Not playing",
@@ -122,14 +132,31 @@ private fun Titles(nowPlaying: NowPlaying) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            text = listOfNotNull(displayArtist(nowPlaying.artist), nowPlaying.album).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Each name leads to its own page.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Link(displayArtist(nowPlaying.artist), onArtist, Modifier.weight(1f, fill = false))
+            nowPlaying.album?.let {
+                Text(" · ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Link(it, onAlbum, Modifier.weight(1f, fill = false))
+            }
+        }
     }
+}
+
+@Composable
+private fun Link(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = InfoGap),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class) // thumb and track slots

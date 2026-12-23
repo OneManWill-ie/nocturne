@@ -1,0 +1,153 @@
+package dev.nocturne.player
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.playlist.M3u
+import dev.nocturne.library.playlist.PlaylistChange
+import dev.nocturne.library.playlist.PlaylistEdit
+import dev.nocturne.library.playlist.PlaylistEditor
+import dev.nocturne.library.playlist.PlaylistLine
+import dev.nocturne.library.playlist.changed
+import dev.nocturne.library.playlist.loadPlaylists
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.nio.file.Path
+import java.nio.file.Paths
+
+/**
+ * The playlist files as the screens see them. A change shows at once and is
+ * then saved into the file; if it can't be, the file is read again.
+ */
+class PlaylistShelf(
+    private val context: Context,
+    private val writeGate: WriteGate,
+    private val musicRoot: () -> Path,
+) {
+    /** Null until first read. */
+    var playlists by mutableStateOf<List<TrackGroup>?>(null)
+        private set
+
+    /** Steps on whenever a screen's own copy of a playlist should be thrown away. */
+    var revision by mutableIntStateOf(0)
+        private set
+
+    /** The library the playlist lines are matched against. */
+    var tracks: List<TrackEntity> = emptyList()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    // One file operation at a time, in the order asked for.
+    private val files = Dispatchers.IO.limitedParallelism(1)
+    private var unsaved = 0
+
+    fun reload() {
+        scope.launch {
+            val library = tracks
+            val loaded = withContext(files) { loadPlaylists(musicRoot(), library) }
+            // A change made meanwhile is newer than what was read.
+            if (unsaved == 0) {
+                playlists = loaded
+                revision++
+            }
+        }
+    }
+
+    /** [onSaved] gets what [undo] needs. */
+    fun change(
+        playlist: TrackGroup,
+        change: PlaylistChange,
+        onSaved: (PlaylistEdit) -> Unit = {},
+    ) {
+        allowed {
+            // The screen may be a step behind; change what is current.
+            val current = playlists?.firstOrNull { it.key == playlist.key } ?: return@allowed
+            val expected = current.lines.orEmpty().map { it.path }
+            playlists = playlists?.map { if (it.key == current.key) current.changed(change) else it }
+            revision++
+            save(
+                work = { PlaylistEditor.edit(Paths.get(current.key), expected) { it.changed(change) } },
+                failed = "Couldn't save the playlist. It may have changed on disk, so it was read again.",
+                onSaved = onSaved,
+            )
+        }
+    }
+
+    fun add(
+        playlist: TrackGroup,
+        added: List<TrackEntity>,
+    ) {
+        val folder = Paths.get(playlist.key).parent ?: return
+        val lines = added.map { PlaylistLine(pathFrom(folder, it), it) }
+        change(playlist, PlaylistChange.Append(lines)) { toast("Added ${added.size} to ${playlist.name}") }
+    }
+
+    /** A new file beside the other playlists, or in _playlists if there are none. */
+    fun create(
+        name: String,
+        added: List<TrackEntity>,
+    ) {
+        allowed {
+            val folder =
+                playlists.orEmpty()
+                    .mapNotNull { Paths.get(it.key).parent }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }
+                    ?.key
+                    ?: musicRoot().resolve("_playlists")
+            val paths = added.map { pathFrom(folder, it) }
+            save(
+                work = { PlaylistEditor.create(folder, name, paths) },
+                failed = "Couldn't create it. There may already be a playlist of that name.",
+                onSaved = { toast("Saved ${it.fileName}") },
+            )
+        }
+    }
+
+    fun undo(edit: PlaylistEdit) {
+        save(
+            work = { if (PlaylistEditor.undo(edit)) edit else null },
+            failed = "Couldn't undo: the playlist has changed since.",
+            onSaved = {},
+        )
+    }
+
+    private fun pathFrom(
+        folder: Path,
+        track: TrackEntity,
+    ): String = M3u.entryPathFor(Paths.get(track.path), folder, musicRoot())
+
+    private fun <T : Any> save(
+        work: () -> T?,
+        failed: String,
+        onSaved: (T) -> Unit,
+    ) {
+        unsaved++
+        scope.launch {
+            val result = withContext(files) { work() }
+            unsaved--
+            if (result == null) toast(failed) else onSaved(result)
+            if (unsaved == 0) reload()
+        }
+    }
+
+    private fun allowed(proceed: () -> Unit) {
+        writeGate.run(reason = "To change your playlist files,", declineLabel = "Not now") { granted ->
+            // Refused: put back whatever the screen already moved.
+            if (granted) proceed() else revision++
+        }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+    }
+}

@@ -1,0 +1,45 @@
+@file:Suppress("MatchingDeclarationName") // the pages that open over the library
+
+package dev.nocturne.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
+
+enum class DetailKind { Artist, Album, Genre, Folder, Playlist }
+
+/** A page of its own, held by key so it follows rescans. */
+data class Destination(val kind: DetailKind, val key: String)
+
+/** The pages opened over the library, the last one showing. */
+class Navigator(opened: List<Destination> = emptyList()) {
+    val stack = opened.toMutableStateList()
+
+    fun open(
+        kind: DetailKind,
+        key: String,
+    ) {
+        val destination = Destination(kind, key)
+        if (stack.lastOrNull() != destination) stack.add(destination)
+    }
+
+    fun back() {
+        stack.removeLastOrNull()
+    }
+}
+
+@Composable
+fun rememberNavigator(): Navigator = rememberSaveable(saver = navigatorSaver) { Navigator() }
+
+private val navigatorSaver =
+    listSaver<Navigator, String>(
+        save = { navigator -> navigator.stack.map { "${it.kind.name}:${it.key}" } },
+        restore = { saved ->
+            Navigator(
+                saved.map {
+                    Destination(DetailKind.valueOf(it.substringBefore(':')), it.substringAfter(':'))
+                },
+            )
+        },
+    )

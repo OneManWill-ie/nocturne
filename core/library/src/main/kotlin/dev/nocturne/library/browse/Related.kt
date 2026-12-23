@@ -1,0 +1,27 @@
+package dev.nocturne.library.browse
+
+import dev.nocturne.library.db.TrackEntity
+
+/** The albums any of [tracks] are on, oldest first; undated ones last. */
+fun albumsHolding(
+    tracks: List<TrackEntity>,
+    albums: List<TrackGroup>,
+): List<TrackGroup> {
+    val wanted = tracks.mapNotNullTo(HashSet(), ::albumKey)
+    // [albums] is already in name order, which the stable sort keeps within a year.
+    return albums.filter { it.key in wanted }.sortedBy { albumYear(it) ?: Int.MAX_VALUE }
+}
+
+fun albumYear(album: TrackGroup): Int? = album.tracks.firstNotNullOfOrNull { it.year }
+
+/**
+ * [tracks] in the order [albums] are listed, songs on no album last. Each
+ * album's songs keep the order they came in.
+ */
+fun songsInAlbumOrder(
+    tracks: List<TrackEntity>,
+    albums: List<TrackGroup>,
+): List<TrackEntity> {
+    val place = albums.withIndex().associate { (at, album) -> album.key to at }
+    return tracks.sortedBy { place[albumKey(it)] ?: Int.MAX_VALUE }
+}

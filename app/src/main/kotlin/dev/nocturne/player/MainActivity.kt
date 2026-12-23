@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private val preferences get() = getSharedPreferences("library", MODE_PRIVATE)
     private val keeper = LibraryKeeper(this)
     private val writeGate = WriteGate(this)
+    private val shelf = PlaylistShelf(this, writeGate) { keeper.musicDir.toPath() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -49,10 +50,11 @@ class MainActivity : ComponentActivity() {
                         tracks = tracks,
                         library =
                             AppLibrary(
-                                musicRoot = keeper.musicDir.path,
                                 isScanning = keeper.isScanning,
                                 rescan = keeper::rescan,
                                 track = TrackActions(::setFavorite, ::rate),
+                                playlists = shelf,
+                                musicRoot = keeper.musicDir.path,
                             ),
                     )
                     writeGate.Prompt()
@@ -62,6 +64,12 @@ class MainActivity : ComponentActivity() {
         buildController()
         observeTracks()
         keeper.checkOnStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The files may have been edited while we were away.
+        if (shelf.playlists != null) shelf.reload()
     }
 
     override fun onDestroy() {

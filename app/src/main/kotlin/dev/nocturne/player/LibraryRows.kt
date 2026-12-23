@@ -117,6 +117,7 @@ fun AlbumTile(
     album: TrackGroup,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    subtitle: String = album.detail,
 ) {
     Column(
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(TilePadding),
@@ -135,7 +136,7 @@ fun AlbumTile(
             modifier = Modifier.padding(top = TilePadding),
         )
         Text(
-            text = album.detail,
+            text = subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

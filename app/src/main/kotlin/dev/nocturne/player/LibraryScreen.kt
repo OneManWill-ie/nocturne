@@ -30,120 +30,100 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import dev.nocturne.library.browse.Catalog
-import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.db.TrackEntity
-import dev.nocturne.library.playlist.loadPlaylists
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.nio.file.Paths
-
-/** A container opened with "View songs", held by key so it follows rescans. */
-private data class Opened(val page: LibraryPage, val key: String)
 
 @Composable
 fun LibraryScreen(
     state: LibraryState,
     actions: LibraryActions,
+    menus: Menus,
     modifier: Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        if (state.catalog.tracks.isEmpty()) {
-            EmptyLibrary(state.isScanning, actions.rescan, Modifier.weight(1f))
-        } else {
-            LibraryHeader(state.isScanning, actions)
-            LibraryPages(state, actions, Modifier.weight(1f))
+    val pager = rememberRememberedPager()
+    val pages = rememberSaveableStateHolder()
+    val stack = actions.navigator.stack
+    val open = stack.lastOrNull()
+    // The files are live: read them again each time they're about to be shown.
+    val showingPlaylists = LibraryPage.entries[pager.settledPage] == LibraryPage.Playlists
+    LaunchedEffect(showingPlaylists, open?.kind == DetailKind.Playlist, state.catalog.tracks) {
+        if (showingPlaylists || open?.kind == DetailKind.Playlist) actions.playlists.reload()
+    }
+
+    Box(modifier.fillMaxSize().safeDrawingPadding()) {
+        Column {
+            if (state.catalog.tracks.isEmpty()) {
+                EmptyLibrary(state.isScanning, actions.rescan, Modifier.weight(1f))
+            } else {
+                LibraryHeader(state.isScanning, actions)
+                LibraryPages(pager, state, actions, menus, Modifier.weight(1f))
+            }
+        }
+        if (open != null) {
+            // Keeps each page's scroll while others are opened on top of it.
+            pages.SaveableStateProvider("${stack.size}:${open.kind}:${open.key}") {
+                DetailScreen(open, state, actions, menus)
+            }
         }
     }
+    BackHandler(enabled = open != null) { actions.navigator.back() }
 }
 
 @Composable
 private fun LibraryPages(
+    pager: PagerState,
     state: LibraryState,
     actions: LibraryActions,
+    menus: Menus,
     modifier: Modifier,
 ) {
-    val pager = rememberRememberedPager()
-    var playlists by remember { mutableStateOf<List<TrackGroup>?>(null) }
-    // The files are live: read them again each time their page is shown.
-    val showingPlaylists = LibraryPage.entries[pager.settledPage] == LibraryPage.Playlists
-    LaunchedEffect(showingPlaylists, state.catalog.tracks) {
-        if (!showingPlaylists) return@LaunchedEffect
-        playlists =
-            withContext(Dispatchers.IO) {
-                loadPlaylists(Paths.get(state.musicRoot), state.catalog.tracks)
-            }
-    }
-
-    var trackMenu by remember { mutableStateOf<TrackEntity?>(null) }
-    var groupMenu by remember { mutableStateOf<TrackGroup?>(null) }
-    var opened by remember { mutableStateOf<Opened?>(null) }
-    val menus = remember { MenuTargets(track = { trackMenu = it }, group = { groupMenu = it }) }
-
-    Box(modifier) {
-        Column {
-            PageTabs(pager)
-            // The neighbours are composed ahead, so a swipe doesn't have to build a page as it moves.
-            HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
-                PageContent(LibraryPage.entries[index], state, playlists, actions, menus)
-            }
+    Column(modifier) {
+        PageTabs(pager)
+        // The neighbours are composed ahead, so a swipe doesn't have to build a page as it moves.
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
+            PageContent(LibraryPage.entries[index], state, actions, menus)
         }
-        val open = opened?.let { ref -> groupsOn(ref.page, state.catalog, playlists).firstOrNull { it.key == ref.key } }
-        if (open != null) {
-            GroupScreen(open, state.currentId, actions, menus, onBack = { opened = null })
-            BackHandler { opened = null }
-        }
-    }
-
-    trackMenu?.let { TrackMenu(it, actions, onDismiss = { trackMenu = null }) }
-    groupMenu?.let { group ->
-        val page = LibraryPage.entries[pager.currentPage]
-        GroupMenu(group, actions, onOpen = { opened = Opened(page, group.key) }, onDismiss = { groupMenu = null })
     }
 }
 
-private fun groupsOn(
-    page: LibraryPage,
-    catalog: Catalog,
-    playlists: List<TrackGroup>?,
-): List<TrackGroup> =
-    when (page) {
-        LibraryPage.Playlists -> catalog.rated + playlists.orEmpty()
-        LibraryPage.Albums -> catalog.albums
-        LibraryPage.Recent -> catalog.recentAlbums
-        LibraryPage.Artists -> catalog.artists
-        LibraryPage.Genres -> catalog.genres
-        LibraryPage.Folders -> catalog.folders
-        LibraryPage.Favorites, LibraryPage.Tracks -> emptyList()
-    }
-
-@Suppress("LongParameterList") // one page and everything it can show
 @Composable
 private fun PageContent(
     page: LibraryPage,
     state: LibraryState,
-    playlists: List<TrackGroup>?,
     actions: LibraryActions,
-    menus: MenuTargets,
+    menus: Menus,
 ) {
     val catalog = state.catalog
-    val groups = groupsOn(page, catalog, playlists)
     when (page) {
         LibraryPage.Favorites -> TrackPage(catalog.favorites, state.currentId, actions, menus, NO_FAVORITES)
         LibraryPage.Tracks -> TrackPage(catalog.tracks, state.currentId, actions, menus, "No songs")
-        LibraryPage.Albums, LibraryPage.Recent -> AlbumGrid(groups, actions, menus)
-        LibraryPage.Playlists -> {
-            val empty = if (playlists == null) "Reading playlists..." else NO_PLAYLISTS
-            GroupList(groups, round = false, actions, menus, empty)
-        }
-        LibraryPage.Artists, LibraryPage.Genres, LibraryPage.Folders ->
-            GroupList(groups, page == LibraryPage.Artists, actions, menus, "Nothing here")
+        LibraryPage.Albums -> AlbumGrid(catalog.albums, actions, menus)
+        LibraryPage.Recent -> AlbumGrid(catalog.recentAlbums, actions, menus)
+        LibraryPage.Playlists -> PlaylistList(state, actions, menus)
+        LibraryPage.Artists -> GroupList(catalog.artists, DetailKind.Artist, actions, menus, "No artists")
+        LibraryPage.Genres -> GroupList(catalog.genres, DetailKind.Genre, actions, menus, "No genres")
+        LibraryPage.Folders -> GroupList(catalog.folders, DetailKind.Folder, actions, menus, "No folders")
+    }
+}
+
+@Composable
+private fun PlaylistList(
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    var naming by remember { mutableStateOf(false) }
+    val empty = if (state.playlists == null) "Reading playlists..." else NO_PLAYLISTS
+    GroupList(state.allPlaylists, DetailKind.Playlist, actions, menus, empty) {
+        ActionRow(Glyphs.Plus, "New playlist") { naming = true }
+    }
+    if (naming) {
+        NewPlaylistDialog(onCreate = { actions.playlists.create(it, emptyList()) }, onDismiss = { naming = false })
     }
 }
 

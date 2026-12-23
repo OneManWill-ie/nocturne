@@ -32,6 +32,7 @@ object Glyphs {
             "M4,6 H8 L16,16 H17 V13.5 L21,17 L17,20.5 V18 H15 L7,8 H4 Z M4,16 H7 L9,13.7 L10.3,15.3 L8,18 H4 Z " +
                 "M13.7,8.7 L15,7 H17 V4 L21,7.5 L17,11 V9 H16 L15,10.3 Z",
         )
+    val Plus = glyph("M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z")
     val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
     val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")
     val Star = glyph(STAR)

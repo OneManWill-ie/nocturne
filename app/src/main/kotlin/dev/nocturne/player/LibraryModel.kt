@@ -5,6 +5,7 @@ package dev.nocturne.player
 import androidx.media3.session.MediaController
 import dev.nocturne.library.browse.Catalog
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.addToQueue
 import dev.nocturne.playback.playNext
@@ -26,6 +27,8 @@ class LibraryActions(
     private val player: MediaController?,
     val rescan: () -> Unit,
     val track: TrackActions,
+    val navigator: Navigator,
+    val playlists: PlaylistShelf,
 ) {
     fun play(
         tracks: List<TrackEntity>,
@@ -43,28 +46,47 @@ class LibraryActions(
     fun addToQueue(tracks: List<TrackEntity>) {
         player?.addToQueue(tracks)
     }
-}
 
-/** What a long press landed on. */
-class MenuTargets(
-    val track: (TrackEntity) -> Unit,
-    val group: (TrackGroup) -> Unit,
-)
+    fun openAlbum(track: TrackEntity) {
+        albumKey(track)?.let { navigator.open(DetailKind.Album, it) }
+    }
+
+    /** [name] is one value of an artist tag. */
+    fun openArtist(name: String) = navigator.open(DetailKind.Artist, name.lowercase())
+}
 
 /** What the library is showing. */
 class LibraryState(
     val catalog: Catalog,
     val currentId: String?,
     val isScanning: Boolean,
-    val musicRoot: String,
-)
+    /** Null until the files have been read. */
+    val playlists: List<TrackGroup>?,
+) {
+    /** The rated lists first, then the files. */
+    val allPlaylists: List<TrackGroup> get() = catalog.rated + playlists.orEmpty()
+
+    fun groups(kind: DetailKind): List<TrackGroup> =
+        when (kind) {
+            DetailKind.Artist -> catalog.artists
+            DetailKind.Album -> catalog.albums
+            DetailKind.Genre -> catalog.genres
+            DetailKind.Folder -> catalog.folders
+            DetailKind.Playlist -> allPlaylists
+        }
+
+    fun group(destination: Destination): TrackGroup? {
+        return groups(destination.kind).firstOrNull { it.key == destination.key }
+    }
+}
 
 /** What the activity knows about the library beyond its tracks. */
 class AppLibrary(
-    val musicRoot: String,
     val isScanning: Boolean,
     val rescan: () -> Unit,
     val track: TrackActions,
+    val playlists: PlaylistShelf,
+    val musicRoot: String,
 )
 
 /** What can be changed about a single song, from the library or Now Playing. */

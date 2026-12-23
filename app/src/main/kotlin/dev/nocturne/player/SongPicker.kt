@@ -1,0 +1,100 @@
+package dev.nocturne.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.nocturne.library.db.TrackEntity
+
+/** The whole library with tick boxes; songs are added in the order ticked. */
+@Composable
+fun SongPicker(
+    tracks: List<TrackEntity>,
+    onPick: (List<TrackEntity>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val picked = remember { mutableStateListOf<TrackEntity>() }
+    val shown = remember(tracks, query) { tracks.filter { it.mentions(query.trim()) } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding()) {
+                BackRow(onDismiss, "Add songs", "${picked.size} chosen") {
+                    Button(
+                        enabled = picked.isNotEmpty(),
+                        onClick = {
+                            onPick(picked.toList())
+                            onDismiss()
+                        },
+                    ) { Text("Add") }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    label = { Text("Search") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Side),
+                )
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(shown, key = { it.id }) { track ->
+                        val ticked = track in picked
+                        PickRow(track, ticked) { if (ticked) picked.remove(track) else picked.add(track) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun TrackEntity.mentions(query: String): Boolean =
+    query.isEmpty() || listOfNotNull(title, artist, album).any { it.contains(query, ignoreCase = true) }
+
+@Composable
+private fun PickRow(
+    track: TrackEntity,
+    ticked: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(Side, RowPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Checkbox(checked = ticked, onCheckedChange = null)
+    }
+}
+
+private val Side = 16.dp
+private val RowPadding = 8.dp

@@ -1,0 +1,32 @@
+package dev.nocturne.library.playlist
+
+import dev.nocturne.library.browse.TrackGroup
+
+/** One thing done to a playlist, applied alike to the screen and to the file. */
+sealed interface PlaylistChange {
+    data class Move(val from: Int, val to: Int) : PlaylistChange
+
+    data class Remove(val index: Int) : PlaylistChange
+
+    /** [lines] carry the path text that will be written. */
+    data class Append(val lines: List<PlaylistLine>) : PlaylistChange
+}
+
+fun PlaylistDocument.changed(change: PlaylistChange): PlaylistDocument =
+    when (change) {
+        is PlaylistChange.Move -> moved(change.from, change.to)
+        is PlaylistChange.Remove -> removed(change.index)
+        is PlaylistChange.Append -> appended(change.lines.map { it.path })
+    }
+
+/** The playlist as it will read once [change] is saved. */
+fun TrackGroup.changed(change: PlaylistChange): TrackGroup {
+    val now = lines.orEmpty()
+    val next =
+        when (change) {
+            is PlaylistChange.Move -> now.toMutableList().apply { add(change.to, removeAt(change.from)) }
+            is PlaylistChange.Remove -> now.filterIndexed { i, _ -> i != change.index }
+            is PlaylistChange.Append -> now + change.lines
+        }
+    return playlistGroup(key, next)
+}

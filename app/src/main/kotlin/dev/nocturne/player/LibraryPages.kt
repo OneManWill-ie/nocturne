@@ -26,13 +26,14 @@ fun TrackPage(
     tracks: List<TrackEntity>,
     currentId: String?,
     actions: LibraryActions,
-    menus: MenuTargets,
+    menus: Menus,
     emptyText: String,
 ) {
     if (tracks.isEmpty()) return EmptyPage(emptyText)
     val state = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
+            item { ShuffleAllRow(tracks.size) { actions.shuffle(tracks) } }
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 TrackRow(
                     track = track,
@@ -42,31 +43,37 @@ fun TrackPage(
                 )
             }
         }
-        FastScroll(state, tracks.size, { sectionLetter(tracks[it].title) }, Modifier.align(Alignment.CenterEnd))
+        // The first row of the list is "Shuffle all".
+        val letter = { row: Int -> sectionLetter(tracks[(row - 1).coerceAtLeast(0)].title) }
+        FastScroll(state, tracks.size + 1, letter, Modifier.align(Alignment.CenterEnd))
     }
 }
 
-/** Artists, genres, folders, playlists: tapping one plays all of it. */
+/** Artists, genres, folders, playlists: tapping one opens its page. */
+@Suppress("LongParameterList") // one list and what can be done with it
 @Composable
 fun GroupList(
     groups: List<TrackGroup>,
-    round: Boolean,
+    kind: DetailKind,
     actions: LibraryActions,
-    menus: MenuTargets,
+    menus: Menus,
     emptyText: String,
+    header: (@Composable () -> Unit)? = null,
 ) {
-    if (groups.isEmpty()) return EmptyPage(emptyText)
+    if (groups.isEmpty() && header == null) return EmptyPage(emptyText)
     val state = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
+            if (header != null) item { header() }
             items(groups, key = { it.key }) { group ->
                 GroupRow(
                     group = group,
-                    round = round,
-                    onClick = { actions.play(group.tracks) },
-                    onLongClick = { menus.group(group) },
+                    round = kind == DetailKind.Artist,
+                    onClick = { actions.navigator.open(kind, group.key) },
+                    onLongClick = { menus.group(kind, group) },
                 )
             }
+            if (groups.isEmpty()) item { EmptyRow(emptyText) }
         }
         FastScroll(state, groups.size, { sectionLetter(groups[it].name) }, Modifier.align(Alignment.CenterEnd))
     }
@@ -76,7 +83,7 @@ fun GroupList(
 fun AlbumGrid(
     albums: List<TrackGroup>,
     actions: LibraryActions,
-    menus: MenuTargets,
+    menus: Menus,
 ) {
     if (albums.isEmpty()) return EmptyPage("No albums")
     LazyVerticalGrid(
@@ -87,8 +94,8 @@ fun AlbumGrid(
         items(albums, key = { it.key }) { album ->
             AlbumTile(
                 album = album,
-                onClick = { actions.play(album.tracks) },
-                onLongClick = { menus.group(album) },
+                onClick = { actions.navigator.open(DetailKind.Album, album.key) },
+                onLongClick = { menus.group(DetailKind.Album, album) },
             )
         }
     }

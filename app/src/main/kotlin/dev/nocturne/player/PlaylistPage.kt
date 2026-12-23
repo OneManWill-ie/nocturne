@@ -1,0 +1,131 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package dev.nocturne.player
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.playlist.PlaylistChange
+import dev.nocturne.library.playlist.PlaylistLine
+import kotlinx.coroutines.launch
+
+private class Line(val key: String, val line: PlaylistLine)
+
+/** A playlist file: rearranging it here rewrites the file. */
+@Composable
+fun PlaylistPage(
+    playlist: TrackGroup,
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    var picking by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val shelf = actions.playlists
+    val current by rememberUpdatedState(playlist)
+    val remove: (Int, String) -> Unit = { index, name ->
+        shelf.change(current, PlaylistChange.Remove(index)) { edit ->
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val answer = snackbar.showSnackbar("Removed $name", actionLabel = "Undo")
+                if (answer == SnackbarResult.ActionPerformed) shelf.undo(edit)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            BackRow(actions.navigator::back, playlist.name, playlist.detail) {
+                IconButton(onClick = { actions.shuffle(playlist.tracks) }) {
+                    Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
+                }
+                IconButton(onClick = { actions.play(playlist.tracks) }) {
+                    Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            ActionRow(Glyphs.Plus, "Add songs") { picking = true }
+            PlaylistLines(playlist, state.currentId, actions, menus, remove)
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (picking) {
+        SongPicker(state.catalog.tracks, onPick = { shelf.add(current, it) }, onDismiss = { picking = false })
+    }
+}
+
+@Composable
+private fun PlaylistLines(
+    playlist: TrackGroup,
+    currentId: String?,
+    actions: LibraryActions,
+    menus: Menus,
+    onRemove: (index: Int, name: String) -> Unit,
+) {
+    val shelf = actions.playlists
+    val lines = playlist.lines.orEmpty()
+    if (lines.isEmpty()) return EmptyRow("No songs in this playlist yet.")
+    val rows =
+        remember(lines, shelf.revision) {
+            queueKeys(lines.map { it.path }).mapIndexed { i, key -> Line(key, lines[i]) }.toMutableStateList()
+        }
+    val list = rememberLazyListState()
+    val current by rememberUpdatedState(playlist)
+    val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
+    val drop =
+        remember(shelf) { { from: Int, to: Int -> shelf.change(current, PlaylistChange.Move(from, to)) } }
+    val reorder = rememberReorder(list, swap, drop)
+
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+            val placement =
+                if (reorder.index == index) {
+                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }
+                } else {
+                    Modifier.animateItem()
+                }
+            val track = row.line.track
+            val name = track?.title ?: row.line.path.substringAfterLast('/')
+            val remove = { onRemove(rows.indexOf(row), name) }
+            Box(placement) {
+                SwipeToRemove(shelf.revision, onRemove = remove) {
+                    SongRow(
+                        track = track,
+                        isCurrent = track != null && currentId == track.id.toString(),
+                        isPlayed = false,
+                        handle = Modifier.reorderHandle(row.key, index, reorder),
+                        onClick = {
+                            // Its place among the lines that have a song behind them.
+                            val at = rows.take(rows.indexOf(row)).count { it.line.track != null }
+                            if (track != null) actions.play(playlist.tracks, at)
+                        },
+                        onLongClick = { if (track != null) menus.track(track, remove) },
+                        missing = name,
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,130 @@
+package dev.nocturne.player
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.browse.albumYear
+import dev.nocturne.library.browse.albumsHolding
+import dev.nocturne.library.browse.count
+import dev.nocturne.library.browse.songsInAlbumOrder
+
+/** A picture and name, the artist's albums side by side, then every song. */
+@Composable
+fun ArtistPage(
+    artist: TrackGroup,
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    val albums = remember(artist.tracks, state.catalog.albums) { albumsHolding(artist.tracks, state.catalog.albums) }
+    val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
+    Column(Modifier.fillMaxSize()) {
+        BackRow(actions.navigator::back)
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { Banner(artist, albums, menus) }
+            item { PlayButtons(onPlay = { actions.play(songs) }, onShuffle = { actions.shuffle(songs) }) }
+            if (albums.isNotEmpty()) {
+                item { SectionTitle("Albums") }
+                item { AlbumStrip(albums, actions, menus) }
+            }
+            item { SectionTitle("All songs") }
+            itemsIndexed(songs, key = { _, t -> t.id }) { index, track ->
+                TrackRow(
+                    track = track,
+                    isCurrent = state.currentId == track.id.toString(),
+                    onClick = { actions.play(songs, index) },
+                    onLongClick = { menus.track(track) },
+                )
+            }
+        }
+    }
+}
+
+/** We have no artist pictures, so a cover of theirs stands in. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Banner(
+    artist: TrackGroup,
+    albums: List<TrackGroup>,
+    menus: Menus,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(BANNER_SHAPE)
+                .combinedClickable(onClick = {}, onLongClick = { menus.group(DetailKind.Artist, artist) }),
+    ) {
+        AlbumArt(
+            path = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path,
+            sizePx = BANNER_PX,
+            corner = 0.dp,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Scrim))))
+        Column(Modifier.align(Alignment.BottomStart).padding(Side)) {
+            Text(
+                artist.name,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${count(albums.size, "album")} · ${count(artist.tracks.size, "song")}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumStrip(
+    albums: List<TrackGroup>,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    LazyRow(contentPadding = PaddingValues(horizontal = StripPadding)) {
+        items(albums, key = { it.key }) { album ->
+            Box(Modifier.width(TileWidth)) {
+                AlbumTile(
+                    album = album,
+                    onClick = { actions.navigator.open(DetailKind.Album, album.key) },
+                    onLongClick = { menus.group(DetailKind.Album, album) },
+                    subtitle = albumYear(album)?.toString() ?: count(album.tracks.size, "song"),
+                )
+            }
+        }
+    }
+}
+
+private const val BANNER_PX = 1080
+private const val BANNER_SHAPE = 1.6f
+private val Scrim = Color.Black.copy(alpha = 0.85f)
+private val Side = 16.dp
+private val StripPadding = 10.dp
+private val TileWidth = 136.dp
