@@ -70,6 +70,8 @@ class LibraryKeeper(private val activity: ComponentActivity) {
                 permissionLauncher.launch(audioPermission)
             } else if (tagsOutdated) {
                 scan()
+            } else {
+                withContext(Dispatchers.IO) { Durations.fill(activity, dao) }
             }
         }
     }
@@ -84,6 +86,7 @@ class LibraryKeeper(private val activity: ComponentActivity) {
                     val database = LibraryDatabase.getInstance(activity.applicationContext)
                     LibraryScanner().scan(dir.toPath(), RoomTrackStore.from(database), rereadAll = tagsOutdated)
                     preferences.edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
+                    Durations.fill(activity, database.dao())
                 }
             }
             isScanning = false

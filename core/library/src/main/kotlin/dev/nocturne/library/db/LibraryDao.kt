@@ -62,6 +62,18 @@ interface LibraryDao {
         sizeBytes: Long,
     )
 
+    @Query("UPDATE tracks SET durationMs = :durationMs WHERE id = :id")
+    suspend fun setDuration(
+        id: Long,
+        durationMs: Long,
+    )
+
+    /** In one go, so the library is redrawn once. */
+    @Transaction
+    suspend fun setDurations(durations: Map<Long, Long>) {
+        for ((id, durationMs) in durations) setDuration(id, durationMs)
+    }
+
     // -- batch scan support ------------------------------------------------------
 
     @Query("SELECT * FROM tracks WHERE path IN (:paths)")
