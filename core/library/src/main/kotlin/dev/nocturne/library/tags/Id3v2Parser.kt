@@ -90,19 +90,29 @@ object Id3v2Parser {
         return decode(encoding, payload, 1, payload.size - 1).trim { it == '\u0000' || it.isWhitespace() }
     }
 
+    /**
+     * A frame holding a description and then text, as TXXX and USLT do; the
+     * description starts [at] bytes in. Null if the frame is cut short.
+     */
+    internal fun described(
+        payload: ByteArray,
+        at: Int,
+    ): Pair<String, String>? {
+        if (payload.size <= at) return null
+        val encoding = payload[0].toInt() and 0xFF
+        val descEnd = findTerminator(payload, at, encoding)
+        if (descEnd < 0) return null
+        val valueStart = descEnd + terminatorSize(encoding)
+        if (valueStart > payload.size) return null
+        val value = decode(encoding, payload, valueStart, payload.size - valueStart)
+        return decode(encoding, payload, at, descEnd - at) to value.trimEnd { it == '\u0000' }
+    }
+
     private fun applyTxxx(
         builder: VorbisComments.Builder,
         payload: ByteArray,
     ) {
-        if (payload.isEmpty()) return
-        val encoding = payload[0].toInt() and 0xFF
-        val terminator = terminatorSize(encoding)
-        val descEnd = findTerminator(payload, 1, encoding)
-        if (descEnd < 0) return
-        val desc = decode(encoding, payload, 1, descEnd - 1)
-        val valueStart = descEnd + terminator
-        if (valueStart > payload.size) return
-        val value = decode(encoding, payload, valueStart, payload.size - valueStart)
+        val (desc, value) = described(payload, 1) ?: return
         val key = desc.uppercase()
         when (key) {
             "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK",

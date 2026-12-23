@@ -1,0 +1,110 @@
+package dev.nocturne.library.lyrics
+
+/** How closely lyrics are tied to the music, least first. */
+enum class LyricSync { None, Lines, Words }
+
+/** A stretch of a line with its own start time; [text] keeps its trailing space. */
+data class LyricWord(val timeMs: Long, val text: String)
+
+data class LyricLine(
+    val timeMs: Long?,
+    val text: String,
+    val words: List<LyricWord> = emptyList(),
+)
+
+data class Lyrics(val lines: List<LyricLine>, val sync: LyricSync) {
+    /** The line being sung at [positionMs], or -1 before the first. */
+    fun lineAt(positionMs: Long): Int = lines.indexOfLast { it.timeMs != null && it.timeMs <= positionMs }
+}
+
+/** How many of the line's words have started by [positionMs]. */
+fun LyricLine.wordsSungAt(positionMs: Long): Int = words.count { it.timeMs <= positionMs }
+
+private val lineTag = Regex("""^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
+private val infoTag = Regex("""^\s*\[([A-Za-z#]+):(.*)]\s*$""")
+private val spaces = Regex("""\s+""")
+
+private const val MS_PER_MINUTE = 60_000L
+private const val MS_PER_SECOND = 1_000L
+private const val FRACTION_DIGITS = 3
+
+private fun millis(tag: MatchResult): Long {
+    val (minutes, seconds, fraction) = tag.destructured
+    // ".5" is half a second and ".05" a twentieth.
+    val part = fraction.padEnd(FRACTION_DIGITS, '0').toLong()
+    return minutes.toLong() * MS_PER_MINUTE + seconds.toLong() * MS_PER_SECOND + part
+}
+
+/**
+ * Reads LRC, enhanced LRC (a `<time>` before each word) or plain text, from a
+ * file or a tag. Returns null when there are no words in it at all.
+ */
+fun parseLyrics(source: String): Lyrics? {
+    val rows = source.removePrefix("\uFEFF").lines()
+    // [offset:] is in milliseconds; positive shows the lyrics sooner.
+    val offset =
+        rows.firstNotNullOfOrNull { row ->
+            infoTag.find(row)?.takeIf { it.groupValues[1].equals("offset", ignoreCase = true) }
+                ?.groupValues?.get(2)?.trim()?.toLongOrNull()
+        } ?: 0L
+    val timed = rows.flatMap { timedLines(it, offset) }.sortedBy { it.timeMs }
+    if (timed.any { it.text.isNotEmpty() }) {
+        val sync = if (timed.any { it.words.isNotEmpty() }) LyricSync.Words else LyricSync.Lines
+        return Lyrics(timed, sync)
+    }
+    val plain =
+        rows.filterNot { infoTag.matches(it) }
+            .map { LyricLine(null, it.trim()) }
+            .dropWhile { it.text.isEmpty() }
+            .dropLastWhile { it.text.isEmpty() }
+    return if (plain.isEmpty()) null else Lyrics(plain, LyricSync.None)
+}
+
+/** One row of the file: a line for each time it is stamped with, none if it isn't. */
+private fun timedLines(
+    row: String,
+    offset: Long,
+): List<LyricLine> {
+    var rest = row
+    val starts = mutableListOf<Long>()
+    while (true) {
+        val tag = lineTag.find(rest) ?: break
+        starts.add(millis(tag))
+        rest = rest.substring(tag.range.last + 1)
+    }
+    val words = words(rest, starts.firstOrNull(), offset)
+    val text = if (words.isEmpty()) rest.replace(wordTag, "").trim() else words.joinToString("") { it.text }.trim()
+    // A row stamped only word by word starts with its first word.
+    if (starts.isEmpty()) return listOfNotNull(words.firstOrNull()?.let { LyricLine(it.timeMs, text, words) })
+    return starts.map { start ->
+        // A repeated line's word times belong to its first showing; later ones are shifted to match.
+        val shift = start - starts.first()
+        LyricLine((start - offset).coerceAtLeast(0), text, words.map { it.copy(timeMs = it.timeMs + shift) })
+    }
+}
+
+private fun words(
+    row: String,
+    lineStart: Long?,
+    offset: Long,
+): List<LyricWord> {
+    val tags = wordTag.findAll(row).toList()
+    if (tags.isEmpty()) return emptyList()
+    val pieces = mutableListOf<Pair<Long, String>>()
+    // Anything before the first stamp is sung as the line starts.
+    val lead = row.substring(0, tags.first().range.first)
+    if (lead.isNotBlank()) pieces.add((lineStart ?: millis(tags.first())) to lead.trimStart())
+    for ((at, tag) in tags.withIndex()) {
+        val end = tags.getOrNull(at + 1)?.range?.first ?: row.length
+        pieces.add(millis(tag) to row.substring(tag.range.last + 1, end))
+    }
+    val words = mutableListOf<LyricWord>()
+    for ((time, piece) in pieces) {
+        var text = piece.replace(spaces, " ")
+        if (words.lastOrNull()?.text?.endsWith(' ') != false) text = text.trimStart()
+        // A stamp with nothing after it only marks where the line ends.
+        if (text.isNotEmpty()) words.add(LyricWord((time - offset).coerceAtLeast(0), text))
+    }
+    return words
+}

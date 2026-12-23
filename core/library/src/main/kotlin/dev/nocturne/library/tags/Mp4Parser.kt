@@ -52,6 +52,21 @@ object Mp4Parser {
         return if (ratingStars != null) tags.copy(ratingStars = ratingStars ?: 0) else tags
     }
 
+    /** Every lyric text: the standard atom, and freeform ones named for lyrics. */
+    internal fun lyrics(src: TagSource): List<String> {
+        if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return emptyList()
+        val moov = findBox(src, 0, src.length, MOOV) ?: return emptyList()
+        val ilst = findIlst(src, moov) ?: return emptyList()
+        val found = mutableListOf<String>()
+        forEachBox(src, ilst.childrenStart, ilst.end) { item ->
+            when (item.type) {
+                "\u00A9lyr" -> found.add(textData(src, item))
+                FREEFORM -> freeform(src, item)?.let { if (it.first in LyricsExtractor.NAMES) found.add(it.second) }
+            }
+        }
+        return found
+    }
+
     /** The first `covr` image, if any. */
     internal fun cover(src: TagSource): ByteArray? {
         if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null
@@ -103,35 +118,31 @@ object Mp4Parser {
         src: TagSource,
         item: Box,
     ) {
+        val (key, value) = freeform(src, item) ?: return
+        if (key.startsWith("REPLAYGAIN_")) builder.apply(key, value.substringBefore('\u0000').trim())
+    }
+
+    /** A freeform item's name, upper-cased, and its text. */
+    private fun freeform(
+        src: TagSource,
+        item: Box,
+    ): Pair<String, String>? {
         var name: String? = null
         var dataBox: Box? = null
         forEachBox(src, item.childrenStart, item.end) { child ->
             when (child.type) {
-                NAME -> {
-                    // name box: payload = 4 reserved + key text
+                // name box: payload = 4 reserved + key text
+                NAME ->
                     if (child.end - child.childrenStart > 4) {
-                        name =
-                            String(
-                                src.read(child.childrenStart + 4, (child.end - child.childrenStart - 4).toInt()),
-                                Charsets.UTF_8,
-                            )
+                        val size = (child.end - child.childrenStart - 4).toInt()
+                        name = String(src.read(child.childrenStart + 4, size), Charsets.UTF_8)
                     }
-                }
                 DATA -> if (dataBox == null) dataBox = child
             }
         }
-        val key = name?.trim()?.uppercase() ?: return
-        val box = dataBox ?: return
-        val payloadStart = box.childrenStart
-        if (box.end - payloadStart <= DATA_PREFIX) return
-        val value =
-            String(
-                src.read(payloadStart + DATA_PREFIX, (box.end - payloadStart - DATA_PREFIX).toInt()),
-                Charsets.UTF_8,
-            )
-        if (key.startsWith("REPLAYGAIN_") || key == "REPLAYGAIN_REFERENCE_LOUDNESS") {
-            builder.apply(key, value.substringBefore('\u0000').trim())
-        }
+        val key = name?.trim()?.uppercase() ?: return null
+        val value = dataBox?.let { dataValue(src, it) } ?: return null
+        return key to String(value, Charsets.UTF_8)
     }
 
     // -- box walking --------------------------------------------------------------
