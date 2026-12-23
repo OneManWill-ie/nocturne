@@ -1,6 +1,7 @@
 package dev.nocturne.player
 
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.SortOrder
 import dev.nocturne.library.browse.TrackGroup
@@ -284,6 +286,14 @@ private fun EmptyLibrary(
                 Text(text = "Scanning...", style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(text = "No music found", style = MaterialTheme.typography.bodyLarge)
+                // Enough for someone testing to report what was tried.
+                Text(
+                    text = "In ${state.musicRoot}\nAndroid ${Build.VERSION.RELEASE} · ${Build.MODEL}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                )
                 Button(onClick = actions.rescan) { Text("Scan ${state.musicRoot.substringAfterLast('/')}") }
                 TextButton(onClick = actions.chooseFolder) { Text("Choose folder") }
             }

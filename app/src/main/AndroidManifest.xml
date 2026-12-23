@@ -11,13 +11,17 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- No requestLegacyExternalStorage: gaining it in an update makes Android
-         revoke the music permission people already granted. -->
+    <!-- Android 10 alone refuses file paths in shared storage without
+         requestLegacyExternalStorage, so the app found no music there (many
+         Huawei phones). It stays off elsewhere: gaining it in an update makes
+         Android revoke the music permission people already granted. -->
     <application
+        android:requestLegacyExternalStorage="@bool/legacy_storage"
         android:label="Nocturne"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:exported="true">

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- True on Android 10 alone; see the manifest. -->
+    <bool name="legacy_storage">true</bool>
+</resources>
