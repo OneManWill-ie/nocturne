@@ -1,11 +1,4 @@
-package dev.nocturne.library.tags
-
-/**
- * Ogg (Vorbis/Opus): walks "OggS" pages, reassembles packets from the
- * lacing values, and parses the comment-header packet ("\u0003vorbis" or
- * "OpusTags"). CRCs are not validated (tolerant read of real-world files).
- */
-@Suppress(
+@file:Suppress(
     "MagicNumber",
     "TooManyFunctions",
     "ReturnCount",
@@ -13,6 +6,16 @@ package dev.nocturne.library.tags
     "NestedBlockDepth",
     "LoopWithTooManyJumpStatements",
 ) // byte-level format code
+
+package dev.nocturne.library.tags
+
+/**
+ * Ogg (Vorbis/Opus): walks "OggS" pages, reassembles packets from the
+ * lacing values, and parses the comment-header packet ("\u0003vorbis" or
+ * "OpusTags"). CRCs are not validated (tolerant read of real-world files).
+ * Real Opus files carry large comment packets (embedded art), so packet
+ * accumulation uses a growable byte buffer, not boxed bytes.
+ */
 object OggParser {
     private const val PAGE_MAGIC = "OggS"
     private const val PAGE_HEADER_SIZE = 27
@@ -26,7 +29,7 @@ object OggParser {
         if (String(magic, Charsets.ISO_8859_1) != PAGE_MAGIC) return ParsedTags()
 
         var pos = 0L
-        var packet = ArrayList<Byte>(256)
+        val packet = PacketBuffer()
         while (pos + PAGE_HEADER_SIZE <= src.length) {
             val header = src.read(pos, PAGE_HEADER_SIZE)
             if (String(header, 0, 4, Charsets.ISO_8859_1) != PAGE_MAGIC) break
@@ -37,17 +40,16 @@ object OggParser {
             val payloadLen = lacing.sumOf { it.toInt() and 0xFF }
             if (payloadLen <= 0 || pos + PAGE_HEADER_SIZE + segCount + payloadLen > src.length) break
 
-            var payloadPos = pos + PAGE_HEADER_SIZE + segCount
-            val payload = src.read(payloadPos, payloadLen)
+            val payload = src.read(pos + PAGE_HEADER_SIZE + segCount, payloadLen)
             var consumed = 0
             for (seg in lacing) {
                 val segLen = seg.toInt() and 0xFF
-                for (i in 0 until segLen) packet.add(payload[consumed + i])
+                packet.append(payload, consumed, segLen)
                 consumed += segLen
                 if (segLen < SEGMENT_TERMINATOR) {
                     val result = tryCommentPacket(packet.toByteArray())
                     if (result != null) return result
-                    packet = ArrayList(256)
+                    packet.clear()
                 }
             }
             pos += PAGE_HEADER_SIZE + segCount + payloadLen
@@ -66,5 +68,37 @@ object OggParser {
         if (!isVorbis && !isOpus) return null
         val skip = if (isVorbis) VORBIS_COMMENT_PREFIX else OPUS_TAGS_PREFIX
         return VorbisComments.parse(bytes.copyOfRange(skip, bytes.size))
+    }
+
+    /** Growable byte buffer for multi-page packet reassembly. */
+    private class PacketBuffer {
+        private var data = ByteArray(INITIAL_CAPACITY)
+        private var size = 0
+
+        fun append(
+            source: ByteArray,
+            offset: Int,
+            count: Int,
+        ) {
+            if (count <= 0) return
+            if (size + count > data.size) {
+                var capacity = data.size
+                while (capacity < size + count) capacity *= GROWTH_FACTOR
+                data = data.copyOf(capacity)
+            }
+            System.arraycopy(source, offset, data, size, count)
+            size += count
+        }
+
+        fun toByteArray(): ByteArray = data.copyOf(size)
+
+        fun clear() {
+            size = 0
+        }
+
+        private companion object {
+            const val INITIAL_CAPACITY = 512
+            const val GROWTH_FACTOR = 2
+        }
     }
 }
