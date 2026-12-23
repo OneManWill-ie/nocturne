@@ -10,8 +10,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.nocturne.playback.lastfm.LastFmStore
 
 /** Everything that is set once and left. */
 @Composable
@@ -40,6 +43,11 @@ fun SettingsPage(
                 actions.navigator.open(DetailKind.ReplayGain, "")
             }
             Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
+            SectionTitle("Accounts")
+            val context = LocalContext.current
+            val lastFm = remember(context) { LastFmStore(context).load() }
+            val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
+            Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
         }
     }
 }

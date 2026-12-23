@@ -168,6 +168,7 @@ fun trackToMediaItem(track: TrackEntity): MediaItem =
             MediaMetadata.Builder()
                 .setTitle(track.title)
                 .setArtist(track.artist)
+                .setAlbumArtist(track.albumArtist)
                 .setAlbumTitle(track.album)
                 .build(),
         )

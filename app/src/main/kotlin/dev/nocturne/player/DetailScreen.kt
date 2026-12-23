@@ -31,6 +31,7 @@ fun DetailScreen(
             DetailKind.Favorites -> FavoritesPage(state, actions)
             DetailKind.ReplayGain -> ReplayGainPage(actions.navigator::back)
             DetailKind.Lyrics -> LyricsPage(actions.navigator::back)
+            DetailKind.LastFm -> LastFmPage(actions.navigator::back)
             else -> GroupPage(destination, state, actions, menus)
         }
     }

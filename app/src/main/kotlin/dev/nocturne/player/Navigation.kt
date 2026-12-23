@@ -20,6 +20,7 @@ enum class DetailKind {
     Favorites,
     ReplayGain,
     Lyrics,
+    LastFm,
 }
 
 /** A page of its own, held by key so it follows rescans. */
