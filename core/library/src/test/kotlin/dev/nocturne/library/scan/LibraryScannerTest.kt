@@ -94,13 +94,12 @@ class LibraryScannerTest {
     @Test
     fun rereadKeepsARatingThatOnlyTheAppHas() =
         runBlocking {
-            write("a.flac", flacFile("A"))
-            val store = InMemoryTrackStore()
-            LibraryScanner().scan(root, store)
+            write("a.mp3", id3File("Unrated", rating = 0))
+            scanner.scan(dir, store)
             val path = store.allPaths().single()
             store.upsert(store.byPath(path)!!.copy(rating = 3))
 
-            LibraryScanner().scan(root, store, rereadAll = true)
+            scanner.scan(dir, store, rereadAll = true)
 
             assertEquals(3, store.byPath(path)!!.rating)
         }
