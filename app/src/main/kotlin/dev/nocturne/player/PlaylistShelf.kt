@@ -43,6 +43,22 @@ class PlaylistShelf(
     /** The library the playlist lines are matched against. */
     var tracks: List<TrackEntity> = emptyList()
 
+    private val preferences get() = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+
+    // Read on first use: the context isn't ready while this is being built.
+    private val chosen by lazy { mutableStateOf(preferences.getString(FAVORITES_KEY, null)) }
+
+    /** The playlist file Favorites shows and changes; null for Nocturne's own list. */
+    var favoritesKey: String?
+        get() = chosen.value
+        set(value) {
+            chosen.value = value
+            preferences.edit().putString(FAVORITES_KEY, value).apply()
+        }
+
+    /** That playlist, once read. */
+    val favoritesList: TrackGroup? get() = playlists?.firstOrNull { it.key == favoritesKey }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // One file operation at a time, in the order asked for.
@@ -156,3 +172,5 @@ class PlaylistShelf(
         Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
     }
 }
+
+private const val FAVORITES_KEY = "favorites_playlist"

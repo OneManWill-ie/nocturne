@@ -99,8 +99,11 @@ private fun label(
 fun SortDialog(
     page: LibraryPage,
     sorts: SortChoices,
+    /** What the page's own order is called, where it isn't by name. */
+    usual: String? = null,
     onDismiss: () -> Unit,
 ) {
+    val named = { key: SortKey -> usual?.takeIf { key == SortKey.Name } ?: label(page, key) }
     val order = sorts.of(page)
     val keys = sortKeys(page)
     AlertDialog(
@@ -109,14 +112,14 @@ fun SortDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Heading("Sort by")
-                Chips(keys, order.key, { label(page, it) }) {
+                Chips(keys, order.key, named) {
                     // A second key that has become the first is no longer one.
                     sorts.set(page, order.copy(key = it, reversed = false, then = order.then.takeIf { t -> t != it }))
                 }
                 Reversed(order.reversed) { sorts.set(page, order.copy(reversed = it)) }
                 Heading("When level, then by")
                 val seconds = listOf<SortKey?>(null) + keys.filter { it != order.key }
-                Chips(seconds, order.then, { if (it == null) "Usual order" else label(page, it) }) {
+                Chips(seconds, order.then, { if (it == null) "Usual order" else named(it) }) {
                     sorts.set(page, order.copy(then = it, thenReversed = false))
                 }
                 if (order.then != null) {

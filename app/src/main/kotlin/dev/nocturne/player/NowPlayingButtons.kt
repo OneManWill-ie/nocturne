@@ -11,9 +11,9 @@ import dev.nocturne.library.db.TrackEntity
 @Composable
 fun FavoriteButton(
     track: TrackEntity,
-    onFavorite: (TrackEntity, Boolean) -> Unit,
+    onFavorite: (List<TrackEntity>, Boolean) -> Unit,
 ) {
-    IconButton(onClick = { onFavorite(track, !track.favorite) }) {
+    IconButton(onClick = { onFavorite(listOf(track), !track.favorite) }) {
         Icon(
             if (track.favorite) Glyphs.Heart else Glyphs.HeartOutline,
             contentDescription = if (track.favorite) "Remove from favorites" else "Add to favorites",

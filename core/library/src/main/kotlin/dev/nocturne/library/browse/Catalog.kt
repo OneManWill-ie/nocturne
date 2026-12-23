@@ -40,17 +40,19 @@ private val albumOrder =
 
 /**
  * Builds every page from [tracks], which must already be in title order.
- * [musicRoot] is stripped from folder names.
+ * [musicRoot] is stripped from folder names. Favorites follow [favoriteOrder]
+ * when given, a playlist's order, and title order otherwise.
  */
 fun buildCatalog(
     tracks: List<TrackEntity>,
     musicRoot: String,
+    favoriteOrder: List<TrackEntity>? = null,
 ): Catalog {
     val albums = albumsOf(tracks)
     val albumLabels = albums.associate { it.key to it.detail }
     return Catalog(
         tracks = tracks,
-        favorites = tracks.filter { it.favorite },
+        favorites = favorites(tracks, favoriteOrder),
         albums = albums,
         recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
         artists = tagGroups(tracks) { tagValues(it.artist) },

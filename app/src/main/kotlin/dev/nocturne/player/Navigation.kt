@@ -7,7 +7,20 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.toMutableStateList
 
-enum class DetailKind { Artist, AlbumArtist, Album, Genre, Folder, Playlist, Search, Settings, Tabs }
+enum class DetailKind {
+    Artist,
+    AlbumArtist,
+    Album,
+    Genre,
+    Folder,
+    Playlist,
+    Search,
+    Settings,
+    Tabs,
+    Favorites,
+    ReplayGain,
+    Lyrics,
+}
 
 /** A page of its own, held by key so it follows rescans. */
 data class Destination(val kind: DetailKind, val key: String)

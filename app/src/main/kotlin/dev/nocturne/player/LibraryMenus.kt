@@ -114,7 +114,11 @@ fun MenuHost(
     state: LibraryState,
     onNavigate: () -> Unit,
 ) {
-    menus.track?.let { TrackMenu(it, menus, actions, onNavigate) }
+    menus.track?.let { target ->
+        // Not the song's own mark: a playlist's copy of it doesn't carry the list's say.
+        val isFavorite = state.catalog.favorites.any { it.id == target.track.id }
+        TrackMenu(target, isFavorite, menus, actions, onNavigate)
+    }
     menus.group?.let { GroupMenu(it, menus, actions, onNavigate) }
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artists?.let { names ->
@@ -135,12 +139,13 @@ fun MenuHost(
 @Composable
 private fun TrackMenu(
     target: TrackTarget,
+    isFavorite: Boolean,
     menus: Menus,
     actions: LibraryActions,
     onNavigate: () -> Unit,
 ) {
     val track = target.track
-    val favorite = if (track.favorite) "Remove from favorites" else "Add to favorites"
+    val favorite = if (isFavorite) "Remove from favorites" else "Add to favorites"
     val dismiss = { menus.track = null }
     ActionDialog(
         title = track.title,
@@ -159,7 +164,7 @@ private fun TrackMenu(
                 tagValues(track.artist).firstOrNull()?.let {
                     MenuAction("Go to artist") { menus.goToArtist(track, actions, onNavigate) }
                 },
-                MenuAction(favorite) { actions.track.setFavorite(track, !track.favorite) },
+                MenuAction(favorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
                 target.remove?.let { MenuAction("Remove from playlist", it) },
             ),
         onDismiss = dismiss,

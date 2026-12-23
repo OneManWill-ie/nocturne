@@ -76,7 +76,7 @@ private fun MoreButton(
                     text = { Text(if (favorite) "Add to favorites" else "Remove from favorites") },
                     onClick = {
                         open = false
-                        selection.tracks.forEach { actions.track.setFavorite(it, favorite) }
+                        actions.track.setFavorite(selection.tracks, favorite)
                         selection.clear()
                     },
                 )

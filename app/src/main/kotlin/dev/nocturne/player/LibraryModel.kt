@@ -86,7 +86,7 @@ class LibraryState(
             DetailKind.Genre -> catalog.genres
             DetailKind.Folder -> catalog.folders
             DetailKind.Playlist -> allPlaylists
-            DetailKind.Search, DetailKind.Settings, DetailKind.Tabs -> emptyList()
+            else -> emptyList()
         }
 
     fun group(destination: Destination): TrackGroup? {
@@ -109,7 +109,7 @@ class AppLibrary(
 
 /** What can be changed about a single song, from the library or Now Playing. */
 class TrackActions(
-    val setFavorite: (TrackEntity, Boolean) -> Unit,
+    val setFavorite: (List<TrackEntity>, Boolean) -> Unit,
     val rate: (TrackEntity, Int) -> Unit,
 )
 

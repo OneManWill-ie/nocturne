@@ -5,6 +5,7 @@ package dev.nocturne.player
 import android.content.ComponentName
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -129,10 +130,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setFavorite(
-        track: TrackEntity,
+        tracks: List<TrackEntity>,
         favorite: Boolean,
     ) {
-        lifecycleScope.launch { dao.setFavorite(track.id, favorite) }
+        if (shelf.favoritesKey == null) {
+            lifecycleScope.launch { tracks.forEach { dao.setFavorite(it.id, favorite) } }
+        } else if (!shelf.setInFavorites(tracks, favorite)) {
+            val message = "Your favorites playlist can't be found. Choose it again in Settings."
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
     }
 }
 

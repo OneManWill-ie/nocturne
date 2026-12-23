@@ -44,4 +44,19 @@ class PlaylistChangeTest {
         assertEquals(listOf(track), added.tracks)
         assertEquals("1 song · 1 missing", added.changed(PlaylistChange.Remove(0)).detail)
     }
+
+    @Test
+    fun favoritesAddOnlyWhatIsNewAndRemoveEveryLineOfASong() {
+        val first = track.copy(id = 1)
+        val second = track.copy(id = 2, path = "/m/d.mp3")
+        val list =
+            playlistGroup(
+                "/m/favorites.m3u8",
+                listOf(PlaylistLine("c.mp3", first), PlaylistLine("gone.mp3", null), PlaylistLine("c.mp3", first)),
+            )
+
+        assertEquals(listOf(second), list.lacking(listOf(first, second, second)))
+        assertEquals(setOf(0, 2), list.placesOf(setOf(1L)))
+        assertEquals(emptySet<Int>(), list.placesOf(setOf(2L)))
+    }
 }

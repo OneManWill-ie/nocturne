@@ -48,6 +48,17 @@ class RelatedTest {
     }
 
     @Test
+    fun aListCanStandInForTheStoredFavorites() {
+        val stored = tracks.mapIndexed { i, track -> track.copy(id = i + 1L, favorite = i == 0) }
+        val listed = listOf(stored[2], stored[1], stored[2])
+        val marked = markFavorites(stored, listed)
+
+        assertEquals(listOf(2L, 3L), marked.filter { it.favorite }.map { it.id })
+        assertEquals(listOf(3L, 2L), buildCatalog(marked, "/m", listed).favorites.map { it.id })
+        assertEquals(listOf(1L), buildCatalog(stored, "/m").favorites.map { it.id })
+    }
+
+    @Test
     fun albumsCanBeListedByYearOrNameEitherWayRound() {
         val catalog = buildCatalog(tracks, "/m")
         val albums = albumsHolding(catalog.artists.single { it.name == "A" }.tracks, catalog.albums)

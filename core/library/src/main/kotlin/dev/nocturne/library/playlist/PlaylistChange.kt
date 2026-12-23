@@ -1,6 +1,7 @@
 package dev.nocturne.library.playlist
 
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.db.TrackEntity
 
 /** One thing done to a playlist, applied alike to the screen and to the file. */
 sealed interface PlaylistChange {
@@ -35,4 +36,16 @@ fun TrackGroup.changed(change: PlaylistChange): TrackGroup {
             is PlaylistChange.Append -> now + change.lines
         }
     return playlistGroup(key, next)
+}
+
+/** Those of [tracks] the playlist doesn't hold yet, each once. */
+fun TrackGroup.lacking(tracks: List<TrackEntity>): List<TrackEntity> {
+    val held = this.tracks.map { it.id }.toHashSet()
+    return tracks.distinctBy { it.id }.filterNot { it.id in held }
+}
+
+/** Every line of the file that means one of [ids]. */
+fun TrackGroup.placesOf(ids: Set<Long>): Set<Int> {
+    val all = lines.orEmpty()
+    return all.indices.filter { all[it].track?.id in ids }.toSet()
 }

@@ -38,7 +38,6 @@ fun NocturneApp(
     library: AppLibrary,
 ) {
     val nowPlaying = rememberNowPlaying(controller)
-    val byId = remember(tracks) { tracks.associateBy { it.id.toString() } }
     val playerSheet = rememberSheetState()
     val queueSheet = rememberSheetState()
     val player = controller?.takeIf { nowPlaying.hasQueue }
@@ -47,11 +46,15 @@ fun NocturneApp(
     val menus = remember { Menus() }
     val selection = remember { Selection() }
     val shelf = library.playlists
+    val marked = rememberMarkedLibrary(shelf, tracks)
+    val byId = remember(marked.tracks) { marked.tracks.associateBy { it.id.toString() } }
     // Null until first built, so "no music" never flashes up.
     var catalog by remember { mutableStateOf<Catalog?>(null) }
-    LaunchedEffect(tracks, library.musicRoot) {
-        shelf.tracks = tracks
-        catalog = withContext(Dispatchers.Default) { buildCatalog(tracks, library.musicRoot) }
+    LaunchedEffect(marked, library.musicRoot) {
+        catalog =
+            withContext(Dispatchers.Default) {
+                buildCatalog(marked.tracks, library.musicRoot, marked.favoriteOrder)
+            }
     }
     // Held on to, so the library is only redrawn when what it shows has changed.
     val actions =

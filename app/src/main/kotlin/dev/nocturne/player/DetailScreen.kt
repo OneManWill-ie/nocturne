@@ -28,6 +28,9 @@ fun DetailScreen(
             DetailKind.Search -> SearchPage(state, actions, menus)
             DetailKind.Settings -> SettingsPage(state, actions)
             DetailKind.Tabs -> TabsPage(tabs, actions.navigator::back)
+            DetailKind.Favorites -> FavoritesPage(state, actions)
+            DetailKind.ReplayGain -> ReplayGainPage(actions.navigator::back)
+            DetailKind.Lyrics -> LyricsPage(actions.navigator::back)
             else -> GroupPage(destination, state, actions, menus)
         }
     }

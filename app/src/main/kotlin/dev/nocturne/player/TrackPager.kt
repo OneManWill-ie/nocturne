@@ -57,7 +57,8 @@ fun TrackPager(
                 if (index < player.mediaItemCount) player.getMediaItemAt(index).mediaId else ""
             }
         // Read in the layer block, so a swipe redraws without recomposing.
-        Box(Modifier.graphicsLayer { pageLayer(pager.getOffsetDistanceInPages(index)) }) {
+        // Worked out here: getOffsetDistanceInPages throws for a page the queue has just lost.
+        Box(Modifier.graphicsLayer { pageLayer(index - pager.currentPage - pager.currentPageOffsetFraction) }) {
             page(mediaId)
         }
     }

@@ -10,10 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -23,10 +19,6 @@ fun SettingsPage(
     state: LibraryState,
     actions: LibraryActions,
 ) {
-    var replayGainOpen by rememberSaveable { mutableStateOf(false) }
-    if (replayGainOpen) ReplayGainDialog(onDismiss = { replayGainOpen = false })
-    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
-    if (lyricsOpen) LyricsDialog(onDismiss = { lyricsOpen = false })
     val idle = !state.isScanning
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, "Settings")
@@ -35,13 +27,19 @@ fun SettingsPage(
             Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
             val scanning = if (idle) "Look for new and changed files" else "Scanning..."
             Setting("Rescan library", scanning, idle, actions.rescan)
+            val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
+            Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
+                actions.navigator.open(DetailKind.Favorites, "")
+            }
             SectionTitle("Layout")
             Setting("Library tabs", "Which show, and in what order") {
                 actions.navigator.open(DetailKind.Tabs, "")
             }
             SectionTitle("Playback")
-            Setting("ReplayGain", "Loudness levelling and preamp") { replayGainOpen = true }
-            Setting("Lyrics", "Which to show, and their timing") { lyricsOpen = true }
+            Setting("ReplayGain", "Loudness levelling and preamp") {
+                actions.navigator.open(DetailKind.ReplayGain, "")
+            }
+            Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
         }
     }
 }

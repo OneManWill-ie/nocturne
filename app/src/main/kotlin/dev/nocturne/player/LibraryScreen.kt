@@ -84,7 +84,8 @@ fun LibraryScreen(
                         }
                     }
                 }
-                if (sorting) SortDialog(page, sorts) { sorting = false }
+                val playlistOrder = page == LibraryPage.Favorites && actions.playlists.favoritesKey != null
+                if (sorting) SortDialog(page, sorts, "Playlist order".takeIf { playlistOrder }) { sorting = false }
                 LibraryPages(pager, shown, state, actions, menus, sorts, { sorting = true }, Modifier.weight(1f))
             }
         }
