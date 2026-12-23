@@ -23,7 +23,25 @@ object OggParser {
     private const val VORBIS_COMMENT_PREFIX = 7 // 0x03 "vorbis"
     private const val OPUS_TAGS_PREFIX = 8 // "OpusTags"
 
-    fun parse(src: TagSource): ParsedTags = commentBlock(src)?.let(VorbisComments::parse) ?: ParsedTags()
+    private const val OPUS_GAIN_OFFSET = 16
+    private const val OPUS_GAIN_STEPS_PER_DB = 256.0
+
+    fun parse(src: TagSource): ParsedTags {
+        val comments = commentBlock(src) ?: return ParsedTags()
+        return VorbisComments.parse(comments, opusHeaderDb(src))
+    }
+
+    /** The output gain in the OpusHead packet that opens the first page. */
+    private fun opusHeaderDb(src: TagSource): Double? {
+        val segments = src.read(0, PAGE_HEADER_SIZE)[26].toInt() and 0xFF
+        val start = (PAGE_HEADER_SIZE + segments).toLong()
+        if (start + OPUS_GAIN_OFFSET + 2 > src.length) return null
+        val head = src.read(start, OPUS_GAIN_OFFSET + 2)
+        if (String(head, 0, 8, Charsets.ISO_8859_1) != "OpusHead") return null
+        val low = head[OPUS_GAIN_OFFSET].toInt() and 0xFF
+        val steps = (head[OPUS_GAIN_OFFSET + 1].toInt() shl 8) or low // signed
+        return steps / OPUS_GAIN_STEPS_PER_DB
+    }
 
     /** The Vorbis comment structure from the comment-header packet, prefix stripped. */
     internal fun commentBlock(src: TagSource): ByteArray? {

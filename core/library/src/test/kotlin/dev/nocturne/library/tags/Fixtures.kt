@@ -127,6 +127,20 @@ object Fixtures {
         return page
     }
 
+    /** As [oggOpus], behind the OpusHead page that carries the output gain (1/256 dB). */
+    fun oggOpus(
+        entries: List<Pair<String, String>>,
+        headerGain: Int,
+    ): ByteArray {
+        val head =
+            "OpusHead".iso() + byteArrayOf(1, 2, 0, 0) + u32Le(48_000) +
+                byteArrayOf(headerGain.toByte(), (headerGain shr 8).toByte(), 0)
+        val page = ByteArray(27) + byteArrayOf(head.size.toByte()) + head
+        "OggS".iso().copyInto(page, 0)
+        page[26] = 1
+        return page + oggOpus(entries)
+    }
+
     // -- MP4 ------------------------------------------------------------------------
 
     object Mp4 {

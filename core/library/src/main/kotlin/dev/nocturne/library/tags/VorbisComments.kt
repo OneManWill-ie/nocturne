@@ -1,15 +1,23 @@
 package dev.nocturne.library.tags
 
+import kotlin.math.min
+import kotlin.math.pow
+
 /**
  * Vorbis-comment key/value reading shared by FLAC (metadata block type 4)
  * and Ogg (comment-header packet). Values are UTF-8 "KEY=value".
  */
 @Suppress("MagicNumber", "TooManyFunctions", "ReturnCount") // byte-level format code: bounds checks return early
 object VorbisComments {
-    fun parse(packet: ByteArray): ParsedTags {
+    /** [opusHeaderDb] is an Opus file's OpusHead output gain; null for everything else. */
+    fun parse(
+        packet: ByteArray,
+        opusHeaderDb: Double? = null,
+    ): ParsedTags {
         val builder = Builder()
         forEachEntry(packet) { key, value -> builder.apply(key, value) }
-        return builder.build()
+        val tags = builder.build()
+        return if (opusHeaderDb == null) tags else builder.withOpusHeader(tags, opusHeaderDb)
     }
 
     /** Visits every "KEY=value" entry; stops quietly at the first truncated one. */
@@ -57,6 +65,8 @@ object VorbisComments {
     private val SEVERAL = setOf("ARTIST", "ALBUMARTIST", "ALBUM ARTIST", "GENRE")
     private const val R128_STEPS_PER_DB = 256.0
     private const val R128_TO_REPLAYGAIN_DB = 5.0
+    private const val DB_BASE = 10.0
+    private const val DB_PER_DECADE = 20.0
 
     /** Maps one KEY/value pair onto the tag builder. */
     internal class Builder {
@@ -83,6 +93,24 @@ object VorbisComments {
                 .filter(String::isNotEmpty)
                 .distinctBy(String::lowercase)
                 .joinToString(";")
+        }
+
+        /**
+         * The decoder applies the header gain itself. Turning a file down that way
+         * leaves headroom, which stands in for the peak Opus doesn't tag; and in a
+         * file with R128 tags a set header gain is the album's level (RFC 7845).
+         */
+        fun withOpusHeader(
+            tags: ParsedTags,
+            headerDb: Double,
+        ): ParsedTags {
+            val peak = DB_BASE.pow(min(headerDb, 0.0) / DB_PER_DECADE)
+            val headerIsAlbum = headerDb != 0.0 && "R128_TRACK_GAIN" in fields
+            return tags.copy(
+                rgTrackPeak = tags.rgTrackPeak ?: peak,
+                rgAlbumGain = tags.rgAlbumGain ?: R128_TO_REPLAYGAIN_DB.takeIf { headerIsAlbum },
+                rgAlbumPeak = tags.rgAlbumPeak ?: peak,
+            )
         }
 
         // Some taggers pad numbers with a space.
