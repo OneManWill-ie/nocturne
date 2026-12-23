@@ -83,6 +83,8 @@ private object ArtCache {
         return BitmapFactory.decodeByteArray(data, 0, data.size, options)
     }
 
+    fun cachedBackdrop(path: String): Bitmap? = cached(path, BACKDROP_KEY)
+
     /** A small, softened copy of the cover for use behind a screen. */
     suspend fun backdrop(path: String): Bitmap? =
         cached(path, BACKDROP_KEY) ?: load(path, BACKDROP_SOURCE_PX)?.let { source ->
@@ -103,14 +105,10 @@ private object ArtCache {
     private const val BLUR_RADIUS = 6
 }
 
-@Composable
-fun rememberBackdrop(path: String?): Bitmap? {
-    var art by remember(path) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(path) {
-        if (path != null) art = ArtCache.backdrop(path)
-    }
-    return art
-}
+/** The softened cover behind the screens, if it has been made already. */
+fun cachedBackdrop(path: String): Bitmap? = ArtCache.cachedBackdrop(path)
+
+suspend fun loadBackdrop(path: String): Bitmap? = ArtCache.backdrop(path)
 
 @Composable
 fun rememberArt(

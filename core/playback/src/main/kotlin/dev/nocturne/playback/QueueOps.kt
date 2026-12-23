@@ -5,6 +5,7 @@ package dev.nocturne.playback
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.queue.shuffledOrder
+import dev.nocturne.playback.queue.trimmedQueue
 import kotlin.random.Random
 
 /*
@@ -29,6 +30,19 @@ private fun Player.insert(
         prepare()
         play()
     }
+}
+
+/**
+ * Drops queued songs that aren't in [tracks], by id. The list is replaced in one
+ * go: taking thousands of rows out one at a time runs the player out of memory.
+ */
+fun Player.keepInQueue(tracks: Map<Long, TrackEntity>) {
+    val ids = queueIds()
+    if (ids.size != mediaItemCount || ids.all { it in tracks }) return
+    val kept = trimmedQueue(ids, currentMediaItemIndex) { it in tracks }
+    if (!kept.currentStays) pause()
+    val position = if (kept.currentStays) currentPosition else 0L
+    setMediaItems(kept.ids.mapNotNull(tracks::get).map(::trackToMediaItem), kept.index, position)
 }
 
 /** Removes every row after the current one. */

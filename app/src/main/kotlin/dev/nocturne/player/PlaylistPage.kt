@@ -2,6 +2,7 @@
 
 package dev.nocturne.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,12 +98,13 @@ private fun PlaylistLines(
     val drop =
         remember(shelf) { { from: Int, to: Int -> shelf.change(current, PlaylistChange.Move(from, to)) } }
     val reorder = rememberReorder(list, swap, drop)
+    val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
 
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val placement =
                 if (reorder.index == index) {
-                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }
+                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
                 } else {
                     Modifier.animateItem()
                 }

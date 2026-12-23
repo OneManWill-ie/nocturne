@@ -1,6 +1,5 @@
 package dev.nocturne.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,30 +46,31 @@ fun QueueScreen(
 ) {
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { list.scrollToItem((nowPlaying.index - ROWS_ABOVE_CURRENT).coerceAtLeast(0)) }
-    Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = Gap, vertical = Gap),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Gap),
-        ) {
-            IconButton(onClick = { sheet.show(false) }) { Icon(Glyphs.Down, contentDescription = "Close queue") }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Queue", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "${nowPlaying.index + 1} of ${nowPlaying.queueSize}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    Box(Modifier.fillMaxSize()) {
+        Backdrop()
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = Gap, vertical = Gap),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Gap),
+            ) {
+                IconButton(onClick = { sheet.show(false) }) { Icon(Glyphs.Down, contentDescription = "Close queue") }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Queue", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "${nowPlaying.index + 1} of ${nowPlaying.queueSize}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Queue-screen shuffle leaves what has already played alone.
+                IconButton(onClick = { player.shuffleQueue(wholeQueue = false) { byId[it.toString()] } }) {
+                    Icon(Glyphs.Shuffle, contentDescription = "Shuffle upcoming")
+                }
+                QueueMenu(player, byId, list)
             }
-            // Queue-screen shuffle leaves what has already played alone.
-            IconButton(onClick = { player.shuffleQueue(wholeQueue = false) { byId[it.toString()] } }) {
-                Icon(Glyphs.Shuffle, contentDescription = "Shuffle upcoming")
-            }
-            QueueMenu(player, byId, list)
+            QueueList(player, nowPlaying, byId, list)
         }
-        QueueList(player, nowPlaying, byId, list)
     }
 }
 

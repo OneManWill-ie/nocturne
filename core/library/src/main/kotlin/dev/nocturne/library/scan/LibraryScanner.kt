@@ -7,8 +7,11 @@ import dev.nocturne.library.tags.ParsedTags
 import dev.nocturne.library.tags.TagParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
 /**
@@ -86,12 +89,33 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
             )
         }
 
-    private fun collectFiles(root: Path): List<Path> =
-        Files.walk(root).use { stream ->
-            stream.filter { path -> Files.isRegularFile(path) }
-                .filter { path -> supportedExtensions.contains(extensionOf(path)) }
-                .collect(java.util.stream.Collectors.toList())
-        }
+    private fun collectFiles(root: Path): List<Path> {
+        val files = ArrayList<Path>()
+        Files.walkFileTree(
+            root,
+            object : SimpleFileVisitor<Path>() {
+                override fun visitFile(
+                    file: Path,
+                    attrs: BasicFileAttributes,
+                ): FileVisitResult {
+                    if (attrs.isRegularFile && extensionOf(file) in supportedExtensions) files.add(file)
+                    return FileVisitResult.CONTINUE
+                }
+
+                // A folder the app may not open is skipped, not the end of the scan.
+                override fun visitFileFailed(
+                    file: Path,
+                    exc: IOException,
+                ): FileVisitResult = FileVisitResult.CONTINUE
+
+                override fun postVisitDirectory(
+                    dir: Path,
+                    exc: IOException?,
+                ): FileVisitResult = FileVisitResult.CONTINUE
+            },
+        )
+        return files
+    }
 
     @Suppress("TooGenericExceptionCaught") // deliberate per-file boundary: one corrupt file never aborts the scan
     private suspend fun processFile(

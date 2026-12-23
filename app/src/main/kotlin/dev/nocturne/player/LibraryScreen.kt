@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -56,11 +59,12 @@ fun LibraryScreen(
     }
 
     Box(modifier.fillMaxSize().safeDrawingPadding()) {
-        Column {
+        // Not drawn under an open page, which has no background of its own to hide it.
+        Column(Modifier.drawWithContent { if (open == null) drawContent() }) {
             if (state.catalog.tracks.isEmpty()) {
-                EmptyLibrary(state.isScanning, actions.rescan, Modifier.weight(1f))
+                EmptyLibrary(state, actions, Modifier.weight(1f))
             } else {
-                LibraryHeader(state.isScanning, actions)
+                LibraryHeader(state, actions)
                 LibraryPages(pager, state, actions, menus, Modifier.weight(1f))
             }
         }
@@ -145,7 +149,7 @@ private fun PageTabs(pager: PagerState) {
     val scope = rememberCoroutineScope()
     ScrollableTabRow(
         selectedTabIndex = pager.currentPage,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         edgePadding = TabEdge,
         divider = {},
     ) {
@@ -163,9 +167,10 @@ private fun PageTabs(pager: PagerState) {
 
 @Composable
 private fun LibraryHeader(
-    isScanning: Boolean,
+    state: LibraryState,
     actions: LibraryActions,
 ) {
+    val isScanning = state.isScanning
     var menuOpen by remember { mutableStateOf(false) }
     var replayGainOpen by remember { mutableStateOf(false) }
     if (replayGainOpen) ReplayGainDialog(onDismiss = { replayGainOpen = false })
@@ -188,6 +193,14 @@ private fun LibraryHeader(
                     },
                 )
                 DropdownMenuItem(
+                    text = { Text("Music folder: ${state.musicRoot.substringAfterLast('/')}") },
+                    enabled = !isScanning,
+                    onClick = {
+                        menuOpen = false
+                        actions.chooseFolder()
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text(if (isScanning) "Scanning..." else "Rescan library") },
                     enabled = !isScanning,
                     onClick = {
@@ -202,8 +215,8 @@ private fun LibraryHeader(
 
 @Composable
 private fun EmptyLibrary(
-    isScanning: Boolean,
-    onScan: () -> Unit,
+    state: LibraryState,
+    actions: LibraryActions,
     modifier: Modifier,
 ) {
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -211,12 +224,13 @@ private fun EmptyLibrary(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
-            if (isScanning) {
+            if (state.isScanning) {
                 CircularProgressIndicator()
                 Text(text = "Scanning...", style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(text = "No music found", style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = onScan) { Text(text = "Scan Music folder") }
+                Button(onClick = actions.rescan) { Text("Scan ${state.musicRoot.substringAfterLast('/')}") }
+                TextButton(onClick = actions.chooseFolder) { Text("Choose folder") }
             }
         }
     }

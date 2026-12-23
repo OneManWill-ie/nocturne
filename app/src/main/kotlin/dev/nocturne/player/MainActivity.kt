@@ -20,7 +20,9 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.scan.isInside
 import dev.nocturne.playback.PlaybackService
+import dev.nocturne.playback.keepInQueue
 import kotlinx.coroutines.launch
 
 /**
@@ -33,7 +35,7 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val dao get() = LibraryDatabase.getInstance(applicationContext).dao()
     private val preferences get() = getSharedPreferences("library", MODE_PRIVATE)
-    private val keeper = LibraryKeeper(this)
+    private val keeper: LibraryKeeper = LibraryKeeper(this, ::onFolderChanged)
     private val writeGate = WriteGate(this)
     private val shelf = PlaylistShelf(this, writeGate) { keeper.musicDir.toPath() }
 
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
                             AppLibrary(
                                 isScanning = keeper.isScanning,
                                 rescan = keeper::rescan,
+                                chooseFolder = keeper::chooseFolder,
                                 track = TrackActions(::setFavorite, ::rate),
                                 playlists = shelf,
                                 musicRoot = keeper.musicDir.path,
@@ -101,6 +104,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             dao.observeAllByTitle().collect { tracksState.value = it }
         }
+    }
+
+    private fun onFolderChanged() {
+        shelf.forget()
+        val folder = keeper.musicDir.path
+        val staying = tracksState.value.orEmpty().filter { isInside(it.path, folder) }
+        controllerState.value?.keepInQueue(staying.associateBy { it.id })
     }
 
     private fun rate(

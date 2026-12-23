@@ -25,6 +25,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,6 +33,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +47,7 @@ private class QueueRow(val key: String, val track: TrackEntity?)
 
 private const val PLAYED_ALPHA = 0.5f
 private const val DISMISS_AT = 0.4f
+private const val CURRENT_ALPHA = 0.7f
 
 /** Swipe left removes a row; the handle drags it elsewhere; tap jumps to it. */
 @Composable
@@ -62,13 +65,14 @@ fun QueueList(
     val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
     val drop = remember(player) { { from: Int, to: Int -> player.moveMediaItem(from, to) } }
     val reorder = rememberReorder(list, swap, drop)
+    val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
 
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val dragging = reorder.index == index
             val placement =
                 if (dragging) {
-                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }
+                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
                 } else {
                     Modifier.animateItem()
                 }
@@ -125,18 +129,23 @@ internal fun SwipeToRemove(
     LaunchedEffect(state.currentValue) {
         if (state.currentValue == SwipeToDismissBoxValue.EndToStart) remove()
     }
+    // Rows are see-through at rest, so they need a ground of their own while moving aside.
+    val swiping by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
+    val ground = if (swiping) MaterialTheme.colorScheme.surface else Color.Transparent
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text("Remove", modifier = Modifier.padding(horizontal = Edge))
+            if (swiping) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text("Remove", modifier = Modifier.padding(horizontal = Edge))
+                }
             }
         },
-    ) { content() }
+    ) { Box(Modifier.background(ground)) { content() } }
 }
 
 /** A row of a list that can be rearranged: the queue, or a playlist. */
@@ -158,9 +167,9 @@ internal fun SongRow(
                 .fillMaxWidth()
                 .background(
                     if (isCurrent) {
-                        MaterialTheme.colorScheme.surfaceVariant
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = CURRENT_ALPHA)
                     } else {
-                        MaterialTheme.colorScheme.background
+                        Color.Transparent
                     },
                 )
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)

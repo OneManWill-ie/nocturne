@@ -1,6 +1,5 @@
 package dev.nocturne.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +29,7 @@ fun DetailScreen(
         return
     }
     // The empty pointerInput stops touches reaching the pages underneath.
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
         when (destination.kind) {
             DetailKind.Artist -> ArtistPage(group, state, actions, menus)
             DetailKind.Album -> AlbumPage(group, state.currentId, actions, menus)

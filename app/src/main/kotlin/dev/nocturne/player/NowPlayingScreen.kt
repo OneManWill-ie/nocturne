@@ -1,7 +1,5 @@
 package dev.nocturne.player
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,8 +58,8 @@ fun NowPlayingScreen(
     onAlbum: (TrackEntity) -> Unit,
 ) {
     val track = byId[nowPlaying.mediaId]
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Crossfade(targetState = track?.path, label = "backdrop") { Backdrop(it) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Backdrop()
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Edge),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -85,20 +79,6 @@ fun NowPlayingScreen(
             Utilities(player, nowPlaying.repeatMode, track, byId, actions)
         }
     }
-}
-
-/** A softened copy of the cover, stretched and dimmed. */
-@Composable
-private fun Backdrop(path: String?) {
-    val art = rememberBackdrop(path) ?: return
-    Image(
-        bitmap = art.asImageBitmap(),
-        contentDescription = null,
-        modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Crop,
-        filterQuality = FilterQuality.Medium,
-    )
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKDROP_SCRIM)))
 }
 
 /** One page of the cover pager; tapping it opens the queue. */
@@ -283,7 +263,6 @@ private fun appliedGainDb(
 }
 
 private const val BITS_PER_BYTE = 8
-private const val BACKDROP_SCRIM = 0.65f
 private val Edge = 20.dp
 private val CoverCorner = 16.dp
 private val PlayButton = 72.dp

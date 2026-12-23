@@ -3,8 +3,11 @@ package dev.nocturne.player
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
@@ -16,6 +19,8 @@ import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.RoomTrackStore
 import dev.nocturne.library.scan.LibraryScanner
+import dev.nocturne.library.scan.isInside
+import dev.nocturne.library.scan.pickedFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,17 +31,32 @@ import java.io.File
  * library from it. Create it while the activity is being constructed: it
  * registers for results.
  */
-class LibraryKeeper(private val activity: ComponentActivity) {
+class LibraryKeeper(
+    private val activity: ComponentActivity,
+    private val onFolderChanged: () -> Unit,
+) {
     var isScanning by mutableStateOf(false)
         private set
 
-    val musicDir: File get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+    // Set once a folder is chosen, so that screens redraw.
+    private var picked by mutableStateOf<String?>(null)
+
+    /** Where the library is: the chosen folder, or the phone's Music folder. */
+    val musicDir: File
+        get() =
+            (picked ?: preferences.getString(FOLDER_KEY, null))?.let(::File)
+                ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
 
     private val preferences get() = activity.getSharedPreferences("library", Context.MODE_PRIVATE)
 
     private val permissionLauncher =
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) scan()
+        }
+
+    private val folderPicker =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) use(uri)
         }
 
     private val audioPermission: String
@@ -52,6 +72,27 @@ class LibraryKeeper(private val activity: ComponentActivity) {
 
     private val tagsOutdated: Boolean
         get() = preferences.getInt(TAGS_KEY, 0) < LibraryContract.TAGS_VERSION
+
+    fun chooseFolder() {
+        if (!isScanning) folderPicker.launch(null)
+    }
+
+    private fun use(tree: Uri) {
+        val path =
+            tree.takeIf { it.authority == STORAGE_PROVIDER }?.let {
+                val id = DocumentsContract.getTreeDocumentId(it)
+                pickedFolder(id, Environment.getExternalStorageDirectory().path)
+            }
+        if (path == null || !File(path).isDirectory) {
+            val message = "Choose a folder on the phone's storage or SD card"
+            Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+            return
+        }
+        preferences.edit().putString(FOLDER_KEY, path).apply()
+        picked = path
+        onFolderChanged()
+        rescan()
+    }
 
     fun rescan() {
         if (canReadMusic) scan() else permissionLauncher.launch(audioPermission)
@@ -84,6 +125,11 @@ class LibraryKeeper(private val activity: ComponentActivity) {
                 val dir = musicDir
                 if (dir.isDirectory) {
                     val database = LibraryDatabase.getInstance(activity.applicationContext)
+                    // The library is one folder: songs from a previous choice go.
+                    database.dao().allPaths()
+                        .filterNot { isInside(it, dir.path) }
+                        .chunked(SQL_BATCH)
+                        .forEach { database.dao().deleteByPaths(it) }
                     LibraryScanner().scan(dir.toPath(), RoomTrackStore.from(database), rereadAll = tagsOutdated)
                     preferences.edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
                     Durations.fill(activity, database.dao())
@@ -95,5 +141,8 @@ class LibraryKeeper(private val activity: ComponentActivity) {
 
     private companion object {
         const val TAGS_KEY = "tags_version"
+        const val FOLDER_KEY = "music_folder"
+        const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
+        const val SQL_BATCH = 500
     }
 }

@@ -40,7 +40,8 @@ fun SongPicker(
     val picked = remember { mutableStateListOf<TrackEntity>() }
     val shown = remember(tracks, query) { tracks.filter { it.mentions(query.trim()) } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), contentColor = MaterialTheme.colorScheme.onBackground) {
+            Backdrop()
             Column(Modifier.safeDrawingPadding()) {
                 BackRow(onDismiss, "Add songs", "${picked.size} chosen") {
                     Button(

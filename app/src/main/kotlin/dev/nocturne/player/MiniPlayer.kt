@@ -34,7 +34,8 @@ fun MiniPlayer(
     sheet: SheetState,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        // Lets a little of the backdrop through.
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = BAR_ALPHA),
         shape = RoundedCornerShape(topStart = Corner, topEnd = Corner),
     ) {
         Column(modifier = Modifier.sheetDrag(sheet).navigationBarsPadding().clickable { sheet.show(true) }) {
@@ -97,6 +98,7 @@ private fun ProgressLine(player: Player) {
     )
 }
 
+private const val BAR_ALPHA = 0.8f
 private val Art = 48.dp
 private val ArtCorner = 8.dp
 private val Control = 28.dp

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,40 +38,43 @@ fun NocturneApp(
     val shelf = library.playlists
     // Null until first built, so "no music" never flashes up.
     var catalog by remember { mutableStateOf<Catalog?>(null) }
-    LaunchedEffect(tracks) {
+    LaunchedEffect(tracks, library.musicRoot) {
         shelf.tracks = tracks
         catalog = withContext(Dispatchers.Default) { buildCatalog(tracks, library.musicRoot) }
     }
     // Held on to, so the library is only redrawn when what it shows has changed.
     val actions =
         remember(controller, navigator) {
-            LibraryActions(controller, library.rescan, library.track, navigator, shelf)
+            LibraryActions(controller, library.rescan, library.chooseFolder, library.track, navigator, shelf)
         }
     val playlists = shelf.playlists
     val libraryState =
         remember(catalog, nowPlaying.mediaId, library.isScanning, playlists) {
-            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, playlists) }
+            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, library.musicRoot, playlists) }
         }
-    Box(
-        modifier =
-            Modifier.onSizeChanged {
-                playerSheet.heightPx = it.height.toFloat()
-                queueSheet.heightPx = it.height.toFloat()
-            },
-    ) {
-        Column {
-            if (libraryState != null) {
-                LibraryScreen(libraryState, actions, menus, Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.weight(1f))
+    CompositionLocalProvider(LocalCover provides byId[nowPlaying.mediaId]?.path) {
+        Box(
+            modifier =
+                Modifier.onSizeChanged {
+                    playerSheet.heightPx = it.height.toFloat()
+                    queueSheet.heightPx = it.height.toFloat()
+                },
+        ) {
+            Backdrop()
+            Column {
+                if (libraryState != null) {
+                    LibraryScreen(libraryState, actions, menus, Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
             }
-            if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
+            if (player != null) {
+                PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
+            }
         }
-        if (player != null) {
-            PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
-        }
+        if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
     }
-    if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
     // The handler declared last wins, so Back closes the queue first.
     BackHandler(enabled = player != null && playerSheet.isOpen) { playerSheet.show(false) }
     BackHandler(enabled = player != null && queueSheet.isOpen) { queueSheet.show(false) }

@@ -26,6 +26,7 @@ enum class LibraryPage(val title: String) {
 class LibraryActions(
     private val player: MediaController?,
     val rescan: () -> Unit,
+    val chooseFolder: () -> Unit,
     val track: TrackActions,
     val navigator: Navigator,
     val playlists: PlaylistShelf,
@@ -60,6 +61,7 @@ class LibraryState(
     val catalog: Catalog,
     val currentId: String?,
     val isScanning: Boolean,
+    val musicRoot: String,
     /** Null until the files have been read. */
     val playlists: List<TrackGroup>?,
 ) {
@@ -84,6 +86,7 @@ class LibraryState(
 class AppLibrary(
     val isScanning: Boolean,
     val rescan: () -> Unit,
+    val chooseFolder: () -> Unit,
     val track: TrackActions,
     val playlists: PlaylistShelf,
     val musicRoot: String,

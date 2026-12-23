@@ -61,6 +61,11 @@ class PlaylistShelf(
         }
     }
 
+    /** The library has moved: what was read belongs to the old folder. */
+    fun forget() {
+        playlists = null
+    }
+
     /** [onSaved] gets what [undo] needs. */
     fun change(
         playlist: TrackGroup,
