@@ -15,4 +15,5 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Build (assemble + check + lint)
-        run: ./gradlew build --no-daemon --console=plain
+        # gradle.properties names a Java folder on the author's machine.
+        run: ./gradlew build --no-daemon --console=plain -Dorg.gradle.java.home="$JAVA_HOME"

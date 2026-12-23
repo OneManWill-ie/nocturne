@@ -35,7 +35,9 @@ rating into a file, editing a playlist file, or reading `.elrc` lyrics.
 
 ## Building
 
-JDK 17 or newer and the Android SDK.
+JDK 17 to 21 and the Android SDK. `gradle.properties` points
+`org.gradle.java.home` at the author's JDK: change or remove that line, or pass
+`-Dorg.gradle.java.home=...`.
 
 ```
 ./gradlew build
