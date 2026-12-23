@@ -34,6 +34,19 @@ fun Lyrics.momentAt(
     return LyricMoment(line, words)
 }
 
+/**
+ * Where to play from when a line is tapped, or one [word] of it: the point at
+ * which the display, with these delays, reaches it.
+ */
+fun LyricLine.seekTarget(
+    word: LyricWord?,
+    lineDelayMs: Int,
+    wordDelayMs: Int,
+): Long {
+    val target = if (word != null) word.timeMs + wordDelayMs else (timeMs ?: 0L) + lineDelayMs
+    return target.coerceAtLeast(0L)
+}
+
 private val lineTag = Regex("""^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 private val infoTag = Regex("""^\s*\[([A-Za-z#]+):(.*)]\s*$""")

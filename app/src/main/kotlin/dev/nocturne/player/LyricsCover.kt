@@ -38,19 +38,23 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import dev.nocturne.library.lyrics.LyricLine
 import dev.nocturne.library.lyrics.LyricMoment
 import dev.nocturne.library.lyrics.LyricSync
+import dev.nocturne.library.lyrics.LyricWord
 import dev.nocturne.library.lyrics.Lyrics
 import dev.nocturne.library.lyrics.momentAt
 import dev.nocturne.library.lyrics.readLyrics
+import dev.nocturne.library.lyrics.seekTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -171,9 +175,8 @@ private fun SyncedLyrics(
         // Room above and below, so the first and last lines can sit in the middle.
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(horizontal = Inset, vertical = maxHeight / 2)) {
             itemsIndexed(lyrics.lines) { index, line ->
-                SyncedLine(line, moment.takeIf { it.line == index }) {
-                    val time = (line.timeMs ?: 0L) + settings.lineDelayMs
-                    if (isCurrent) player.seekTo(time.coerceAtLeast(0L))
+                SyncedLine(line, moment.takeIf { it.line == index }, settings.tap == LyricTap.Word) { word ->
+                    if (isCurrent) player.seekTo(line.seekTarget(word, settings.lineDelayMs, settings.wordDelayMs))
                 }
             }
         }
@@ -209,22 +212,20 @@ private suspend fun LazyListState.centre(index: Int) {
     animateScrollBy((item.offset + item.size / 2 - middle).toFloat())
 }
 
-/** [moment] is set only on the line being sung. */
+/**
+ * [moment] is set only on the line being sung. [onTap] gets the word tapped,
+ * if words are [tappable] and it was one of them, else null for the line.
+ */
 @Composable
 private fun SyncedLine(
     line: LyricLine,
     moment: LyricMoment?,
-    onClick: () -> Unit,
+    tappable: Boolean,
+    onTap: (LyricWord?) -> Unit,
 ) {
     val waiting = Color.White.copy(alpha = WAITING)
-    val text =
-        when {
-            line.text.isEmpty() -> AnnotatedString("♪")
-            moment != null && line.words.isNotEmpty() -> byWord(line, moment.words, waiting)
-            else -> AnnotatedString(line.text)
-        }
     Text(
-        text,
+        if (line.text.isEmpty()) AnnotatedString("♪") else lineText(line, moment, onTap.takeIf { tappable }),
         style =
             if (moment != null) {
                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
@@ -233,21 +234,34 @@ private fun SyncedLine(
             },
         color = if (moment != null) Color.White else waiting,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = LineGap),
+        modifier = Modifier.fillMaxWidth().clickable { onTap(null) }.padding(vertical = LineGap),
     )
 }
 
-/** The first [sung] words lit, the rest still waiting. */
-private fun byWord(
+/**
+ * On the line being sung the words not reached yet stay dim. With [onWord],
+ * each word takes its own taps.
+ */
+private fun lineText(
     line: LyricLine,
-    sung: Int,
-    waiting: Color,
-): AnnotatedString =
-    buildAnnotatedString {
+    moment: LyricMoment?,
+    onWord: ((LyricWord) -> Unit)?,
+): AnnotatedString {
+    if (line.words.isEmpty() || (moment == null && onWord == null)) return AnnotatedString(line.text)
+    return buildAnnotatedString {
         for ((index, word) in line.words.withIndex()) {
-            withStyle(SpanStyle(color = if (index < sung) Color.White else waiting)) { append(word.text) }
+            val waiting = moment != null && index >= moment.words
+            val style = if (waiting) SpanStyle(color = Color.White.copy(alpha = WAITING)) else SpanStyle()
+            if (onWord == null) {
+                withStyle(style) { append(word.text) }
+            } else {
+                withLink(LinkAnnotation.Clickable("word$index") { onWord(word) }) {
+                    withStyle(style) { append(word.text) }
+                }
+            }
         }
     }
+}
 
 private val NOT_STARTED = LyricMoment(-1, 0)
 private val Inset = 16.dp

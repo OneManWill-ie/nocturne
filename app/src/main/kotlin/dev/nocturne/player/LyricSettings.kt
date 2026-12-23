@@ -12,6 +12,9 @@ import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.lyrics.LyricPreference
 import java.util.Locale
 
+/** What tapping a word of word-by-word lyrics plays from. */
+enum class LyricTap { Line, Word }
+
 data class LyricSettings(
     /** Whether Now Playing has lyrics over the cover. */
     val shown: Boolean = false,
@@ -20,6 +23,7 @@ data class LyricSettings(
     val lineDelayMs: Int = 0,
     /** The same for the word-by-word highlight. */
     val wordDelayMs: Int = 0,
+    val tap: LyricTap = LyricTap.Line,
 )
 
 class LyricStore(context: Context) {
@@ -32,6 +36,7 @@ class LyricStore(context: Context) {
             preference = LyricPreference.entries.firstOrNull { it.name == source } ?: LyricPreference.MostDetailed,
             lineDelayMs = preferences.getInt(LINE_DELAY, 0),
             wordDelayMs = preferences.getInt(WORD_DELAY, 0),
+            tap = if (preferences.getString(TAP, null) == LyricTap.Word.name) LyricTap.Word else LyricTap.Line,
         )
     }
 
@@ -41,6 +46,7 @@ class LyricStore(context: Context) {
             .putString(SOURCE, settings.preference.name)
             .putInt(LINE_DELAY, settings.lineDelayMs)
             .putInt(WORD_DELAY, settings.wordDelayMs)
+            .putString(TAP, settings.tap.name)
             .apply()
     }
 
@@ -57,6 +63,7 @@ class LyricStore(context: Context) {
         const val SOURCE = "source"
         const val LINE_DELAY = "line_delay_ms"
         const val WORD_DELAY = "word_delay_ms"
+        const val TAP = "tap"
     }
 }
 

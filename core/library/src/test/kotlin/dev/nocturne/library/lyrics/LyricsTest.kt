@@ -71,6 +71,16 @@ class LyricsTest {
     }
 
     @Test
+    fun aTapLandsOnTheWordOrTheLine() {
+        val line = parseLyrics("[00:01.00]<00:01.00>a <00:02.00>b")!!.lines.single()
+
+        assertEquals(2000L, line.seekTarget(line.words[1], 0, 0))
+        assertEquals(1700L, line.seekTarget(line.words[1], 500, -300))
+        assertEquals(1500L, line.seekTarget(null, 500, -300))
+        assertEquals(0L, line.seekTarget(null, -3000, 0))
+    }
+
+    @Test
     fun thePreferenceDecidesBetweenTagAndFile() {
         val words = Lyrics(emptyList(), LyricSync.Words)
         val lines = Lyrics(listOf(LyricLine(0, "tag")), LyricSync.Lines)

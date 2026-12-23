@@ -30,6 +30,8 @@ fun LyricsDialog(onDismiss: () -> Unit) {
                 DialogChoices(LyricPreference.entries, settings.preference, ::preferenceLabel) {
                     store.save(settings.copy(preference = it))
                 }
+                DialogHeading("Tapping a word (.elrc) plays from")
+                DialogChoices(LyricTap.entries, settings.tap, ::tapLabel) { store.save(settings.copy(tap = it)) }
                 Timing("Lines", settings.lineDelayMs) { store.save(settings.copy(lineDelayMs = it)) }
                 Timing("Words", settings.wordDelayMs) { store.save(settings.copy(wordDelayMs = it)) }
                 Text(
@@ -54,6 +56,12 @@ private fun preferenceLabel(preference: LyricPreference): String =
         LyricPreference.MostDetailed -> "The most detailed"
         LyricPreference.EmbeddedFirst -> "The one in the song's tags"
         LyricPreference.FileFirst -> "The .lrc or .elrc file"
+    }
+
+private fun tapLabel(tap: LyricTap): String =
+    when (tap) {
+        LyricTap.Line -> "The start of its line"
+        LyricTap.Word -> "That word"
     }
 
 @Composable
