@@ -66,3 +66,12 @@ class TabChoices(private val preferences: SharedPreferences) {
         const val HIDDEN = "tabs_hidden"
     }
 }
+
+/**
+ * The pager's key for a page. Just after a tab is hidden the pager can still
+ * ask about one more page than there is, which must not fail.
+ */
+fun pageKey(
+    shown: List<LibraryPage>,
+    index: Int,
+): Any = shown.getOrNull(index)?.name ?: index

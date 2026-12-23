@@ -36,4 +36,12 @@ class TabChoicesTest {
 
         assertEquals(LibraryPage.entries.size, shown(null, all).size)
     }
+
+    @Test
+    fun aPageThatJustWentStillHasAKey() {
+        val shown = listOf(LibraryPage.Tracks, LibraryPage.Albums)
+
+        assertEquals("Albums", pageKey(shown, 1))
+        assertEquals(2, pageKey(shown, 2))
+    }
 }

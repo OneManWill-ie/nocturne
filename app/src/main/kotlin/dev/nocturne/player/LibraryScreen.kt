@@ -117,9 +117,9 @@ private fun LibraryPages(
             state = pager,
             modifier = Modifier.weight(1f),
             beyondViewportPageCount = 1,
-            key = { shown[it].name },
+            key = { pageKey(shown, it) },
         ) { index ->
-            val page = shown[index]
+            val page = shown.getOrNull(index) ?: return@HorizontalPager
             PageContent(page, sorts.of(page), state, actions, menus)
         }
     }
