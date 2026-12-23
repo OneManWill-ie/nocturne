@@ -1,3 +1,53 @@
 # Nocturne
 
-A personal Android music player for local files.
+A personal Android music player for local files (the name is a working one).
+Its flow and queue follow BlackPlayer and its look is inspired by PowerAMP;
+all code and artwork here are original.
+
+## Installing a test build
+
+1. On the phone, open this repository's **Releases** page and download the
+   `.apk` from the newest release.
+2. Open it and allow your browser to install apps when Android asks.
+3. Open Nocturne, allow access to music, and scan. It reads the phone's
+   `Music` folder; another folder can be chosen in Settings.
+
+Android 8 or newer. A newer release installs over the old one and keeps your
+settings.
+
+The app asks for **All files access** only when something needs it: saving a
+rating into a file, editing a playlist file, or reading `.elrc` lyrics.
+
+## What it does
+
+- Library tabs you can hide and reorder; artist, album, album artist, genre,
+  folder and playlist pages; search (lyrics too) and two-level sorting.
+- A queue you can reorder, gapless playback, ReplayGain (track, album or
+  automatic, with preamps and clipping protection).
+- Ratings read from and written to the files' own tags.
+- `.m3u` / `.m3u8` playlists with relative paths, edited in place; any of them
+  can be your Favorites.
+- Lyrics from tags, `.lrc` and `.elrc`, followed by line or by word.
+- Several artists on one song, with your own separators.
+- Last.fm scrobbling, with a choice of which tags are sent. It needs your own
+  [API account](https://www.last.fm/api/account/create); Settings > Last.fm
+  walks through it.
+
+## Building
+
+JDK 17 or newer and the Android SDK.
+
+```
+./gradlew build
+```
+
+The installable file is `app/build/outputs/apk/release/app-release.apk`.
+
+Release builds are signed with the debug key of the machine that builds them.
+Publish releases from the same machine every time (and raise `versionCode`),
+or testers will have to uninstall before updating.
+
+## Layout
+
+`app` (screens), `core/library` (scanning, tags, playlists, lyrics),
+`core/playback` (the player service, queue, Last.fm), `core/dsp` (ReplayGain).
