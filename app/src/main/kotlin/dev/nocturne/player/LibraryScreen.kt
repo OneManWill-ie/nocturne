@@ -290,7 +290,8 @@ private fun EmptyLibrary(
     }
 }
 
-private const val PAGE_KEY = "page"
+// Not "page": earlier builds kept a number under that name.
+private const val PAGE_KEY = "page_name"
 private const val IDLE_TAB_ALPHA = 0.6f
 private const val NO_FAVORITES = "No favorites yet. Long-press a song, or tap the heart while it plays."
 private const val NO_PLAYLISTS = "No .m3u or .m3u8 files found in the Music folder."
