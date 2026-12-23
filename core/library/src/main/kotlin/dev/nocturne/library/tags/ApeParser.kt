@@ -65,7 +65,7 @@ object ApeParser {
                     String(src.read(valueStart.toLong(), valueSize), Charsets.UTF_8)
                 }
             val mapped = KEY_MAP[key.lowercase()] ?: key.uppercase()
-            builder.apply(mapped, value.substringBefore('\u0000').trim())
+            builder.apply(mapped, value.trim())
             pos = valueStart + valueSize
         }
         return builder.build()

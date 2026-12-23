@@ -86,8 +86,8 @@ object Id3v2Parser {
     private fun textFrame(payload: ByteArray): String {
         if (payload.isEmpty()) return ""
         val encoding = payload[0].toInt() and 0xFF
-        val text = decode(encoding, payload, 1, payload.size - 1)
-        return text.substringBefore('\u0000').trim()
+        // A v2.4 frame may hold several values, NULs between them; the builder sorts that out.
+        return decode(encoding, payload, 1, payload.size - 1).trim { it == '\u0000' || it.isWhitespace() }
     }
 
     private fun applyTxxx(

@@ -53,6 +53,8 @@ object VorbisComments {
             ((b[at + 3].toLong() and 0xFF) shl 24)
     }
 
+    private val YEAR = Regex("""\d{4}""")
+    private val SEVERAL = setOf("ARTIST", "ALBUMARTIST", "ALBUM ARTIST", "GENRE")
     private const val R128_STEPS_PER_DB = 256.0
     private const val R128_TO_REPLAYGAIN_DB = 5.0
 
@@ -64,8 +66,33 @@ object VorbisComments {
             key: String,
             value: String?,
         ) {
-            if (key.isNotEmpty() && !value.isNullOrEmpty()) fields[key.uppercase()] = value
+            if (key.isEmpty() || value.isNullOrEmpty()) return
+            val name = key.uppercase()
+            // Several names come as repeated fields or NUL-separated; they are kept joined with ';'.
+            fields[name] =
+                if (name in SEVERAL) joined(fields[name], value) else value.substringBefore('\u0000')
         }
+
+        private fun joined(
+            before: String?,
+            added: String,
+        ): String {
+            val more = added.replace("\uFEFF", "").replace("&amp;", "&").split('\u0000', ';')
+            return (before?.split(';').orEmpty() + more)
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .distinctBy(String::lowercase)
+                .joinToString(";")
+        }
+
+        // Some taggers pad numbers with a space.
+        private fun int(k: String): Int? =
+            fields[k]?.trim()?.let { v ->
+                v.substringBefore('/').trim().toIntOrNull() ?: v.take(4).filter { c -> c.isDigit() }.toIntOrNull()
+            }
+
+        // A date can be written many ways round; the year is its four-digit part.
+        private fun year(k: String): Int? = fields[k]?.let { YEAR.find(it)?.value?.toInt() }
 
         fun build(): ParsedTags {
             fun db(k: String) = GainParse.parseDb(fields[k])
@@ -79,10 +106,6 @@ object VorbisComments {
                 return steps / R128_STEPS_PER_DB + R128_TO_REPLAYGAIN_DB
             }
 
-            fun int(k: String): Int? =
-                fields[k]?.let { v ->
-                    v.substringBefore('/').toIntOrNull() ?: v.take(4).filter { c -> c.isDigit() }.toIntOrNull()
-                }
             val rating = fields["RATING"]?.trim()?.toIntOrNull()?.let(Ratings::vorbisToStars) ?: 0
             return ParsedTags(
                 title = text("TITLE"),
@@ -91,7 +114,7 @@ object VorbisComments {
                 album = text("ALBUM"),
                 trackNumber = int("TRACKNUMBER"),
                 discNumber = int("DISCNUMBER"),
-                year = int("DATE") ?: int("YEAR"),
+                year = year("DATE") ?: year("YEAR"),
                 genre = text("GENRE"),
                 rgTrackGain = db("REPLAYGAIN_TRACK_GAIN") ?: r128("R128_TRACK_GAIN"),
                 rgTrackPeak = db("REPLAYGAIN_TRACK_PEAK"),

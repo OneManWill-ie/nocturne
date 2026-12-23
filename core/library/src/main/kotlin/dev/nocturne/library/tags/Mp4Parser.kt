@@ -63,12 +63,18 @@ object Mp4Parser {
 
     // -- ilst item readers ------------------------------------------------------
 
+    /** Every value of a text item, NULs between them when it has several. */
     private fun textData(
         src: TagSource,
         item: Box,
     ): String {
-        val value = valueData(src, item) ?: return ""
-        return String(value, Charsets.UTF_8).substringBefore('\u0000').trim()
+        val values = ArrayList<String>(1)
+        forEachBox(src, item.childrenStart, item.end) { child ->
+            if (child.type == DATA) {
+                dataValue(src, child)?.let { values.add(String(it, Charsets.UTF_8).trim()) }
+            }
+        }
+        return values.joinToString("\u0000")
     }
 
     private fun valueData(
@@ -79,7 +85,13 @@ object Mp4Parser {
         forEachBox(src, item.childrenStart, item.end) { child ->
             if (child.type == DATA && dataBox == null) dataBox = child
         }
-        val box = dataBox ?: return null
+        return dataBox?.let { dataValue(src, it) }
+    }
+
+    private fun dataValue(
+        src: TagSource,
+        box: Box,
+    ): ByteArray? {
         // data box: childrenStart points at its payload; payload = 4 type + 4 locale + value
         val payloadStart = box.childrenStart
         if (box.end - payloadStart <= DATA_PREFIX) return null
