@@ -6,6 +6,7 @@ import androidx.media3.session.MediaController
 import dev.nocturne.library.browse.Catalog
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
+import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.addToQueue
 import dev.nocturne.playback.playNext
@@ -32,6 +33,8 @@ class LibraryActions(
     val track: TrackActions,
     val navigator: Navigator,
     val playlists: PlaylistShelf,
+    /** Says what has happened, where nothing on screen would show it. */
+    private val announce: (String) -> Unit,
     /** Brings Now Playing up. */
     val showPlayer: () -> Unit,
 ) {
@@ -49,7 +52,10 @@ class LibraryActions(
     }
 
     fun addToQueue(tracks: List<TrackEntity>) {
-        player?.addToQueue(tracks)
+        val queue = player ?: return
+        if (tracks.isEmpty()) return
+        queue.addToQueue(tracks)
+        announce("Added ${count(tracks.size, "song")} to the queue")
     }
 
     fun openAlbum(track: TrackEntity) {

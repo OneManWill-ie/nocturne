@@ -1,11 +1,13 @@
 package dev.nocturne.player
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,20 +17,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
 import dev.nocturne.library.browse.albumsHolding
 import dev.nocturne.library.browse.count
+import dev.nocturne.library.browse.orderAlbums
 import dev.nocturne.library.browse.songsInAlbumOrder
 
 /** A picture and name, the artist's albums side by side, then every song. */
@@ -39,16 +51,34 @@ fun ArtistPage(
     actions: LibraryActions,
     menus: Menus,
 ) {
-    val albums = remember(artist.tracks, state.catalog.albums) { albumsHolding(artist.tracks, state.catalog.albums) }
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    var byName by remember { mutableStateOf(preferences.getBoolean(BY_NAME, false)) }
+    var descending by remember { mutableStateOf(preferences.getBoolean(DESCENDING, false)) }
+    val albums =
+        remember(artist.tracks, state.catalog.albums, byName, descending) {
+            orderAlbums(albumsHolding(artist.tracks, state.catalog.albums), byName, descending)
+        }
+    val sort: (Boolean, Boolean) -> Unit = { name, down ->
+        byName = name
+        descending = down
+        preferences.edit().putBoolean(BY_NAME, name).putBoolean(DESCENDING, down).apply()
+    }
     val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
     val selection = LocalSelection.current
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
             item { Banner(artist, albums, menus) }
-            item { PlayButtons(onPlay = { actions.play(songs) }, onShuffle = { actions.shuffle(songs) }) }
+            item {
+                PlayButtons(
+                    onPlay = { actions.play(songs) },
+                    onShuffle = { actions.shuffle(songs) },
+                    onQueue = { actions.addToQueue(songs) },
+                )
+            }
             if (albums.isNotEmpty()) {
-                item { SectionTitle("Albums") }
+                item { AlbumsHeading(byName, descending, sort) }
                 item { AlbumStrip(albums, actions, menus) }
             }
             item { SectionTitle("All songs") }
@@ -59,6 +89,44 @@ fun ArtistPage(
                     onClick = { actions.play(songs, index) },
                     onLongClick = { menus.track(track) { selection.start(picks(songs), track.id.toString()) } },
                 )
+            }
+        }
+    }
+}
+
+/** "Albums", and how they and the songs under them are ordered. */
+@Composable
+private fun AlbumsHeading(
+    byName: Boolean,
+    descending: Boolean,
+    onSort: (byName: Boolean, descending: Boolean) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+
+    @Composable
+    fun choice(
+        label: String,
+        chosen: Boolean,
+        pick: () -> Unit,
+    ) = DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { if (chosen) Icon(Glyphs.Check, contentDescription = "Chosen") },
+        onClick = {
+            open = false
+            pick()
+        },
+    )
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionTitle("Albums") }
+        Box {
+            IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = "Sort albums") }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                choice("Year", !byName) { onSort(false, descending) }
+                choice("Name", byName) { onSort(true, descending) }
+                HorizontalDivider()
+                choice("Ascending", !descending) { onSort(byName, false) }
+                choice("Descending", descending) { onSort(byName, true) }
             }
         }
     }
@@ -123,6 +191,8 @@ private fun AlbumStrip(
     }
 }
 
+private const val BY_NAME = "artist_albums_by_name"
+private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
 private val Scrim = Color.Black.copy(alpha = 0.85f)

@@ -12,6 +12,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -77,6 +78,7 @@ fun ShuffleAllRow(
 fun PlayButtons(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onQueue: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(PartPadding),
@@ -89,6 +91,10 @@ fun PlayButtons(
         FilledTonalButton(onClick = onShuffle) {
             Icon(Glyphs.Shuffle, contentDescription = null, modifier = Modifier.size(ButtonIcon))
             Text("Shuffle", modifier = Modifier.padding(start = PartPadding))
+        }
+        OutlinedButton(onClick = onQueue) {
+            Icon(Glyphs.QueueAdd, contentDescription = "Add to queue", modifier = Modifier.size(ButtonIcon))
+            Text("Queue", modifier = Modifier.padding(start = PartPadding))
         }
     }
 }

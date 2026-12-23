@@ -71,6 +71,9 @@ private fun SongsPage(
 ) {
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, group.name, group.detail) {
+            IconButton(onClick = { actions.addToQueue(group.tracks) }) {
+                Icon(Glyphs.QueueAdd, contentDescription = "Add to queue")
+            }
             IconButton(onClick = { actions.play(group.tracks) }) {
                 Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
             }

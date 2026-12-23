@@ -14,6 +14,18 @@ fun albumsHolding(
 
 fun albumYear(album: TrackGroup): Int? = album.tracks.firstNotNullOfOrNull { it.year }
 
+/** An artist's albums by year or by name, either way round; undated ones stay last. */
+fun orderAlbums(
+    albums: List<TrackGroup>,
+    byName: Boolean,
+    descending: Boolean,
+): List<TrackGroup> {
+    val named = albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    if (byName) return if (descending) named.reversed() else named
+    val years: Comparator<Int> = if (descending) reverseOrder() else naturalOrder()
+    return named.sortedWith(compareBy(nullsLast(years), ::albumYear))
+}
+
 /**
  * [tracks] in the order [albums] are listed, songs on no album last. Each
  * album's songs keep the order they came in.

@@ -61,6 +61,9 @@ fun PlaylistPage(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             BackRow(actions.navigator::back, playlist.name, playlist.detail) {
+                IconButton(onClick = { actions.addToQueue(playlist.tracks) }) {
+                    Icon(Glyphs.QueueAdd, contentDescription = "Add to queue")
+                }
                 IconButton(onClick = { actions.shuffle(playlist.tracks) }) {
                     Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
                 }

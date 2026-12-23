@@ -45,6 +45,13 @@ object Glyphs {
                 "L5.7,15.9 L4.8,13.7 L2.5,13.3 L2.5,10.7 L4.8,10.3 L5.7,8.1 L4.3,6.2 L6.2,4.3 " +
                 "L8.1,5.7 Z M12,8.8 a3.2,3.2 0 1,0 0.01,0 Z",
         )
+    val QueueAdd =
+        glyph(
+            "M3,6 H15 V8 H3 Z M3,11 H15 V13 H3 Z M3,16 H11 V18 H3 Z " +
+                "M17,13 H19 V16 H22 V18 H19 V21 H17 V18 H14 V16 H17 Z",
+        )
+    val Lyrics =
+        glyph("M3,5 H21 V7 H3 Z M3,9.5 H15 V11.5 H3 Z M3,14 H21 V16 H3 Z M3,18.5 H12 V20.5 H3 Z")
     val Plus = glyph("M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z")
     val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
     val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")

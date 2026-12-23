@@ -46,4 +46,20 @@ class RelatedTest {
             songsInAlbumOrder(songs, albums).map { it.title },
         )
     }
+
+    @Test
+    fun albumsCanBeListedByYearOrNameEitherWayRound() {
+        val catalog = buildCatalog(tracks, "/m")
+        val albums = albumsHolding(catalog.artists.single { it.name == "A" }.tracks, catalog.albums)
+
+        fun names(
+            byName: Boolean,
+            descending: Boolean,
+        ) = orderAlbums(albums, byName, descending).map { it.name }
+
+        assertEquals(listOf("Older", "Newer", "Aardvark"), names(byName = false, descending = false))
+        assertEquals(listOf("Newer", "Older", "Aardvark"), names(byName = false, descending = true))
+        assertEquals(listOf("Aardvark", "Newer", "Older"), names(byName = true, descending = false))
+        assertEquals(listOf("Older", "Newer", "Aardvark"), names(byName = true, descending = true))
+    }
 }

@@ -105,7 +105,11 @@ private fun AlbumHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        PlayButtons(onPlay = { actions.play(album.tracks) }, onShuffle = { actions.shuffle(album.tracks) })
+        PlayButtons(
+            onPlay = { actions.play(album.tracks) },
+            onShuffle = { actions.shuffle(album.tracks) },
+            onQueue = { actions.addToQueue(album.tracks) },
+        )
     }
 }
 

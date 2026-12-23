@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.session.MediaController
 import dev.nocturne.library.browse.Catalog
 import dev.nocturne.library.browse.buildCatalog
@@ -41,6 +43,7 @@ fun NocturneApp(
     val queueSheet = rememberSheetState()
     val player = controller?.takeIf { nowPlaying.hasQueue }
     val navigator = rememberNavigator()
+    val context = LocalContext.current.applicationContext
     val menus = remember { Menus() }
     val selection = remember { Selection() }
     val shelf = library.playlists
@@ -53,9 +56,16 @@ fun NocturneApp(
     // Held on to, so the library is only redrawn when what it shows has changed.
     val actions =
         remember(controller, navigator) {
-            LibraryActions(controller, library.rescan, library.chooseFolder, library.track, navigator, shelf) {
-                playerSheet.show(true)
-            }
+            val announce = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+            LibraryActions(
+                controller,
+                library.rescan,
+                library.chooseFolder,
+                library.track,
+                navigator,
+                shelf,
+                announce,
+            ) { playerSheet.show(true) }
         }
     val playlists = shelf.playlists
     val libraryState =
