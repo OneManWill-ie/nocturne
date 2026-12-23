@@ -5,6 +5,7 @@ package dev.nocturne.playback
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import dev.nocturne.dsp.GainRamp
@@ -13,7 +14,10 @@ import dev.nocturne.dsp.scalePcm
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Applies ReplayGain to decoded audio on its way into [sink]. */
+/**
+ * Applies ReplayGain to decoded audio on its way into [sink], and cuts the
+ * junk off the end of Ogg tracks so that one runs into the next.
+ */
 internal class GainSink(
     sink: AudioSink,
     private val streams: LoudnessStreams,
@@ -22,6 +26,8 @@ internal class GainSink(
     private var kind: PcmKind? = null
     private var channels = 0
     private var rampFrames = 0
+    private var sampleRate = 0
+    private var frameBytes = 0
     private val ramp = GainRamp()
     private var fresh = true
 
@@ -38,6 +44,8 @@ internal class GainSink(
         kind = if (inputFormat.sampleMimeType == MimeTypes.AUDIO_RAW) pcmKind(inputFormat.pcmEncoding) else null
         channels = inputFormat.channelCount
         rampFrames = inputFormat.sampleRate / RAMPS_PER_SECOND
+        sampleRate = inputFormat.sampleRate
+        frameBytes = if (kind == null) 0 else Util.getPcmFrameSize(inputFormat.pcmEncoding, channels)
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
@@ -48,10 +56,11 @@ internal class GainSink(
     ): Boolean {
         if (source !== buffer) {
             source = buffer
-            pending = scaled(buffer, presentationTimeUs)
+            pending = prepared(buffer, presentationTimeUs)
         }
         val offered = pending ?: buffer
-        val taken = super.handleBuffer(offered, presentationTimeUs, encodedAccessUnitCount)
+        // Trimmed away entirely: there is nothing to hand on.
+        val taken = !offered.hasRemaining() || super.handleBuffer(offered, presentationTimeUs, encodedAccessUnitCount)
         if (taken) {
             if (offered !== buffer) buffer.position(buffer.limit())
             forget()
@@ -76,14 +85,39 @@ internal class GainSink(
         pending = null
     }
 
-    /** A scaled copy of [buffer], or null when it can pass through as it is. */
-    private fun scaled(
+    /** What to play in place of [buffer], or null when it can pass through as it is. */
+    private fun prepared(
         buffer: ByteBuffer,
         timeUs: Long,
     ): ByteBuffer? {
         val format = kind
         val stream = streams.at(timeUs)
         if (format == null || stream == null) return null
+        val audio = trimmed(buffer, stream, timeUs)
+        return scaled(audio ?: buffer, stream, format) ?: audio
+    }
+
+    /** A view of the part of [buffer] before its track's end, or null when it all is. */
+    private fun trimmed(
+        buffer: ByteBuffer,
+        stream: LoudnessStream,
+        timeUs: Long,
+    ): ByteBuffer? {
+        val frames = buffer.remaining() / frameBytes
+        val keep = stream.length?.let { framesToKeep(it, timeUs - stream.offsetUs, frames, sampleRate) } ?: frames
+        return if (keep == frames) {
+            null
+        } else {
+            buffer.duplicate().order(buffer.order()).apply { limit(position() + keep * frameBytes) }
+        }
+    }
+
+    /** A copy of [buffer] at the track's gain, or null when that leaves it as it is. */
+    private fun scaled(
+        buffer: ByteBuffer,
+        stream: LoudnessStream,
+        format: PcmKind,
+    ): ByteBuffer? {
         val gain = book.gain(stream)
         // Nothing has been heard since a flush, so there is nothing to glide from.
         if (fresh) ramp.jumpTo(gain) else ramp.glideTo(gain, rampFrames)

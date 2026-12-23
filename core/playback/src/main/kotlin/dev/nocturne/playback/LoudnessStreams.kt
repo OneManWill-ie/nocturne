@@ -5,6 +5,7 @@ import dev.nocturne.dsp.ReplayGainSettings
 import dev.nocturne.dsp.replayGain
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.tags.OggLength
 
 /** One track's stretch of the player's running clock, and who is queued either side. */
 internal class LoudnessStream(
@@ -12,6 +13,8 @@ internal class LoudnessStream(
     val id: String?,
     val previousId: String?,
     val nextId: String?,
+    /** For Ogg files, where the real audio stops. */
+    val length: OggLength? = null,
 )
 
 /** Which track is in the audio at a given moment. Playback thread only. */

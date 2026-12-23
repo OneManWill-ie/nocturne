@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
@@ -14,9 +15,12 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
+import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.library.tags.OggLength
+import java.nio.file.Paths
 import java.util.ArrayList
 
-/** The standard renderers, with ReplayGain applied to the audio one. */
+/** The standard renderers, with ReplayGain and Ogg end trimming applied to the audio one. */
 internal class GainRenderersFactory(
     context: Context,
     private val book: LoudnessBook,
@@ -75,14 +79,25 @@ internal class GainRenderersFactory(
             if (timeline.getIndexOfPeriod(periodUid) == C.INDEX_UNSET) return LoudnessStream(offsetUs, null, null, null)
             val index = timeline.getPeriodByUid(periodUid, Timeline.Period()).windowIndex
 
-            fun id(at: Int) =
-                if (at in 0 until timeline.windowCount) {
-                    timeline.getWindow(at, Timeline.Window()).mediaItem.mediaId
-                } else {
-                    null
-                }
+            val window = Timeline.Window()
 
-            return LoudnessStream(offsetUs, id(index), id(index - 1), id(index + 1))
+            fun item(at: Int): MediaItem? {
+                return if (at in 0 until timeline.windowCount) timeline.getWindow(at, window).mediaItem else null
+            }
+
+            val path = item(index)?.localConfiguration?.uri?.path
+            return LoudnessStream(
+                offsetUs,
+                item(index)?.mediaId,
+                item(index - 1)?.mediaId,
+                item(index + 1)?.mediaId,
+                path?.let(::oggLength),
+            )
+        }
+
+        /** Reads the file's last page: a few milliseconds, well before the track is heard. */
+        private fun oggLength(path: String): OggLength? {
+            return runCatching { FileTagSource(Paths.get(path)).use(OggLength::read) }.getOrNull()
         }
     }
 }
