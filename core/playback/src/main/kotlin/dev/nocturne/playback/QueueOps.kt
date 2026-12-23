@@ -15,16 +15,16 @@ import kotlin.random.Random
 
 fun Player.queueIds(): List<Long> = (0 until mediaItemCount).mapNotNull { getMediaItemAt(it).mediaId.toLongOrNull() }
 
-fun Player.playNext(track: TrackEntity) = insert(track, currentMediaItemIndex + 1)
+fun Player.playNext(tracks: List<TrackEntity>) = insert(tracks, currentMediaItemIndex + 1)
 
-fun Player.addToQueue(track: TrackEntity) = insert(track, mediaItemCount)
+fun Player.addToQueue(tracks: List<TrackEntity>) = insert(tracks, mediaItemCount)
 
 private fun Player.insert(
-    track: TrackEntity,
+    tracks: List<TrackEntity>,
     at: Int,
 ) {
     val wasEmpty = mediaItemCount == 0
-    addMediaItem(at.coerceIn(0, mediaItemCount), trackToMediaItem(track))
+    addMediaItems(at.coerceIn(0, mediaItemCount), tracks.map(::trackToMediaItem))
     if (wasEmpty) {
         prepare()
         play()

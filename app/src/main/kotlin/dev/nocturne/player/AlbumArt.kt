@@ -27,6 +27,7 @@ import dev.nocturne.library.tags.FileTagSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Paths
+import java.util.concurrent.ConcurrentHashMap
 
 /** Decoded covers, downsampled to the size they are drawn at. */
 private object ArtCache {
@@ -36,6 +37,9 @@ private object ArtCache {
 
     // A few at a time: decoding a screenful of covers at once churns memory.
     private val decoders = Dispatchers.IO.limitedParallelism(2)
+
+    // Files already found to have no picture, so scrolling doesn't reread them.
+    private val artless = ConcurrentHashMap.newKeySet<String>()
 
     private val bitmaps =
         object : LruCache<Key, Bitmap>(CACHE_BYTES) {
@@ -54,9 +58,15 @@ private object ArtCache {
         path: String,
         sizePx: Int,
     ): Bitmap? =
-        cached(path, sizePx) ?: withContext(decoders) {
-            // A missing or damaged picture is just "no art".
-            runCatching { decode(path, sizePx) }.getOrNull()?.also { bitmaps.put(Key(path, sizePx), it) }
+        cached(path, sizePx) ?: if (path in artless) {
+            null
+        } else {
+            withContext(decoders) {
+                // A missing or damaged picture is just "no art".
+                val art = runCatching { decode(path, sizePx) }.getOrNull()
+                if (art == null) artless.add(path) else bitmaps.put(Key(path, sizePx), art)
+                art
+            }
         }
 
     private fun decode(

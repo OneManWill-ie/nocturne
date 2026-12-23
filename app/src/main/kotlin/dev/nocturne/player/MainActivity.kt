@@ -38,9 +38,11 @@ import kotlinx.coroutines.withContext
  */
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
-    private val tracksState = mutableStateOf<List<TrackEntity>>(emptyList())
+    private val tracksState = mutableStateOf<List<TrackEntity>?>(null)
     private val scanningState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val musicDir get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+    private val dao get() = LibraryDatabase.getInstance(applicationContext).dao()
 
     private val permissionLauncher =
         registerForActivityResult(
@@ -53,17 +55,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             NocturneTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    // Null until the database has answered, so "no music" never flashes up.
+                    val tracks = tracksState.value ?: return@Surface
                     NocturneApp(
                         controller = controllerState.value,
-                        tracks = tracksState.value,
-                        isScanning = scanningState.value,
-                        onScan = ::requestPermissionAndScan,
+                        tracks = tracks,
+                        library =
+                            AppLibrary(
+                                musicRoot = musicDir.path,
+                                isScanning = scanningState.value,
+                                rescan = ::requestPermissionAndScan,
+                                setFavorite = ::setFavorite,
+                            ),
                     )
                 }
             }
         }
         buildController()
-        loadTracks()
+        observeTracks()
     }
 
     override fun onDestroy() {
@@ -91,11 +100,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadTracks() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val dao = LibraryDatabase.getInstance(applicationContext).dao()
-            tracksState.value = dao.allByTitle()
+    private fun observeTracks() {
+        lifecycleScope.launch {
+            dao.observeAllByTitle().collect { tracksState.value = it }
         }
+    }
+
+    private fun setFavorite(
+        track: TrackEntity,
+        favorite: Boolean,
+    ) {
+        lifecycleScope.launch { dao.setFavorite(track.id, favorite) }
     }
 
     private fun requestPermissionAndScan() {
@@ -113,14 +128,12 @@ class MainActivity : ComponentActivity() {
         if (scanningState.value) return
         scanningState.value = true
         lifecycleScope.launch(Dispatchers.IO) {
-            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            val dir = musicDir
             if (dir != null && dir.isDirectory) {
                 val database = LibraryDatabase.getInstance(applicationContext)
                 val store = RoomTrackStore.from(database)
                 LibraryScanner().scan(dir.toPath(), store)
             }
-            tracksState.value =
-                LibraryDatabase.getInstance(applicationContext).dao().allByTitle()
             withContext(Dispatchers.Main) {
                 scanningState.value = false
             }

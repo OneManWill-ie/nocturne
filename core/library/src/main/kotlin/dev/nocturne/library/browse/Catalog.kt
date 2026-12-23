@@ -1,0 +1,124 @@
+package dev.nocturne.library.browse
+
+import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.playlist.PlaylistLine
+import java.io.File
+
+/** An album, artist, genre or folder: a named, ordered list of tracks. */
+data class TrackGroup(
+    /** Stable identity within its page. */
+    val key: String,
+    val name: String,
+    val detail: String,
+    val tracks: List<TrackEntity>,
+    /** Playlists only: every line of the file in order, including ones not found. */
+    val lines: List<PlaylistLine>? = null,
+)
+
+/** The library cut every way the pages show it (spec-ui §1). */
+data class Catalog(
+    val tracks: List<TrackEntity>,
+    val favorites: List<TrackEntity>,
+    val albums: List<TrackGroup>,
+    val recentAlbums: List<TrackGroup>,
+    val artists: List<TrackGroup>,
+    val genres: List<TrackGroup>,
+    val folders: List<TrackGroup>,
+) {
+    companion object {
+        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+    }
+}
+
+private val byName = String.CASE_INSENSITIVE_ORDER
+private val albumOrder =
+    compareBy<TrackEntity>({ it.discNumber ?: 1 }, { it.trackNumber ?: Int.MAX_VALUE })
+        .thenBy(byName) { it.title }
+
+/**
+ * Builds every page from [tracks], which must already be in title order.
+ * [musicRoot] is stripped from folder names.
+ */
+fun buildCatalog(
+    tracks: List<TrackEntity>,
+    musicRoot: String,
+): Catalog {
+    val albums = albumsOf(tracks)
+    return Catalog(
+        tracks = tracks,
+        favorites = tracks.filter { it.favorite },
+        albums = albums,
+        recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
+        artists = tagGroups(tracks) { it.artist },
+        genres = tagGroups(tracks) { it.genre },
+        folders = foldersOf(tracks, musicRoot),
+    )
+}
+
+/** Multi-value tags are stored joined with ';'. */
+fun tagValues(joined: String?): List<String> = joined.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty)
+
+/*
+ * Tracks share an album when the name matches and so does the album artist; a
+ * compilation without one is held together by its folder instead.
+ */
+private fun albumsOf(tracks: List<TrackEntity>): List<TrackGroup> =
+    tracks
+        .filter { !it.album.isNullOrBlank() }
+        .groupBy { track ->
+            val owner = track.albumArtist?.takeIf(String::isNotBlank) ?: track.folder
+            "${track.album!!.trim().lowercase()}\u0000${owner.lowercase()}"
+        }.map { (key, members) ->
+            val ordered = members.sortedWith(albumOrder)
+            TrackGroup(key, ordered.first().album!!.trim(), albumArtistLabel(ordered), ordered)
+        }.sortedWith(compareBy(byName) { it.name })
+
+private fun albumArtistLabel(tracks: List<TrackEntity>): String {
+    tracks.firstNotNullOfOrNull { it.albumArtist?.takeIf(String::isNotBlank) }?.let {
+        return tagValues(it).joinToString(", ")
+    }
+    val leads = tracks.map { tagValues(it.artist).firstOrNull().orEmpty() }.distinct()
+    return leads.singleOrNull()?.takeIf(String::isNotEmpty) ?: "Various artists"
+}
+
+/** One group per value of a multi-value tag, matched case-insensitively. */
+private fun tagGroups(
+    tracks: List<TrackEntity>,
+    tag: (TrackEntity) -> String?,
+): List<TrackGroup> {
+    val names = HashMap<String, String>()
+    val members = HashMap<String, MutableList<TrackEntity>>()
+    for (track in tracks) {
+        for (value in tagValues(tag(track)).distinctBy(String::lowercase)) {
+            val key = value.lowercase()
+            names.putIfAbsent(key, value)
+            members.getOrPut(key) { mutableListOf() }.add(track)
+        }
+    }
+    return members
+        .map { (key, list) ->
+            val albums = list.mapNotNull { it.album?.lowercase() }.distinct().size
+            val byAlbum = compareBy<TrackEntity, String>(byName) { it.album.orEmpty() }.then(albumOrder)
+            val ordered = list.sortedWith(byAlbum)
+            TrackGroup(key, names.getValue(key), "${count(albums, "album")} · ${count(list.size, "song")}", ordered)
+        }.sortedWith(compareBy(byName) { it.name })
+}
+
+private fun foldersOf(
+    tracks: List<TrackEntity>,
+    musicRoot: String,
+): List<TrackGroup> =
+    tracks
+        .groupBy { it.folder }
+        .map { (folder, members) ->
+            val relative = folder.removePrefix(musicRoot).trim(File.separatorChar, '/')
+            val name = relative.substringAfterLast(File.separatorChar).substringAfterLast('/')
+            val parent = relative.dropLast(name.length).trim(File.separatorChar, '/')
+            val detail = listOf(parent, count(members.size, "song")).filter(String::isNotEmpty).joinToString(" · ")
+            TrackGroup(folder, name.ifEmpty { "Music" }, detail, members.sortedWith(albumOrder))
+        }.sortedWith(compareBy(byName) { it.key })
+
+fun count(
+    n: Int,
+    noun: String,
+): String = if (n == 1) "1 $noun" else "$n ${noun}s"

@@ -46,11 +46,13 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.shuffleQueue
 
 /** Single artwork-led screen (spec-ui §2). Its vertical drags belong to the sheet. */
+@Suppress("LongParameterList")
 @Composable
 fun NowPlayingScreen(
     player: Player,
     nowPlaying: NowPlaying,
     byId: Map<String, TrackEntity>,
+    onFavorite: (TrackEntity, Boolean) -> Unit,
     onClose: () -> Unit,
     onShowQueue: () -> Unit,
 ) {
@@ -68,7 +70,7 @@ fun NowPlayingScreen(
             Titles(nowPlaying)
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
-            Utilities(player, nowPlaying.repeatMode, track, byId)
+            Utilities(player, nowPlaying.repeatMode, track, byId, onFavorite)
         }
     }
 }
@@ -186,12 +188,14 @@ private fun Transport(
 }
 
 /** Shuffle and repeat, plus the format readout. */
+@Suppress("LongParameterList")
 @Composable
 private fun Utilities(
     player: Player,
     repeatMode: Int,
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
+    onFavorite: (TrackEntity, Boolean) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Edge)) {
         // Shuffle here reorders the whole queue around the current track.
@@ -199,6 +203,7 @@ private fun Utilities(
             Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
         }
         RepeatButton(player, repeatMode)
+        if (track != null) FavoriteButton(track, onFavorite)
     }
     Spacer(Modifier.height(InfoGap))
     Text(
@@ -209,32 +214,6 @@ private fun Utilities(
         modifier = Modifier.padding(bottom = InfoGap),
     )
 }
-
-@Composable
-private fun RepeatButton(
-    player: Player,
-    repeatMode: Int,
-) {
-    IconButton(onClick = { player.repeatMode = nextRepeat(repeatMode) }) {
-        Icon(
-            if (repeatMode == Player.REPEAT_MODE_ONE) Glyphs.RepeatOne else Glyphs.Repeat,
-            contentDescription = "Repeat",
-            tint =
-                if (repeatMode == Player.REPEAT_MODE_OFF) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-        )
-    }
-}
-
-private fun nextRepeat(mode: Int): Int =
-    when (mode) {
-        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-        else -> Player.REPEAT_MODE_OFF
-    }
 
 /** "OPUS · 192 kbps": the bitrate is the file average, art and tags included. */
 private fun formatInfo(

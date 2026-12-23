@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 @Suppress("TooManyFunctions") // a DAO's function count IS the data surface
@@ -37,6 +38,16 @@ interface LibraryDao {
 
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
     suspend fun allByTitle(): List<TrackEntity>
+
+    /** Re-emits whenever the table changes. */
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
+    fun observeAllByTitle(): Flow<List<TrackEntity>>
+
+    @Query("UPDATE tracks SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(
+        id: Long,
+        favorite: Boolean,
+    )
 
     // -- batch scan support ------------------------------------------------------
 

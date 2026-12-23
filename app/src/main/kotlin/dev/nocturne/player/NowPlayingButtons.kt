@@ -1,0 +1,53 @@
+package dev.nocturne.player
+
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.media3.common.Player
+import dev.nocturne.library.db.TrackEntity
+
+@Composable
+fun FavoriteButton(
+    track: TrackEntity,
+    onFavorite: (TrackEntity, Boolean) -> Unit,
+) {
+    IconButton(onClick = { onFavorite(track, !track.favorite) }) {
+        Icon(
+            if (track.favorite) Glyphs.Heart else Glyphs.HeartOutline,
+            contentDescription = if (track.favorite) "Remove from favorites" else "Add to favorites",
+            tint =
+                if (track.favorite) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+    }
+}
+
+@Composable
+fun RepeatButton(
+    player: Player,
+    repeatMode: Int,
+) {
+    IconButton(onClick = { player.repeatMode = nextRepeat(repeatMode) }) {
+        Icon(
+            if (repeatMode == Player.REPEAT_MODE_ONE) Glyphs.RepeatOne else Glyphs.Repeat,
+            contentDescription = "Repeat",
+            tint =
+                if (repeatMode == Player.REPEAT_MODE_OFF) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+        )
+    }
+}
+
+private fun nextRepeat(mode: Int): Int =
+    when (mode) {
+        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }

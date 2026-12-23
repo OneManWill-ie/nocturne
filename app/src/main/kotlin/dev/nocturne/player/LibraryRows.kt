@@ -1,0 +1,155 @@
+package dev.nocturne.player
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.db.TrackEntity
+
+/** A two-line row with a thumbnail: the shape of every list in the library. */
+@OptIn(ExperimentalFoundationApi::class)
+@Suppress("LongParameterList") // what a row shows and what it does
+@Composable
+private fun MediaRow(
+    artPath: String?,
+    corner: Dp,
+    title: String,
+    subtitle: String,
+    titleColor: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val thumbnailPx = with(LocalDensity.current) { Thumbnail.roundToPx() }
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(RowSide, RowPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        AlbumArt(path = artPath, sizePx = thumbnailPx, corner = corner, modifier = Modifier.size(Thumbnail))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+fun TrackRow(
+    track: TrackEntity,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) = MediaRow(
+    artPath = track.path,
+    corner = RowCorner,
+    title = track.title,
+    subtitle = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · "),
+    titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+    onClick = onClick,
+    onLongClick = onLongClick,
+)
+
+@Composable
+fun GroupRow(
+    group: TrackGroup,
+    round: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) = MediaRow(
+    artPath = group.tracks.firstOrNull()?.path,
+    corner = if (round) Thumbnail / 2 else RowCorner,
+    title = group.name,
+    subtitle = group.detail,
+    titleColor = MaterialTheme.colorScheme.onSurface,
+    onClick = onClick,
+    onLongClick = onLongClick,
+)
+
+/** A playlist line with no file behind it: shown, dimmed, never dropped. */
+@Composable
+fun MissingRow(path: String) {
+    val faded = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MISSING_ALPHA)
+    Column(modifier = Modifier.fillMaxWidth().padding(RowSide, RowPadding)) {
+        Text(path.substringAfterLast('/'), color = faded, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            "Not in the library",
+            style = MaterialTheme.typography.bodySmall,
+            color = faded,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AlbumTile(
+    album: TrackGroup,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(TilePadding),
+    ) {
+        AlbumArt(
+            path = album.tracks.firstOrNull()?.path,
+            sizePx = TILE_ART_PX,
+            corner = TileCorner,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        )
+        Text(
+            text = album.name,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = TilePadding),
+        )
+        Text(
+            text = album.detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private const val TILE_ART_PX = 360
+private const val MISSING_ALPHA = 0.55f
+private val RowSide = 16.dp
+private val RowPadding = 8.dp
+private val RowGap = 12.dp
+private val Thumbnail = 52.dp
+private val RowCorner = 8.dp
+private val TileCorner = 12.dp
+private val TilePadding = 6.dp

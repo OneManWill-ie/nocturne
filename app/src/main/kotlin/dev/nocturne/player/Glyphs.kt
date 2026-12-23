@@ -10,6 +10,10 @@ import androidx.compose.ui.unit.dp
 
 /** The app's own transport glyphs; tinted by whoever draws them. */
 object Glyphs {
+    private const val HEART =
+        "M12,20 L4.5,12.6 C2.5,10.6 2.5,7.4 4.5,5.5 C6.6,3.6 9.8,4 12,6.5 " +
+            "C14.2,4 17.4,3.6 19.5,5.5 C21.5,7.4 21.5,10.6 19.5,12.6 Z"
+
     val Play = glyph("M8,5 L19,12 L8,19 Z")
     val Pause = glyph("M7,5 H10.5 V19 H7 Z M13.5,5 H17 V19 H13.5 Z")
     val Next = glyph("M6,6 L14.5,12 L6,18 Z M15.5,6 H18 V18 H15.5 Z")
@@ -28,7 +32,18 @@ object Glyphs {
         )
     val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
     val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")
+    val Heart = glyph(HEART)
+    val HeartOutline = outline(HEART)
     val Note = glyph("M11,4 L18,6 V9 L13,7.6 V16.5 A3.5,3.5 0 1 1 11,13.4 Z")
+
+    private fun outline(path: String): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = PathParser().parsePathString(path).toNodes(),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+            )
+            .build()
 
     private fun glyph(path: String): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
