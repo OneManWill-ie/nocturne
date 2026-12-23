@@ -15,8 +15,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,10 +25,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,17 +51,20 @@ fun LibraryScreen(
     menus: Menus,
     modifier: Modifier,
 ) {
-    val pager = rememberRememberedPager()
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    val tabs = remember { TabChoices(preferences) }
+    val sorts = remember { SortChoices(preferences) }
+    val shown = tabs.shown
+    val pager = rememberRememberedPager(shown)
     val pages = rememberSaveableStateHolder()
     val stack = actions.navigator.stack
     val open = stack.lastOrNull()
-    val context = LocalContext.current
-    val sorts = remember { SortChoices(context.getSharedPreferences("library", Context.MODE_PRIVATE)) }
     val selection = LocalSelection.current
     // Picking belongs to the list it began in; leaving that list ends it.
     LaunchedEffect(pager.currentPage, open) { selection.clear() }
     // The files are live: read them again each time they're about to be shown.
-    val showingPlaylists = LibraryPage.entries[pager.settledPage] == LibraryPage.Playlists
+    val showingPlaylists = shown.getOrNull(pager.settledPage) == LibraryPage.Playlists
     LaunchedEffect(showingPlaylists, open?.kind == DetailKind.Playlist, state.catalog.tracks) {
         if (showingPlaylists || open?.kind == DetailKind.Playlist) actions.playlists.reload()
     }
@@ -75,24 +76,22 @@ fun LibraryScreen(
                 EmptyLibrary(state, actions, Modifier.weight(1f))
             } else {
                 var sorting by remember { mutableStateOf(false) }
-                val page = LibraryPage.entries[pager.currentPage]
+                val page = shown[pager.currentPage.coerceAtMost(shown.lastIndex)]
                 LibraryHeader(state, actions) {
                     if (sortKeys(page).isNotEmpty()) {
-                        Box {
-                            IconButton(onClick = { sorting = true }) {
-                                Icon(Glyphs.Sort, contentDescription = "Sort ${page.title}")
-                            }
-                            SortMenu(page, sorts, sorting) { sorting = false }
+                        IconButton(onClick = { sorting = true }) {
+                            Icon(Glyphs.Sort, contentDescription = "Sort ${page.title}")
                         }
                     }
                 }
-                LibraryPages(pager, state, actions, menus, sorts, { sorting = true }, Modifier.weight(1f))
+                if (sorting) SortDialog(page, sorts) { sorting = false }
+                LibraryPages(pager, shown, state, actions, menus, sorts, { sorting = true }, Modifier.weight(1f))
             }
         }
         if (open != null) {
             // Keeps each page's scroll while others are opened on top of it.
             pages.SaveableStateProvider("${stack.size}:${open.kind}:${open.key}") {
-                DetailScreen(open, state, actions, menus)
+                DetailScreen(open, state, actions, menus, tabs)
             }
         }
     }
@@ -103,6 +102,7 @@ fun LibraryScreen(
 @Composable
 private fun LibraryPages(
     pager: PagerState,
+    shown: List<LibraryPage>,
     state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
@@ -111,10 +111,15 @@ private fun LibraryPages(
     modifier: Modifier,
 ) {
     Column(modifier) {
-        PageTabs(pager, onSort)
+        PageTabs(pager, shown, onSort)
         // The neighbours are composed ahead, so a swipe doesn't have to build a page as it moves.
-        HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
-            val page = LibraryPage.entries[index]
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = 1,
+            key = { shown[it].name },
+        ) { index ->
+            val page = shown[index]
             PageContent(page, sorts.of(page), state, actions, menus)
         }
     }
@@ -159,6 +164,7 @@ private fun PageContent(
         LibraryPage.Recent -> AlbumGrid(catalog.recentAlbums, actions, menus)
         LibraryPage.Playlists -> PlaylistList(order, state, actions, menus)
         LibraryPage.Artists -> groups(catalog.artists, DetailKind.Artist, "No artists")
+        LibraryPage.AlbumArtists -> groups(catalog.albumArtists, DetailKind.AlbumArtist, "No album artists")
         LibraryPage.Genres -> groups(catalog.genres, DetailKind.Genre, "No genres")
         LibraryPage.Folders -> groups(catalog.folders, DetailKind.Folder, "No folders")
     }
@@ -186,15 +192,23 @@ private fun PlaylistList(
     }
 }
 
-/** Comes back on the page last looked at; Tracks the first time. */
+/** Comes back on the page last looked at; Tracks the first time, or if it's gone. */
 @Composable
-private fun rememberRememberedPager(): PagerState {
+private fun rememberRememberedPager(shown: List<LibraryPage>): PagerState {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    val initial = rememberSaveable { preferences.getInt(PAGE_KEY, LibraryPage.Tracks.ordinal) }
-    val pager = rememberPagerState(initial.coerceIn(LibraryPage.entries.indices)) { LibraryPage.entries.size }
-    LaunchedEffect(pager.settledPage) {
-        preferences.edit().putInt(PAGE_KEY, pager.settledPage).apply()
+    // A new arrangement of tabs is a new pager, opened on the same page.
+    val pager =
+        key(shown) {
+            val initial =
+                remember {
+                    val last = shown.indexOfFirst { it.name == preferences.getString(PAGE_KEY, null) }
+                    if (last >= 0) last else shown.indexOf(LibraryPage.Tracks).coerceAtLeast(0)
+                }
+            rememberPagerState(initial) { shown.size }
+        }
+    LaunchedEffect(pager, pager.settledPage) {
+        shown.getOrNull(pager.settledPage)?.let { preferences.edit().putString(PAGE_KEY, it.name).apply() }
     }
     return pager
 }
@@ -202,24 +216,25 @@ private fun rememberRememberedPager(): PagerState {
 @Composable
 private fun PageTabs(
     pager: PagerState,
+    shown: List<LibraryPage>,
     onSort: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     ScrollableTabRow(
-        selectedTabIndex = pager.currentPage,
+        selectedTabIndex = pager.currentPage.coerceAtMost(shown.lastIndex),
         containerColor = Color.Transparent,
         edgePadding = TabEdge,
         divider = {},
     ) {
-        LibraryPage.entries.forEach { page ->
+        shown.forEachIndexed { index, page ->
             Tab(
-                selected = pager.currentPage == page.ordinal,
+                selected = pager.currentPage == index,
                 // A tap on the page you're on sorts it.
                 onClick = {
-                    if (pager.currentPage == page.ordinal) {
+                    if (pager.currentPage == index) {
                         if (sortKeys(page).isNotEmpty()) onSort()
                     } else {
-                        scope.launch { pager.animateScrollToPage(page.ordinal) }
+                        scope.launch { pager.animateScrollToPage(index) }
                     }
                 },
                 selectedContentColor = MaterialTheme.colorScheme.onBackground,
@@ -246,47 +261,8 @@ private fun LibraryHeader(
             Icon(Glyphs.Search, contentDescription = "Search")
         }
         pageButtons()
-        LibraryMenu(state, actions)
-    }
-}
-
-@Composable
-private fun LibraryMenu(
-    state: LibraryState,
-    actions: LibraryActions,
-) {
-    val isScanning = state.isScanning
-    var menuOpen by remember { mutableStateOf(false) }
-    var replayGainOpen by remember { mutableStateOf(false) }
-    if (replayGainOpen) ReplayGainDialog(onDismiss = { replayGainOpen = false })
-    Box {
-        IconButton(onClick = { menuOpen = true }) {
-            Icon(Glyphs.More, contentDescription = "Library menu")
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text("ReplayGain") },
-                onClick = {
-                    menuOpen = false
-                    replayGainOpen = true
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Music folder: ${state.musicRoot.substringAfterLast('/')}") },
-                enabled = !isScanning,
-                onClick = {
-                    menuOpen = false
-                    actions.chooseFolder()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(if (isScanning) "Scanning..." else "Rescan library") },
-                enabled = !isScanning,
-                onClick = {
-                    menuOpen = false
-                    actions.rescan()
-                },
-            )
+        IconButton(onClick = { actions.navigator.open(DetailKind.Settings, "") }) {
+            Icon(Glyphs.Settings, contentDescription = "Settings")
         }
     }
 }

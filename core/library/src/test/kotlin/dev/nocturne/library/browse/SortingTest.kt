@@ -53,6 +53,22 @@ class SortingTest {
     }
 
     @Test
+    fun aSecondKeySettlesWhatTheFirstLeavesLevel() {
+        fun then(
+            key: SortKey,
+            next: SortKey,
+            reversed: Boolean = false,
+        ) = sortTracks(tracks, SortOrder(key, then = next, thenReversed = reversed)).joinToString("") { it.title }
+
+        // a and d share artist and year; alone, the album's numbering puts d first.
+        assertEquals("cadb", then(SortKey.Artist, SortKey.Name))
+        assertEquals("cdab", then(SortKey.Artist, SortKey.Added))
+        assertEquals("cadb", then(SortKey.Year, SortKey.Added, reversed = true))
+        assertEquals("cbda", then(SortKey.Rating, SortKey.Name, reversed = true))
+        assertEquals("cdab", then(SortKey.Artist, SortKey.Artist))
+    }
+
+    @Test
     fun groupsSortBySizeArtistAndNewestSong() {
         val small = TrackGroup("s", "A", "Zed", tracks.take(1))
         val big = TrackGroup("b", "B", "Amy", tracks.drop(1))

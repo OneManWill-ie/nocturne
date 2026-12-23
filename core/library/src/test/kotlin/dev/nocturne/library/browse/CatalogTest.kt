@@ -56,6 +56,22 @@ class CatalogTest {
     }
 
     @Test
+    fun albumArtistsFollowTheTagAndFallBackToTheAlbum() {
+        val result =
+            catalog(
+                track("/music/a/x/1.opus", album = "X", artist = "A;Guest", albumArtist = "A"),
+                // No album artist: the album's one lead, "various", or the song's own with no album.
+                track("/music/b/y/1.opus", album = "Y", artist = "B;Guest"),
+                track("/music/va/mix/1.opus", album = "Mix", artist = "C"),
+                track("/music/va/mix/2.opus", album = "Mix", artist = "D"),
+                track("/music/e/1.opus", artist = "E;F"),
+            )
+
+        assertEquals(listOf("A", "B", "E", "Various artists"), result.albumArtists.map { it.name })
+        assertEquals(2, result.albumArtists.last().tracks.size)
+    }
+
+    @Test
     fun aCompilationFolderIsOneAlbum() {
         val result =
             catalog(

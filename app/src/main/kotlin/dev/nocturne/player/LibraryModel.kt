@@ -18,6 +18,7 @@ enum class LibraryPage(val title: String) {
     Albums("Albums"),
     Recent("Recently added"),
     Artists("Artists"),
+    AlbumArtists("Album artists"),
     Genres("Genres"),
     Folders("Folders"),
 }
@@ -74,15 +75,19 @@ class LibraryState(
     fun groups(kind: DetailKind): List<TrackGroup> =
         when (kind) {
             DetailKind.Artist -> catalog.artists
+            DetailKind.AlbumArtist -> catalog.albumArtists
             DetailKind.Album -> catalog.albums
             DetailKind.Genre -> catalog.genres
             DetailKind.Folder -> catalog.folders
             DetailKind.Playlist -> allPlaylists
-            DetailKind.Search -> emptyList()
+            DetailKind.Search, DetailKind.Settings, DetailKind.Tabs -> emptyList()
         }
 
     fun group(destination: Destination): TrackGroup? {
-        return groups(destination.kind).firstOrNull { it.key == destination.key }
+        val found = groups(destination.kind).firstOrNull { it.key == destination.key }
+        // A name can be an album artist without performing on any song.
+        if (found != null || destination.kind != DetailKind.Artist) return found
+        return catalog.albumArtists.firstOrNull { it.key == destination.key }
     }
 }
 

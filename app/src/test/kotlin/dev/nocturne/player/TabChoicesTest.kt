@@ -1,0 +1,39 @@
+package dev.nocturne.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TabChoicesTest {
+    private fun shown(
+        order: String?,
+        hidden: String?,
+    ) = arrangeTabs(order, hidden).filter { it.shown }.map { it.page }
+
+    @Test
+    fun nothingSavedShowsEveryPageInItsDefaultPlace() {
+        assertEquals(LibraryPage.entries.toList(), shown(null, null))
+    }
+
+    @Test
+    fun savedOrderAndHiddenPagesAreKept() {
+        val order = LibraryPage.entries.reversed().joinToString(",") { it.name }
+        val pages = shown(order, "Folders,Genres")
+
+        assertEquals(LibraryPage.AlbumArtists, pages.first())
+        assertEquals(LibraryPage.Favorites, pages.last())
+    }
+
+    @Test
+    fun aPageTheSavedOrderPredatesFollowsItsNeighbour() {
+        val order = "Artists,Tracks,Favorites,Playlists,Albums,Recent,Genres,Folders"
+
+        assertEquals(LibraryPage.AlbumArtists, shown(order, null)[1])
+    }
+
+    @Test
+    fun hidingEverythingShowsEverything() {
+        val all = LibraryPage.entries.joinToString(",") { it.name }
+
+        assertEquals(LibraryPage.entries.size, shown(null, all).size)
+    }
+}

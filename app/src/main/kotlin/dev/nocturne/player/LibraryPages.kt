@@ -76,7 +76,7 @@ fun GroupList(
             items(groups, key = { it.key }) { group ->
                 GroupRow(
                     group = group,
-                    round = kind == DetailKind.Artist,
+                    round = kind == DetailKind.Artist || kind == DetailKind.AlbumArtist,
                     onClick = { actions.navigator.open(kind, group.key) },
                     onLongClick = { menus.group(kind, group) },
                 )

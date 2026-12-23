@@ -12,20 +12,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import dev.nocturne.library.browse.TrackGroup
 
-/** The page of one artist, album, genre, folder or playlist. */
+/** Whatever is open over the library: a page of one thing, search or settings. */
+@Suppress("LongParameterList") // everything any of those pages needs
 @Composable
 fun DetailScreen(
     destination: Destination,
     state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
+    tabs: TabChoices,
 ) {
     // The empty pointerInput stops touches reaching the pages underneath.
-    val page = Modifier.fillMaxSize().pointerInput(Unit) {}
-    if (destination.kind == DetailKind.Search) {
-        Box(page) { SearchPage(state, actions, menus) }
-        return
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
+        when (destination.kind) {
+            DetailKind.Search -> SearchPage(state, actions, menus)
+            DetailKind.Settings -> SettingsPage(state, actions)
+            DetailKind.Tabs -> TabsPage(tabs, actions.navigator::back)
+            else -> GroupPage(destination, state, actions, menus)
+        }
     }
+}
+
+/** The page of one artist, album, genre, folder or playlist. */
+@Composable
+private fun GroupPage(
+    destination: Destination,
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+) {
     val group = state.group(destination)
     if (group == null) {
         // Gone in a rescan or an outside edit; unless the playlists just aren't read yet.
@@ -34,19 +49,16 @@ fun DetailScreen(
         }
         return
     }
-    Box(page) {
-        when (destination.kind) {
-            DetailKind.Artist -> ArtistPage(group, state, actions, menus)
-            DetailKind.Album -> AlbumPage(group, state.currentId, actions, menus)
-            DetailKind.Playlist ->
-                if (group.lines != null) {
-                    PlaylistPage(group, state, actions, menus)
-                } else {
-                    SongsPage(group, state.currentId, actions, menus)
-                }
-            DetailKind.Genre, DetailKind.Folder -> SongsPage(group, state.currentId, actions, menus)
-            DetailKind.Search -> Unit
-        }
+    when (destination.kind) {
+        DetailKind.Artist, DetailKind.AlbumArtist -> ArtistPage(group, state, actions, menus)
+        DetailKind.Album -> AlbumPage(group, state.currentId, actions, menus)
+        DetailKind.Playlist ->
+            if (group.lines != null) {
+                PlaylistPage(group, state, actions, menus)
+            } else {
+                SongsPage(group, state.currentId, actions, menus)
+            }
+        else -> SongsPage(group, state.currentId, actions, menus)
     }
 }
 

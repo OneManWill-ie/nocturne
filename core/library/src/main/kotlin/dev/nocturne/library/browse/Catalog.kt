@@ -26,6 +26,7 @@ data class Catalog(
     val folders: List<TrackGroup>,
     /** "Top rated" and "Low rated" (spec-ratings §4), when anything falls in them. */
     val rated: List<TrackGroup> = emptyList(),
+    val albumArtists: List<TrackGroup> = emptyList(),
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -46,13 +47,15 @@ fun buildCatalog(
     musicRoot: String,
 ): Catalog {
     val albums = albumsOf(tracks)
+    val albumLabels = albums.associate { it.key to it.detail }
     return Catalog(
         tracks = tracks,
         favorites = tracks.filter { it.favorite },
         albums = albums,
         recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
-        artists = tagGroups(tracks) { it.artist },
-        genres = tagGroups(tracks) { it.genre },
+        artists = tagGroups(tracks) { tagValues(it.artist) },
+        genres = tagGroups(tracks) { tagValues(it.genre) },
+        albumArtists = tagGroups(tracks) { albumArtistsOf(it, albumLabels) },
         folders = foldersOf(tracks, musicRoot),
         rated =
             listOfNotNull(
@@ -98,15 +101,26 @@ private fun albumArtistLabel(tracks: List<TrackEntity>): String {
     return leads.singleOrNull()?.takeIf(String::isNotEmpty) ?: "Various artists"
 }
 
+/** The album artist tag; without one, whoever the song's album is listed under. */
+private fun albumArtistsOf(
+    track: TrackEntity,
+    albumLabels: Map<String, String>,
+): List<String> {
+    val tagged = tagValues(track.albumArtist)
+    if (tagged.isNotEmpty()) return tagged
+    val label = albumKey(track)?.let(albumLabels::get)
+    return if (label != null) listOf(label) else tagValues(track.artist).take(1)
+}
+
 /** One group per value of a multi-value tag, matched case-insensitively. */
 private fun tagGroups(
     tracks: List<TrackEntity>,
-    tag: (TrackEntity) -> String?,
+    valuesOf: (TrackEntity) -> List<String>,
 ): List<TrackGroup> {
     val names = HashMap<String, String>()
     val members = HashMap<String, MutableList<TrackEntity>>()
     for (track in tracks) {
-        for (value in tagValues(tag(track)).distinctBy(String::lowercase)) {
+        for (value in valuesOf(track).distinctBy(String::lowercase)) {
             val key = value.lowercase()
             names.putIfAbsent(key, value)
             members.getOrPut(key) { mutableListOf() }.add(track)
