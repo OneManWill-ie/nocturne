@@ -28,8 +28,8 @@ fun SettingsPage(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionTitle("Library")
             Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
-            val scanning = if (idle) "Look for new and changed files" else "Scanning..."
-            Setting("Rescan library", scanning, idle, actions.rescan)
+            val scanning = if (idle) "Read every file again. New songs are found on their own" else "Scanning..."
+            Setting("Full rescan", scanning, idle, actions.rescan)
             val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
             Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
                 actions.navigator.open(DetailKind.Favorites, "")

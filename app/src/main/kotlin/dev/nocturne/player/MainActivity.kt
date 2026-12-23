@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
         buildController()
         observeTracks()
         keeper.checkOnStart()
+        keeper.keepFresh()
     }
 
     override fun onResume() {

@@ -24,7 +24,8 @@ fun rememberMarkedLibrary(
     // The list has to be read for the hearts to be right, whatever page is up.
     LaunchedEffect(tracks, shelf.favoritesKey) {
         shelf.tracks = tracks
-        if (shelf.favoritesKey != null) shelf.reload()
+        // Playlists already read are matched again: a song may have come or gone.
+        if (shelf.favoritesKey != null || shelf.playlists != null) shelf.reload()
     }
     return remember(tracks, fromPlaylist, listed) {
         if (fromPlaylist) {

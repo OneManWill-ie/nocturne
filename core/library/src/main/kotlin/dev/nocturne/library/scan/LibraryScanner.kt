@@ -11,13 +11,15 @@ import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Incremental library scanner (M3: batched + progress-aware): walks supported
  * files under [root], skips unchanged (size + mtime), parses tags (tags win
- * on rating — D4), preserves app-side favorites, prunes vanished files.
+ * on rating — D4), preserves app-side favorites, prunes vanished files (never
+ * ones under a folder it couldn't open: unreadable isn't the same as gone).
  * Upserts are batched; [onProgress] fires per batch plus once at the end.
  */
 class LibraryScanner(private val parser: TagParser = TagParser) {
@@ -52,7 +54,8 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         rereadAll: Boolean = false,
     ): ScanReport =
         withContext(Dispatchers.IO) {
-            val files = collectFiles(root)
+            val unreadable = ArrayList<Path>()
+            val files = collectFiles(root, unreadable)
             val existingByPath = store.byPaths(files.map(Path::toString)).associateBy(TrackEntity::path)
 
             var parsed = 0
@@ -79,7 +82,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
             flush(store, batch)
             onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size))
 
-            val pruned = prune(root, store, seenPaths)
+            val pruned = prune(root, store, seenPaths, unreadable)
             ScanReport(
                 filesSeen = seenPaths.size,
                 filesParsed = parsed,
@@ -89,7 +92,10 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
             )
         }
 
-    private fun collectFiles(root: Path): List<Path> {
+    private fun collectFiles(
+        root: Path,
+        unreadable: MutableList<Path>,
+    ): List<Path> {
         val files = ArrayList<Path>()
         Files.walkFileTree(
             root,
@@ -106,12 +112,18 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                 override fun visitFileFailed(
                     file: Path,
                     exc: IOException,
-                ): FileVisitResult = FileVisitResult.CONTINUE
+                ): FileVisitResult {
+                    unreadable.add(file)
+                    return FileVisitResult.CONTINUE
+                }
 
                 override fun postVisitDirectory(
                     dir: Path,
                     exc: IOException?,
-                ): FileVisitResult = FileVisitResult.CONTINUE
+                ): FileVisitResult {
+                    if (exc != null) unreadable.add(dir)
+                    return FileVisitResult.CONTINUE
+                }
             },
         )
         return files
@@ -205,11 +217,13 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         root: Path,
         store: TrackStore,
         seenPaths: Set<String>,
+        unreadable: List<Path>,
     ): Int {
         val rootPrefix = root.toString()
         val vanished =
             store.allPaths()
                 .filter { it.startsWith(rootPrefix) && it !in seenPaths }
+                .filterNot { path -> unreadable.any { Paths.get(path).startsWith(it) } }
         if (vanished.isNotEmpty()) {
             store.deleteByPaths(vanished)
         }

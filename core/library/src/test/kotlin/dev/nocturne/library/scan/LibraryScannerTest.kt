@@ -77,6 +77,20 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun aFolderThatCannotBeReadLosesNothing() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            val away = Files.move(dir, dir.resolveSibling(dir.fileName.toString() + "-away"))
+
+            val report = scanner.scan(dir, store)
+            Files.move(away, dir)
+
+            assertEquals(0, report.filesPruned)
+            assertEquals(1, store.count())
+        }
+
+    @Test
     fun changedFileReparsesAndTagRatingWins() =
         runBlocking {
             write("a.mp3", id3File("Song A", rating = 128))

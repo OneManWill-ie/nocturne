@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -14,7 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.RoomTrackStore
@@ -22,7 +25,10 @@ import dev.nocturne.library.scan.LibraryScanner
 import dev.nocturne.library.scan.isInside
 import dev.nocturne.library.scan.pickedFolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -37,6 +43,10 @@ class LibraryKeeper(
 ) {
     var isScanning by mutableStateOf(false)
         private set
+
+    // One scan at a time, asked for or not.
+    private val scanning = Mutex()
+    private var lastLook: Long? = null
 
     // Set once a folder is chosen, so that screens redraw.
     private var picked by mutableStateOf<String?>(null)
@@ -94,6 +104,7 @@ class LibraryKeeper(
         rescan()
     }
 
+    /** Reads every file again. New and changed ones are otherwise found by [keepFresh]. */
     fun rescan() {
         if (canReadMusic) scan() else permissionLauncher.launch(audioPermission)
     }
@@ -117,10 +128,41 @@ class LibraryKeeper(
         }
     }
 
+    /**
+     * Looks for new, changed and removed files, quietly: on coming back to the
+     * app, and every so often while it stays open.
+     */
+    fun keepFresh() {
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val since = lastLook?.let { SystemClock.elapsedRealtime() - it }
+                if (since == null || since >= BACK_AGAIN_MS) refresh()
+                while (true) {
+                    delay(WHILE_OPEN_MS)
+                    refresh()
+                }
+            }
+        }
+    }
+
+    /** Only for a library that has been scanned: the first scan is the user's to ask for. */
+    private fun refresh() {
+        val ready = preferences.contains(TAGS_KEY) && canReadMusic && !tagsOutdated
+        if (!ready || isScanning) return
+        activity.lifecycleScope.launch { update(rereadAll = false) }
+    }
+
     private fun scan() {
         if (isScanning) return
         isScanning = true
         activity.lifecycleScope.launch {
+            update(rereadAll = true)
+            isScanning = false
+        }
+    }
+
+    private suspend fun update(rereadAll: Boolean) {
+        scanning.withLock {
             withContext(Dispatchers.IO) {
                 val dir = musicDir
                 if (dir.isDirectory) {
@@ -130,12 +172,13 @@ class LibraryKeeper(
                         .filterNot { isInside(it, dir.path) }
                         .chunked(SQL_BATCH)
                         .forEach { database.dao().deleteByPaths(it) }
-                    LibraryScanner().scan(dir.toPath(), RoomTrackStore.from(database), rereadAll = tagsOutdated)
+                    val store = RoomTrackStore.from(database)
+                    val report = LibraryScanner().scan(dir.toPath(), store, rereadAll = rereadAll)
                     preferences.edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
-                    Durations.fill(activity, database.dao())
+                    if (report.filesParsed > 0) Durations.fill(activity, database.dao())
                 }
             }
-            isScanning = false
+            lastLook = SystemClock.elapsedRealtime()
         }
     }
 
@@ -144,5 +187,7 @@ class LibraryKeeper(
         const val FOLDER_KEY = "music_folder"
         const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
         const val SQL_BATCH = 500
+        const val BACK_AGAIN_MS = 30_000L
+        const val WHILE_OPEN_MS = 600_000L
     }
 }
