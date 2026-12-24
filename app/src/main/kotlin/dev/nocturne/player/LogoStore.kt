@@ -1,0 +1,49 @@
+package dev.nocturne.player
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** Whether band logos are shown, and where else they may come from. */
+data class LogoChoices(
+    val show: Boolean = true,
+    /** A black logo is drawn white, so it can be seen on the dark background. */
+    val lighten: Boolean = true,
+    val fetch: Boolean = false,
+    /** Keep a copy of a fetched logo among the music. */
+    val save: Boolean = false,
+    /** The user's own TheAudioDB key, if they have one; without it only Wikimedia is asked. */
+    val audioDbKey: String = "",
+)
+
+class LogoStore(private val preferences: SharedPreferences) {
+    constructor(context: Context) : this(context.getSharedPreferences("logos", Context.MODE_PRIVATE))
+
+    fun load(): LogoChoices {
+        val usual = LogoChoices()
+        return LogoChoices(
+            show = preferences.getBoolean(SHOW, usual.show),
+            lighten = preferences.getBoolean(LIGHTEN, usual.lighten),
+            fetch = preferences.getBoolean(FETCH, usual.fetch),
+            save = preferences.getBoolean(SAVE, usual.save),
+            audioDbKey = preferences.getString(KEY, null) ?: usual.audioDbKey,
+        )
+    }
+
+    fun save(choices: LogoChoices) {
+        preferences.edit()
+            .putBoolean(SHOW, choices.show)
+            .putBoolean(LIGHTEN, choices.lighten)
+            .putBoolean(FETCH, choices.fetch)
+            .putBoolean(SAVE, choices.save)
+            .putString(KEY, choices.audioDbKey.trim())
+            .apply()
+    }
+
+    private companion object {
+        const val SHOW = "show"
+        const val LIGHTEN = "lighten"
+        const val FETCH = "fetch"
+        const val SAVE = "save"
+        const val KEY = "audiodb_key"
+    }
+}

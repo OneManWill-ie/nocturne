@@ -75,7 +75,7 @@ fun ArtistPage(
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
-            item { Banner(artist, picture, albums.size, menus) }
+            item { Banner(artist, picture, albums.size, state.musicRoot) { menus.group(DetailKind.Artist, artist) } }
             item {
                 PlayButtons(
                     onPlay = { actions.play(songs) },
@@ -188,14 +188,15 @@ private fun Banner(
     artist: TrackGroup,
     picture: String?,
     albumCount: Int,
-    menus: Menus,
+    musicRoot: String,
+    onHold: () -> Unit,
 ) {
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(BANNER_SHAPE)
-                .combinedClickable(onClick = {}, onLongClick = { menus.group(DetailKind.Artist, artist) }),
+                .combinedClickable(onClick = {}, onLongClick = onHold),
     ) {
         AlbumArt(
             path = picture,
@@ -205,13 +206,15 @@ private fun Banner(
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Scrim))))
         Column(Modifier.align(Alignment.BottomStart).padding(Side)) {
-            Text(
-                artist.name,
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ArtistTitle(artist, musicRoot, LogoHeight) {
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -227,4 +230,5 @@ private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
+private val LogoHeight = 72.dp
 private val GridPadding = 10.dp

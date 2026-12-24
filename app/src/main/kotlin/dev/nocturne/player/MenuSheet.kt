@@ -127,6 +127,8 @@ fun SheetHeader(
     title: String,
     detail: String,
     extra: @Composable () -> Unit = {},
+    /** Stands in for the title in words, such as a band's logo. */
+    named: (@Composable (words: @Composable () -> Unit) -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = HeaderSide, end = HeaderSide, bottom = SheetGap),
@@ -140,7 +142,11 @@ fun SheetHeader(
             modifier = Modifier.size(HeaderArt),
         )
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val words: @Composable () -> Unit = {
+                val style = MaterialTheme.typography.titleMedium
+                Text(title, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (named == null) words() else named(words)
             if (detail.isNotEmpty()) {
                 Text(
                     detail,

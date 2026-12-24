@@ -14,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.browse.tagValues
@@ -36,6 +38,9 @@ class GroupTarget(val kind: DetailKind, val group: TrackGroup)
 /** Which menu or chooser is up. One holder for the library and Now Playing. */
 class Menus {
     var track by mutableStateOf<TrackTarget?>(null)
+
+    /** An artist whose logo the user is about to pick a picture for. */
+    var logoFor by mutableStateOf<String?>(null)
 
     /** The song Now Playing's own menu is up for. */
     var playing by mutableStateOf<TrackEntity?>(null)
@@ -143,7 +148,8 @@ fun MenuHost(
         TrackMenu(target, isFavorite, menus, actions, onNavigate)
     }
     menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
-    menus.group?.let { GroupMenu(it, menus, actions, onNavigate) }
+    menus.group?.let { GroupMenu(it, menus, actions, state.musicRoot, onNavigate) }
+    LogoPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artists?.let { names ->
         ActionDialog(
@@ -222,9 +228,12 @@ private fun GroupMenu(
     target: GroupTarget,
     menus: Menus,
     actions: LibraryActions,
+    musicRoot: String,
     onNavigate: () -> Unit,
 ) {
     val group = target.group
+    val context = LocalContext.current
+    val isArtist = target.kind == DetailKind.Artist || target.kind == DetailKind.AlbumArtist
     // An album's artist is the album artist, else the first song's.
     val artist =
         group.tracks.firstOrNull()
@@ -246,9 +255,19 @@ private fun GroupMenu(
                     onNavigate()
                 }
             },
+            MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
+            MenuChoice(Glyphs.Remove, "Remove logo") { LogoShelf.remove(context, group.name) }
+                .takeIf { isArtist && LogoShelf.removable(context, group.name) },
         )
     val header: @Composable () -> Unit = {
-        SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail)
+        val art = group.tracks.firstOrNull()?.path
+        if (isArtist) {
+            SheetHeader(art, group.name, group.detail) { words -> ArtistTitle(group, musicRoot, HeaderLogo, words) }
+        } else {
+            SheetHeader(art, group.name, group.detail)
+        }
     }
     MenuSheet({ menus.group = null }, header, buttons, rows)
 }
+
+private val HeaderLogo = 36.dp
