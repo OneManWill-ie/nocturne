@@ -34,13 +34,27 @@ data class NowPlaying(
     val queueVersion: Int = 0,
 )
 
+/**
+ * Whether the button should offer to pause. Sound stops for a moment while the
+ * next song loads, which is not the user stopping it.
+ */
+fun meantToPlay(
+    playWhenReady: Boolean,
+    state: Int,
+    suppression: Int,
+): Boolean =
+    playWhenReady &&
+        state != Player.STATE_IDLE &&
+        state != Player.STATE_ENDED &&
+        suppression == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+
 private fun Player.nowPlaying(queueVersion: Int) =
     NowPlaying(
         mediaId = currentMediaItem?.mediaId,
         title = currentMediaItem?.mediaMetadata?.title?.toString(),
         artist = currentMediaItem?.mediaMetadata?.artistTag,
         album = currentMediaItem?.mediaMetadata?.albumTitle?.toString(),
-        isPlaying = isPlaying,
+        isPlaying = meantToPlay(playWhenReady, playbackState, playbackSuppressionReason),
         hasQueue = mediaItemCount > 0,
         repeatMode = repeatMode,
         index = currentMediaItemIndex,
@@ -111,6 +125,22 @@ fun rememberProgressState(
     widthPx: Int = 0,
 ): State<Progress> {
     val progress = remember { mutableStateOf(Progress(0L, 0L)) }
+    // A seek shows at once: until the next poll the bar would jump back to where it was.
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int,
+                ) {
+                    val length = player?.duration?.coerceAtLeast(0L) ?: 0L
+                    progress.value = Progress(newPosition.positionMs, length)
+                }
+            }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
     LaunchedEffect(player, widthPx) {
         while (true) {
             val duration = player?.duration?.coerceAtLeast(0L) ?: 0L
