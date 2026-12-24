@@ -8,6 +8,43 @@ import dev.nocturne.library.db.TrackEntity
  */
 enum class SortKey { Name, Artist, Album, Added, Year, Rating, Length, Songs }
 
+/** How things level on a key fall when no second key is chosen. */
+enum class Usual { Name, AlbumOrder, TrackNumber }
+
+/** [songs] is false for a page of albums, artists and the like, which fall back on their names. */
+fun usualAfter(
+    key: SortKey,
+    songs: Boolean,
+): Usual =
+    when {
+        !songs -> Usual.Name
+        key == SortKey.Artist || key == SortKey.Year -> Usual.AlbumOrder
+        key == SortKey.Album -> Usual.TrackNumber
+        else -> Usual.Name
+    }
+
+/**
+ * What can settle ties after [key], the one in force when nothing is picked
+ * first: null for a usual order with no key of its own. A page with [ownOrder]
+ * (a playlist's) has no ties while it is in it, so nothing is offered then.
+ */
+fun tieKeys(
+    keys: List<SortKey>,
+    key: SortKey,
+    songs: Boolean,
+    ownOrder: Boolean,
+): List<SortKey?> {
+    if (key == SortKey.Name) {
+        return if (ownOrder) emptyList() else listOf<SortKey?>(null) + (keys - SortKey.Name)
+    }
+    val others = keys - key
+    val byName = usualAfter(key, songs) == Usual.Name && !ownOrder
+    return if (byName) listOf<SortKey?>(SortKey.Name) + (others - SortKey.Name) else listOf<SortKey?>(null) + others
+}
+
+/** All of a group's songs end to end; null when none has been measured. */
+fun groupLength(group: TrackGroup): Long? = group.tracks.mapNotNull { it.durationMs }.takeIf { it.isNotEmpty() }?.sum()
+
 /** [then] settles songs that [key] leaves level; null is each key's usual order. */
 data class SortOrder(
     val key: SortKey = SortKey.Name,
@@ -34,10 +71,10 @@ fun sortTracks(
     if (second != null) comparator = comparator.then(trackComparator(second, order.thenReversed))
     // Then as the first key would have had it anyway.
     val usual =
-        when (order.key) {
-            SortKey.Artist, SortKey.Year -> comparing(false, ::albumOf).then(inAlbum)
-            SortKey.Album -> inAlbum
-            else -> null
+        when (usualAfter(order.key, songs = true)) {
+            Usual.AlbumOrder -> comparing(false, ::albumOf).then(inAlbum)
+            Usual.TrackNumber -> inAlbum
+            Usual.Name -> null
         }
     if (usual != null) comparator = comparator.then(usual)
     return tracks.sortedWith(comparator)
@@ -81,6 +118,7 @@ private fun groupComparator(
         SortKey.Added -> comparing(down) { group -> group.tracks.maxOfOrNull { it.lastModifiedMs } }
         SortKey.Year -> comparing(down) { albumYear(it) }
         SortKey.Songs -> comparing(down) { it.tracks.size }
+        SortKey.Length -> comparing(down, ::groupLength)
         else -> comparing(down) { it.name.lowercase() }
     }
 }

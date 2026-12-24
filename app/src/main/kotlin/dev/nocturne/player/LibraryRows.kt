@@ -133,11 +133,12 @@ fun GroupRow(
     round: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    subtitle: String = group.detail,
 ) = MediaRow(
     artPath = group.tracks.firstOrNull()?.path,
     corner = if (round) Thumbnail / 2 else RowCorner,
     title = group.name,
-    subtitle = group.detail,
+    subtitle = subtitle,
     titleColor = MaterialTheme.colorScheme.onSurface,
     onClick = onClick,
     onLongClick = onLongClick,

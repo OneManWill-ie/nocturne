@@ -79,4 +79,49 @@ class SortingTest {
         assertEquals(listOf(big, small), sortGroups(groups, SortOrder(SortKey.Added)))
         assertEquals(groups, sortGroups(groups, SortOrder(SortKey.Name)))
     }
+
+    @Test
+    fun groupsSortByAllTheirSongsTogetherWithUnmeasuredOnesLast() {
+        fun group(
+            key: String,
+            vararg lengths: Long?,
+        ) = TrackGroup(key, key, "", lengths.map { track(key).copy(durationMs = it) })
+
+        val short = group("short", 100L, 100L)
+        val long = group("long", 150L, null, 200L)
+        val unknown = group("unknown", null)
+        val groups = listOf(long, short, unknown)
+
+        assertEquals(listOf(short, long, unknown), sortGroups(groups, SortOrder(SortKey.Length)))
+        assertEquals(listOf(long, short, unknown), sortGroups(groups, SortOrder(SortKey.Length, reversed = true)))
+        assertEquals(350L, groupLength(long))
+        assertEquals(null, groupLength(unknown))
+    }
+
+    @Test
+    fun theSecondKeysOfferedBeginWithWhatHappensAnyway() {
+        val songs = listOf(SortKey.Name, SortKey.Artist, SortKey.Album, SortKey.Year)
+
+        fun after(
+            key: SortKey,
+            ownOrder: Boolean = false,
+        ) = tieKeys(songs, key, songs = true, ownOrder = ownOrder)
+
+        assertEquals(listOf(null, SortKey.Artist, SortKey.Album, SortKey.Year), after(SortKey.Name))
+        // Album order is not one of the keys, so the title stays on offer beside it.
+        assertEquals(listOf(null, SortKey.Name, SortKey.Album, SortKey.Year), after(SortKey.Artist))
+        assertEquals(Usual.AlbumOrder, usualAfter(SortKey.Year, songs = true))
+        assertEquals(Usual.TrackNumber, usualAfter(SortKey.Album, songs = true))
+        // A page of albums falls back on their names.
+        assertEquals(
+            listOf(SortKey.Name, SortKey.Year),
+            tieKeys(listOf(SortKey.Name, SortKey.Artist, SortKey.Year), SortKey.Artist, songs = false, ownOrder = false),
+        )
+        // A playlist's own order leaves nothing level, and isn't the title.
+        assertEquals(emptyList<SortKey?>(), after(SortKey.Name, ownOrder = true))
+        assertEquals(
+            listOf(null, SortKey.Name, SortKey.Artist, SortKey.Album),
+            after(SortKey.Year, ownOrder = true),
+        )
+    }
 }

@@ -81,6 +81,7 @@ fun GroupList(
                 GroupRow(
                     group = group,
                     round = kind == DetailKind.Artist || kind == DetailKind.AlbumArtist,
+                    subtitle = listOfNotNull(group.detail, sortedLength(group, order)).joinToString(" · "),
                     onClick = { actions.navigator.open(kind, group.key) },
                     onLongClick = { menus.group(kind, group) },
                 )
@@ -112,6 +113,8 @@ fun AlbumGrid(
                 album = album,
                 onClick = { actions.navigator.open(DetailKind.Album, album.key) },
                 onLongClick = { menus.group(DetailKind.Album, album) },
+                // The length goes first: a long artist name would push it off the end.
+                subtitle = listOfNotNull(sortedLength(album, order), album.detail).joinToString(" · "),
             )
         }
     }

@@ -30,10 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.SortKey
 import dev.nocturne.library.browse.SortOrder
-import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.browse.albumYear
-import dev.nocturne.library.browse.tagValues
-import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.browse.Usual
+import dev.nocturne.library.browse.tieKeys
+import dev.nocturne.library.browse.usualAfter
 
 /** Every page keeps its own order (spec-ui §1). */
 class SortChoices(private val preferences: SharedPreferences) {
@@ -75,20 +74,23 @@ fun sortKeys(page: LibraryPage): List<SortKey> =
                 SortKey.Rating,
                 SortKey.Length,
             )
-        LibraryPage.Albums -> listOf(SortKey.Name, SortKey.Artist, SortKey.Year, SortKey.Added)
-        LibraryPage.Folders -> listOf(SortKey.Name, SortKey.Songs, SortKey.Added)
+        LibraryPage.Albums ->
+            listOf(SortKey.Name, SortKey.Artist, SortKey.Year, SortKey.Added, SortKey.Length)
+        LibraryPage.Folders -> listOf(SortKey.Name, SortKey.Songs, SortKey.Added, SortKey.Length)
         LibraryPage.Artists, LibraryPage.AlbumArtists, LibraryPage.Genres, LibraryPage.Playlists ->
-            listOf(SortKey.Name, SortKey.Songs)
+            listOf(SortKey.Name, SortKey.Songs, SortKey.Length)
         LibraryPage.Recent -> emptyList()
     }
+
+/** Whether [page] lists songs themselves, not albums, artists and the like. */
+private fun listsSongs(page: LibraryPage): Boolean = page == LibraryPage.Tracks || page == LibraryPage.Favorites
 
 private fun label(
     page: LibraryPage,
     key: SortKey,
 ): String =
     when (key) {
-        SortKey.Name ->
-            if (page == LibraryPage.Tracks || page == LibraryPage.Favorites) "Title" else "Name"
+        SortKey.Name -> if (listsSongs(page)) "Title" else "Name"
         SortKey.Added -> "Date added"
         SortKey.Songs -> "Number of songs"
         else -> key.name
@@ -115,22 +117,48 @@ fun SortDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Heading("Sort by")
                 Chips(keys, order.key, named) {
-                    // A second key that has become the first is no longer one.
-                    sorts.set(page, order.copy(key = it, reversed = false, then = order.then.takeIf { t -> t != it }))
+                    // A second key that has become the first is no longer one, and a list's own order takes none.
+                    val then = order.then.takeIf { t -> t != it && !(usual != null && it == SortKey.Name) }
+                    sorts.set(page, order.copy(key = it, reversed = false, then = then))
                 }
                 Reversed(order.reversed) { sorts.set(page, order.copy(reversed = it)) }
-                Heading("When level, then by")
-                val seconds = listOf<SortKey?>(null) + keys.filter { it != order.key }
-                Chips(seconds, order.then, { if (it == null) "Usual order" else named(it) }) {
-                    sorts.set(page, order.copy(then = it, thenReversed = false))
-                }
-                if (order.then != null) {
-                    Reversed(order.thenReversed) { sorts.set(page, order.copy(thenReversed = it)) }
-                }
+                Ties(page, order, keys, usual) { sorts.set(page, it) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
     )
+}
+
+/** What settles the ties, the chip chosen to begin with naming what happens anyway. */
+@Composable
+private fun Ties(
+    page: LibraryPage,
+    order: SortOrder,
+    keys: List<SortKey>,
+    usual: String?,
+    onChange: (SortOrder) -> Unit,
+) {
+    val offered = tieKeys(keys, order.key, listsSongs(page), usual != null)
+    if (offered.isEmpty()) return
+    val chosen = order.then?.takeIf { it in offered } ?: offered.first()
+    val anyway = {
+        when (usualAfter(order.key, listsSongs(page))) {
+            Usual.AlbumOrder -> "Album order"
+            Usual.TrackNumber -> "Track number"
+            Usual.Name -> usual ?: label(page, SortKey.Name)
+        }
+    }
+    Heading("Ties are sorted by")
+    Chips(offered, chosen, { key ->
+        when {
+            key != null -> label(page, key)
+            order.key == SortKey.Name -> "Nothing"
+            else -> anyway()
+        }
+    }) { onChange(order.copy(then = it, thenReversed = false)) }
+    if (chosen != null) {
+        Reversed(order.then == chosen && order.thenReversed) { onChange(order.copy(then = chosen, thenReversed = it)) }
+    }
 }
 
 @Composable
@@ -173,38 +201,7 @@ private fun Reversed(
     }
 }
 
-/** What the fast-scroll bubble shows, to suit the order. */
-fun trackLabel(
-    track: TrackEntity,
-    key: SortKey,
-): String =
-    when (key) {
-        SortKey.Artist -> sectionLetter(tagValues(track.artist).firstOrNull().orEmpty())
-        SortKey.Album -> sectionLetter(track.album.orEmpty())
-        SortKey.Year -> track.year?.toString() ?: "?"
-        SortKey.Added -> yearOf(track.lastModifiedMs)
-        SortKey.Rating -> if (track.rating > 0) "${track.rating}★" else "-"
-        SortKey.Length -> track.durationMs?.let { "${it / MS_PER_MINUTE}m" } ?: "?"
-        SortKey.Name, SortKey.Songs -> sectionLetter(track.title)
-    }
-
-fun groupLabel(
-    group: TrackGroup,
-    key: SortKey,
-): String =
-    when (key) {
-        SortKey.Artist -> sectionLetter(group.detail)
-        SortKey.Year -> albumYear(group)?.toString() ?: "?"
-        SortKey.Added -> yearOf(group.tracks.maxOfOrNull { it.lastModifiedMs } ?: 0L)
-        SortKey.Songs -> group.tracks.size.toString()
-        else -> sectionLetter(group.name)
-    }
-
-private fun yearOf(millis: Long): String =
-    java.util.Calendar.getInstance().apply { timeInMillis = millis }.get(java.util.Calendar.YEAR).toString()
-
 private const val SECOND_REVERSED = 3
-private const val MS_PER_MINUTE = 60_000L
 private val ChipGap = 8.dp
 
 /** The default is too close to the background's own colour to read as chosen. */
