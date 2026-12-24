@@ -8,6 +8,7 @@ import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.scan.ScanStatus
 import dev.nocturne.playback.addToQueue
 import dev.nocturne.playback.playNext
 
@@ -99,12 +100,20 @@ class LibraryState(
 
 /** What the activity knows about the library beyond its tracks. */
 class AppLibrary(
-    val isScanning: Boolean,
-    val rescan: () -> Unit,
+    val scan: LibraryScan,
     val chooseFolder: () -> Unit,
     val track: TrackActions,
     val playlists: PlaylistShelf,
     val musicRoot: String,
+)
+
+/** Scanning as the screens see it. */
+class LibraryScan(
+    val isScanning: Boolean,
+    val rescan: () -> Unit,
+    /** A scan asked for: under way, or finished and not yet put away. */
+    val status: ScanStatus?,
+    val dismiss: () -> Unit,
 )
 
 /** What can be changed about a single song, from the library or Now Playing. */

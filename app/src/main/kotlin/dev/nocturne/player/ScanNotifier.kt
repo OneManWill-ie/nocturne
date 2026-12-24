@@ -1,0 +1,50 @@
+package dev.nocturne.player
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import dev.nocturne.library.scan.ScanStatus
+
+/** The same news as the strip on screen, for when the app is out of sight. */
+class ScanNotifier(private val context: Context) {
+    val allowed: Boolean
+        get() =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+
+    // Checked by [allowed], which lint can't follow.
+    @SuppressLint("MissingPermission")
+    fun show(status: ScanStatus) {
+        if (!allowed) return
+        val manager = NotificationManagerCompat.from(context)
+        val channel = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
+        manager.createNotificationChannel(channel.setName("Library scans").build())
+        val log = status.log.joinToString("\n")
+        val builder =
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle(if (status.running) "Scanning library" else "Library scan finished")
+                .setStyle(NotificationCompat.BigTextStyle().bigText(log))
+                .setOnlyAlertOnce(true)
+                .setOngoing(status.running)
+        if (status.running) {
+            builder.setContentText("${status.done} of ${status.total}")
+            builder.setProgress(status.total, status.done, status.total == 0)
+        } else {
+            builder.setContentText(status.log.last())
+        }
+        manager.notify(ID, builder.build())
+    }
+
+    private companion object {
+        const val CHANNEL = "scan"
+        const val ID = 7001
+    }
+}

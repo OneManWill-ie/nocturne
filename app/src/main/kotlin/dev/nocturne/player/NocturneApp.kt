@@ -64,7 +64,7 @@ fun NocturneApp(
             val announce = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
             LibraryActions(
                 controller,
-                library.rescan,
+                library.scan.rescan,
                 library.chooseFolder,
                 library.track,
                 navigator,
@@ -74,8 +74,8 @@ fun NocturneApp(
         }
     val playlists = shelf.playlists
     val libraryState =
-        remember(catalog, nowPlaying.mediaId, library.isScanning, playlists) {
-            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.isScanning, library.musicRoot, playlists) }
+        remember(catalog, nowPlaying.mediaId, library.scan.isScanning, playlists) {
+            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.scan.isScanning, library.musicRoot, playlists) }
         }
     CompositionLocalProvider(LocalCover provides byId[nowPlaying.mediaId]?.path, LocalSelection provides selection) {
         Box(
@@ -86,7 +86,7 @@ fun NocturneApp(
                 },
         ) {
             Backdrop()
-            LibraryAndBar(libraryState, actions, menus, selection, player != null) {
+            LibraryAndBar(libraryState, actions, menus, selection, player != null, library.scan) {
                 if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
             }
             if (player != null) {
@@ -121,11 +121,13 @@ private fun LibraryAndBar(
     menus: Menus,
     selection: Selection,
     hasMiniPlayer: Boolean,
+    scan: LibraryScan,
     miniPlayer: @Composable () -> Unit,
 ) {
     Column {
         // The bar underneath goes while typing, to leave the keyboard the room.
-        val barred = !WindowInsets.isImeVisible && (hasMiniPlayer || selection.isActive)
+        val hasBar = hasMiniPlayer || selection.isActive
+        val barred = !WindowInsets.isImeVisible && (hasBar || scan.status != null)
         if (state != null) {
             // With a bar below, the navigation bar's space is the bar's to leave.
             val above =
@@ -139,7 +141,12 @@ private fun LibraryAndBar(
             Spacer(Modifier.weight(1f))
         }
         if (barred) {
-            if (selection.isActive) SelectionBar(selection, actions, menus) else miniPlayer()
+            scan.status?.let { ScanCard(it, scan.dismiss, atBottom = !hasBar) }
+            if (selection.isActive) {
+                SelectionBar(selection, actions, menus)
+            } else if (hasMiniPlayer) {
+                miniPlayer()
+            }
         }
     }
 }

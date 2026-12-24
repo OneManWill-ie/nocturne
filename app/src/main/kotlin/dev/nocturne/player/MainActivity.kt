@@ -65,8 +65,13 @@ class MainActivity : ComponentActivity() {
                         tracks = tracks,
                         library =
                             AppLibrary(
-                                isScanning = keeper.isScanning,
-                                rescan = keeper::rescan,
+                                scan =
+                                    LibraryScan(
+                                        keeper.isScanning,
+                                        keeper::rescan,
+                                        keeper.status,
+                                        keeper::dismissStatus,
+                                    ),
                                 chooseFolder = keeper::chooseFolder,
                                 track = TrackActions(::setFavorite, ::rate),
                                 playlists = shelf,

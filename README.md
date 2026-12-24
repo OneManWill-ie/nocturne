@@ -29,6 +29,8 @@ rating into a file, editing a playlist file, or reading `.elrc` lyrics.
   can be your Favorites.
 - Lyrics from tags, `.lrc` and `.elrc`, followed by line or by word.
 - Several artists on one song, with your own separators.
+- Home-screen widgets: a small bar, or the cover filling a large square.
+- A progress strip and notification while the library is read.
 - Last.fm scrobbling, with a choice of which tags are sent. It needs your own
   [API account](https://www.last.fm/api/account/create); Settings > Last.fm
   walks through it.

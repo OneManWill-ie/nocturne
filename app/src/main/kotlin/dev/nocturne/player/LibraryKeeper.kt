@@ -20,15 +20,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.LibraryDatabase
-import dev.nocturne.library.db.RoomTrackStore
-import dev.nocturne.library.scan.LibraryScanner
-import dev.nocturne.library.scan.isInside
 import dev.nocturne.library.scan.pickedFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -41,12 +36,9 @@ class LibraryKeeper(
     private val activity: ComponentActivity,
     private val onFolderChanged: () -> Unit,
 ) {
-    var isScanning by mutableStateOf(false)
-        private set
-
-    // One scan at a time, asked for or not.
-    private val scanning = Mutex()
-    private var lastLook: Long? = null
+    val isScanning get() = Scans.isScanning
+    val status get() = Scans.status
+    private val notifier = ScanNotifier(activity)
 
     // Set once a folder is chosen, so that screens redraw.
     private var picked by mutableStateOf<String?>(null)
@@ -63,6 +55,9 @@ class LibraryKeeper(
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) scan()
         }
+
+    private val notifyPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     private val folderPicker =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -81,7 +76,9 @@ class LibraryKeeper(
         get() = ContextCompat.checkSelfPermission(activity, audioPermission) == PackageManager.PERMISSION_GRANTED
 
     private val tagsOutdated: Boolean
-        get() = preferences.getInt(TAGS_KEY, 0) < LibraryContract.TAGS_VERSION
+        get() = preferences.getInt(Scans.TAGS_KEY, 0) < LibraryContract.TAGS_VERSION
+
+    fun dismissStatus() = Scans.dismiss()
 
     fun chooseFolder() {
         if (!isScanning) folderPicker.launch(null)
@@ -135,7 +132,7 @@ class LibraryKeeper(
     fun keepFresh() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                val since = lastLook?.let { SystemClock.elapsedRealtime() - it }
+                val since = Scans.lastLook?.let { SystemClock.elapsedRealtime() - it }
                 if (since == null || since >= BACK_AGAIN_MS) refresh()
                 while (true) {
                     delay(WHILE_OPEN_MS)
@@ -147,46 +144,21 @@ class LibraryKeeper(
 
     /** Only for a library that has been scanned: the first scan is the user's to ask for. */
     private fun refresh() {
-        val ready = preferences.contains(TAGS_KEY) && canReadMusic && !tagsOutdated
-        if (!ready || isScanning) return
-        activity.lifecycleScope.launch { update(rereadAll = false) }
+        val scanned = preferences.contains(Scans.TAGS_KEY) && !tagsOutdated
+        if (scanned && canReadMusic && AutoFind(activity).on) Scans.quick(activity, musicDir)
     }
 
     private fun scan() {
         if (isScanning) return
-        isScanning = true
-        activity.lifecycleScope.launch {
-            update(rereadAll = true)
-            isScanning = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifier.allowed) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-
-    private suspend fun update(rereadAll: Boolean) {
-        scanning.withLock {
-            withContext(Dispatchers.IO) {
-                val dir = musicDir
-                if (dir.isDirectory) {
-                    val database = LibraryDatabase.getInstance(activity.applicationContext)
-                    // The library is one folder: songs from a previous choice go.
-                    database.dao().allPaths()
-                        .filterNot { isInside(it, dir.path) }
-                        .chunked(SQL_BATCH)
-                        .forEach { database.dao().deleteByPaths(it) }
-                    val store = RoomTrackStore.from(database)
-                    val report = LibraryScanner().scan(dir.toPath(), store, rereadAll = rereadAll)
-                    preferences.edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
-                    if (report.filesParsed > 0) Durations.fill(activity, database.dao())
-                }
-            }
-            lastLook = SystemClock.elapsedRealtime()
-        }
+        Scans.full(activity, musicDir)
     }
 
     private companion object {
-        const val TAGS_KEY = "tags_version"
         const val FOLDER_KEY = "music_folder"
         const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
-        const val SQL_BATCH = 500
         const val BACK_AGAIN_MS = 30_000L
         const val WHILE_OPEN_MS = 600_000L
     }

@@ -10,7 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -28,8 +31,15 @@ fun SettingsPage(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionTitle("Library")
             Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
-            val scanning = if (idle) "Read every file again. New songs are found on their own" else "Scanning..."
+            val scanning = if (idle) "Read every file again" else "Scanning..."
             Setting("Full rescan", scanning, idle, actions.rescan)
+            val context = LocalContext.current
+            val autoFind = remember(context) { AutoFind(context) }
+            var finds by remember { mutableStateOf(autoFind.on) }
+            SettingSwitch("Find new and removed songs automatically", finds) {
+                finds = it
+                autoFind.on = it
+            }
             val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
             Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
                 actions.navigator.open(DetailKind.Favorites, "")
@@ -50,7 +60,6 @@ fun SettingsPage(
             }
             Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
             SectionTitle("Accounts")
-            val context = LocalContext.current
             val lastFm = remember(context) { LastFmStore(context).load() }
             val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
             Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }

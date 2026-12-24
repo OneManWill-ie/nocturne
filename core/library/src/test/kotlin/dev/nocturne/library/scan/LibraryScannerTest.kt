@@ -77,6 +77,37 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun progressCountsFilesAndTheLogSaysHowItWent() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            write("b.flac", flacFile("Song B"))
+            write("notes.txt", "not audio".toByteArray())
+            var status = ScanStatus("Music")
+
+            val report = scanner.scan(dir, store, onProgress = { status = status.after(it) })
+            status = status.finished(report)
+
+            assertEquals(2, status.total)
+            assertEquals(2, status.done)
+            assertEquals(1, report.otherFiles)
+            assertEquals("Found 2 audio files", status.log[1])
+            assertEquals("Done: 2 read, 0 unchanged, 0 removed", status.log.last())
+            assertEquals(false, status.troubled)
+        }
+
+    @Test
+    fun anEmptyScanSaysWhatWasThereInstead() =
+        runBlocking {
+            write("song.wma", "?".toByteArray())
+
+            val status = ScanStatus("Music").finished(scanner.scan(dir, store))
+
+            assertTrue(status.troubled)
+            assertEquals("No audio files found", status.log[1])
+            assertTrue(status.log[2].startsWith("Other files there: 1. Nocturne reads mp3, flac"))
+        }
+
+    @Test
     fun aFolderThatCannotBeReadLosesNothing() =
         runBlocking {
             write("a.mp3", id3File("Song A", rating = 128))

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A crescent moon holding a note. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFB454"
+        android:pathData="M58,27 C41,28 28,41 28,56 C28,72 41,83 57,83 C68,83 78,77 82,68 C79,70 75,71 70,71 C55,71 45,60 45,47 C45,38 50,31 58,27 Z" />
+    <path
+        android:fillColor="#FFF4F4F6"
+        android:pathData="M68,31 L83,36 L83,44 L73,40.6 L73,55 C73,59.4 69,62.5 64.6,62.5 C61,62.5 58,60.4 58,57.2 C58,53.4 62,51 66,51 C66.7,51 67.4,51.1 68,51.3 Z" />
+</vector>

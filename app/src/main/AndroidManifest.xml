@@ -7,6 +7,8 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Only to show a library scan's progress; refusing it changes nothing else. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -17,6 +19,7 @@
          Android revoke the music permission people already granted. -->
     <application
         android:requestLegacyExternalStorage="@bool/legacy_storage"
+        android:icon="@mipmap/ic_launcher"
         android:label="Nocturne"
         android:supportsRtl="true">
         <activity

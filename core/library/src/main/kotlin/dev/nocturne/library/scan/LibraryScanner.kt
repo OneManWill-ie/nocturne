@@ -20,7 +20,7 @@ import java.nio.file.attribute.BasicFileAttributes
  * files under [root], skips unchanged (size + mtime), parses tags (tags win
  * on rating — D4), preserves app-side favorites, prunes vanished files (never
  * ones under a folder it couldn't open: unreadable isn't the same as gone).
- * Upserts are batched; [onProgress] fires per batch plus once at the end.
+ * Upserts are batched; [onProgress] fires as files are found and then per file.
  */
 class LibraryScanner(private val parser: TagParser = TagParser) {
     data class ScanReport(
@@ -29,6 +29,10 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         val filesUnchanged: Int,
         val filesPruned: Int,
         val errors: List<String>,
+        /** Files that aren't audio we read: a clue when nothing is found. */
+        val otherFiles: Int = 0,
+        /** Folders and files the system wouldn't open. */
+        val unreadable: List<String> = emptyList(),
     )
 
     data class ScanProgress(
@@ -36,6 +40,10 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         val filesParsed: Int,
         val filesUnchanged: Int,
         val errors: Int,
+        /** Zero while the files are still being found. */
+        val total: Int = 0,
+        /** The name of the file just dealt with. */
+        val current: String = "",
     )
 
     private sealed interface Outcome {
@@ -55,7 +63,8 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
     ): ScanReport =
         withContext(Dispatchers.IO) {
             val unreadable = ArrayList<Path>()
-            val files = collectFiles(root, unreadable)
+            var others = 0
+            val files = collectFiles(root, unreadable, onProgress) { others++ }
             val existingByPath = store.byPaths(files.map(Path::toString)).associateBy(TrackEntity::path)
 
             var parsed = 0
@@ -72,15 +81,15 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                         parsed++
                         if (batch.size >= BATCH_SIZE) {
                             flush(store, batch)
-                            onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size))
                         }
                     }
                     Outcome.Unchanged -> unchanged++
                     is Outcome.Failed -> errors.add(outcome.message)
                 }
+                val name = path.fileName.toString()
+                onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size, files.size, name))
             }
             flush(store, batch)
-            onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size))
 
             val pruned = prune(root, store, seenPaths, unreadable)
             ScanReport(
@@ -89,12 +98,16 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                 filesUnchanged = unchanged,
                 filesPruned = pruned,
                 errors = errors,
+                otherFiles = others,
+                unreadable = unreadable.map(Path::toString),
             )
         }
 
     private fun collectFiles(
         root: Path,
         unreadable: MutableList<Path>,
+        onProgress: (ScanProgress) -> Unit,
+        onOther: () -> Unit,
     ): List<Path> {
         val files = ArrayList<Path>()
         Files.walkFileTree(
@@ -104,7 +117,12 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                     file: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
-                    if (attrs.isRegularFile && extensionOf(file) in supportedExtensions) files.add(file)
+                    if (attrs.isRegularFile && extensionOf(file) in supportedExtensions) {
+                        files.add(file)
+                        if (files.size % FOUND_STEP == 0) onProgress(ScanProgress(files.size, 0, 0, 0))
+                    } else if (attrs.isRegularFile) {
+                        onOther()
+                    }
                     return FileVisitResult.CONTINUE
                 }
 
@@ -241,6 +259,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
 
     private companion object {
         const val BATCH_SIZE = 200
+        const val FOUND_STEP = 100
         const val EXPECTED_PATHS_FACTOR = 2
     }
 }
