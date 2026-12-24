@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,15 +51,7 @@ fun NocturneApp(
     val shelf = library.playlists
     val marked = rememberMarkedLibrary(shelf, tracks)
     val byId = remember(marked.tracks) { marked.tracks.associateBy { it.id.toString() } }
-    // Null until first built, so "no music" never flashes up.
-    var catalog by remember { mutableStateOf<Catalog?>(null) }
-    val history = rememberPlayHistory()
-    LaunchedEffect(marked, library.musicRoot, history) {
-        catalog =
-            withContext(Dispatchers.Default) {
-                buildCatalog(marked.tracks, library.musicRoot, marked.favoriteOrder).withPlays(history)
-            }
-    }
+    val catalog = rememberCatalog(marked, library.musicRoot)
     // Held on to, so the library is only redrawn when what it shows has changed.
     val actions =
         remember(controller, navigator) {
@@ -78,26 +71,53 @@ fun NocturneApp(
         remember(catalog, nowPlaying.mediaId, library.scan.isScanning, playlists) {
             catalog?.let { LibraryState(it, nowPlaying.mediaId, library.scan.isScanning, library.musicRoot, playlists) }
         }
-    CompositionLocalProvider(LocalCover provides byId[nowPlaying.mediaId]?.path, LocalSelection provides selection) {
-        Box(
-            modifier =
-                Modifier.onSizeChanged {
-                    playerSheet.heightPx = it.height.toFloat()
-                    queueSheet.heightPx = it.height.toFloat()
-                },
-        ) {
-            Backdrop()
-            LibraryAndBar(libraryState, actions, menus, selection, player != null, library.scan) {
-                if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
+    val covered = player != null && (playerSheet.isOpen || queueSheet.isOpen)
+    CompositionLocalProvider(
+        LocalCover provides byId[nowPlaying.mediaId]?.path,
+        LocalSelection provides selection,
+        LocalCovered provides covered,
+    ) {
+        CoverAccent(byId[nowPlaying.mediaId]?.path) {
+            Box(
+                modifier =
+                    Modifier.onSizeChanged {
+                        playerSheet.heightPx = it.height.toFloat()
+                        queueSheet.heightPx = it.height.toFloat()
+                    },
+            ) {
+                Backdrop()
+                LibraryAndBar(libraryState, actions, menus, selection, player != null, library.scan) {
+                    if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
+                }
+                if (player != null) {
+                    PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
+                }
             }
-            if (player != null) {
-                PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
-            }
+            if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
         }
-        if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
     }
     BackSteps(selection, playerSheet, queueSheet, player != null)
 }
+
+/** The library sorted into its pages; null until first built, so "no music" never flashes up. */
+@Composable
+private fun rememberCatalog(
+    marked: MarkedLibrary,
+    musicRoot: String,
+): Catalog? {
+    var catalog by remember { mutableStateOf<Catalog?>(null) }
+    val history = rememberPlayHistory()
+    LaunchedEffect(marked, musicRoot, history) {
+        catalog =
+            withContext(Dispatchers.Default) {
+                buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder).withPlays(history)
+            }
+    }
+    return catalog
+}
+
+/** Whether Now Playing or the queue hides the library, which then leaves Back alone. */
+val LocalCovered = compositionLocalOf { false }
 
 /** What Back undoes here. The handler declared last wins, so the queue closes first. */
 @Composable

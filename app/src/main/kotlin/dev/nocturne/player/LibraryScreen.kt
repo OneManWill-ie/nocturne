@@ -98,7 +98,9 @@ fun LibraryScreen(
             }
         }
     }
-    BackHandler(enabled = open != null) { actions.navigator.back() }
+    // Not by the order handlers were registered in: that had Back turning hidden pages.
+    val reachable = !LocalCovered.current && !selection.isActive
+    BackHandler(enabled = open != null && reachable) { actions.navigator.back() }
 }
 
 @Suppress("LongParameterList") // the pager and everything its pages show

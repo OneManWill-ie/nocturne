@@ -110,6 +110,14 @@ fun cachedBackdrop(path: String): Bitmap? = ArtCache.cachedBackdrop(path)
 
 suspend fun loadBackdrop(path: String): Bitmap? = ArtCache.backdrop(path)
 
+/** The colour of the file's cover, or null without one. */
+suspend fun loadCoverColour(path: String): Int? {
+    val art = ArtCache.backdrop(path) ?: return null
+    val pixels = IntArray(art.width * art.height)
+    art.getPixels(pixels, 0, art.width, 0, 0, art.width, art.height)
+    return coverColour(pixels)
+}
+
 @Composable
 fun rememberArt(
     path: String?,

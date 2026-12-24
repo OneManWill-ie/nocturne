@@ -32,6 +32,9 @@ fun AppearancePage(onBack: () -> Unit) {
     SettingsColumn("Appearance", onBack) {
         SectionTitle("Accent colour")
         Swatches(appearance.accent) { store.save(appearance.copy(accent = it)) }
+        SettingSwitch("Match the playing song's cover", appearance.fromCover) {
+            store.save(appearance.copy(fromCover = it))
+        }
         SectionTitle("Background")
         PageChoices(listOf(false, true), appearance.black, ::backgroundLabel) {
             store.save(appearance.copy(black = it))

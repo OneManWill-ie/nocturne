@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 
 /** The colour of everything that is on, playing or can be pressed. */
 enum class Accent(val colour: Color) {
+    Grey(Color(0xFFC4C4CC)),
     Amber(Color(0xFFFFB454)),
     Coral(Color(0xFFFF7A70)),
     Rose(Color(0xFFFF7EB6)),
@@ -30,7 +31,9 @@ enum class Accent(val colour: Color) {
 }
 
 data class Appearance(
-    val accent: Accent = Accent.Amber,
+    val accent: Accent = Accent.Grey,
+    /** Takes the accent from the playing song's cover, when it has a colour. */
+    val fromCover: Boolean = false,
     /** Pure black, which OLED screens leave unlit. */
     val black: Boolean = false,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
@@ -47,6 +50,7 @@ class AppearanceStore(context: Context) {
         val accent = preferences.getString(ACCENT, null)
         return Appearance(
             accent = Accent.entries.firstOrNull { it.name == accent } ?: usual.accent,
+            fromCover = preferences.getBoolean(FROM_COVER, usual.fromCover),
             black = preferences.getBoolean(BLACK, usual.black),
             cover = preferences.getFloat(COVER, usual.cover),
         )
@@ -55,6 +59,7 @@ class AppearanceStore(context: Context) {
     fun save(appearance: Appearance) {
         preferences.edit()
             .putString(ACCENT, appearance.accent.name)
+            .putBoolean(FROM_COVER, appearance.fromCover)
             .putBoolean(BLACK, appearance.black)
             .putFloat(COVER, appearance.cover)
             .apply()
@@ -69,6 +74,7 @@ class AppearanceStore(context: Context) {
 
     private companion object {
         const val ACCENT = "accent"
+        const val FROM_COVER = "from_cover"
         const val BLACK = "black"
         const val COVER = "cover"
     }
@@ -88,8 +94,10 @@ fun rememberAppearance(): Appearance {
 }
 
 /** Dark-first palette (spec-ui §5): near-black or black surfaces, one accent. */
-fun colorsFor(appearance: Appearance): ColorScheme {
-    val accent = appearance.accent.colour
+fun colorsFor(
+    appearance: Appearance,
+    accent: Color = appearance.accent.colour,
+): ColorScheme {
     val ground = if (appearance.black) Color.Black else Color(0xFF0E0E11)
     return darkColorScheme(
         primary = accent,
