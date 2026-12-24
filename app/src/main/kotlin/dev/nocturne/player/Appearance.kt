@@ -39,6 +39,8 @@ data class Appearance(
     val pageColours: PageColours = PageColours.Blend,
     /** Pure black, which OLED screens leave unlit. */
     val black: Boolean = false,
+    /** Names under the icons of the menus that come up when something is held. */
+    val menuWords: Boolean = false,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
     val cover: Float = 0.35f,
 )
@@ -58,6 +60,7 @@ class AppearanceStore(context: Context) {
             scrollNames = preferences.getBoolean(SCROLL_NAMES, usual.scrollNames),
             pageColours = PageColours.entries.firstOrNull { it.name == pages } ?: usual.pageColours,
             black = preferences.getBoolean(BLACK, usual.black),
+            menuWords = preferences.getBoolean(MENU_WORDS, usual.menuWords),
             cover = preferences.getFloat(COVER, usual.cover),
         )
     }
@@ -69,6 +72,7 @@ class AppearanceStore(context: Context) {
             .putBoolean(SCROLL_NAMES, appearance.scrollNames)
             .putString(PAGE_COLOURS, appearance.pageColours.name)
             .putBoolean(BLACK, appearance.black)
+            .putBoolean(MENU_WORDS, appearance.menuWords)
             .putFloat(COVER, appearance.cover)
             .apply()
     }
@@ -86,6 +90,7 @@ class AppearanceStore(context: Context) {
         const val SCROLL_NAMES = "scroll_names"
         const val PAGE_COLOURS = "page_colours"
         const val BLACK = "black"
+        const val MENU_WORDS = "menu_words"
         const val COVER = "cover"
     }
 }

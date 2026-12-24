@@ -51,6 +51,10 @@ fun AppearancePage(onBack: () -> Unit) {
         PageChoices(PageColours.entries, appearance.pageColours, PageColours::label) {
             store.save(appearance.copy(pageColours = it))
         }
+        SectionTitle("Hold menus")
+        SettingSwitch("Words under the icons", appearance.menuWords) {
+            store.save(appearance.copy(menuWords = it))
+        }
         SectionTitle("Now Playing")
         SettingSwitch("Scroll names too long to fit", appearance.scrollNames) {
             store.save(appearance.copy(scrollNames = it))

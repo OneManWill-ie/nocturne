@@ -49,7 +49,7 @@ fun SettingsPage(
                 actions.navigator.open(DetailKind.Artists, "")
             }
             SectionTitle("Layout")
-            Setting("Appearance", "Accent colour, black background, cover art") {
+            Setting("Appearance", "Accent colour, black background, cover art, menus") {
                 actions.navigator.open(DetailKind.Appearance, "")
             }
             Setting("Library tabs", "Which show, and in what order") {

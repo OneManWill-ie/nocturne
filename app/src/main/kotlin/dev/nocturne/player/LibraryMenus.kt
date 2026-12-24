@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
@@ -76,6 +77,15 @@ class Menus {
         }
     }
 }
+
+/** One tap in a menu sheet; [word] is the short name shown under it as a button, if words are on. */
+class MenuChoice(
+    val icon: ImageVector,
+    val label: String,
+    val word: String = label,
+    val lit: Boolean = false,
+    val run: () -> Unit,
+)
 
 class MenuAction(val label: String, val run: () -> Unit)
 
@@ -151,38 +161,48 @@ private fun TrackMenu(
     onNavigate: () -> Unit,
 ) {
     val track = target.track
-    val favorite = if (isFavorite) "Remove from favorites" else "Add to favorites"
     val dismiss = { menus.track = null }
-    ActionDialog(
-        title = track.title,
-        actions =
-            listOfNotNull(
-                target.select?.let { MenuAction("Select", it) },
-                MenuAction("Play next") { actions.playNext(listOf(track)) },
-                MenuAction("Add to queue") { actions.addToQueue(listOf(track)) },
-                target.rest.takeIf { it.size > 1 }?.let { rest ->
-                    MenuAction("Add this and ${rest.size - 1} below to queue") { actions.addToQueue(rest) }
-                },
-                MenuAction("Add to playlist") { menus.adding = listOf(track) },
-                albumKey(track)?.let {
-                    MenuAction("Go to album") {
-                        actions.openAlbum(track)
-                        onNavigate()
-                    }
-                },
-                tagValues(track.artist).firstOrNull()?.let {
-                    MenuAction("Go to artist") { menus.goToArtist(track, actions, onNavigate) }
-                },
-                MenuAction(favorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
-                target.remove?.let { MenuAction("Remove from playlist", it) },
-            ),
-        onDismiss = dismiss,
-    ) {
-        StarBar(rating = track.rating, onRate = {
-            actions.track.rate(track, it)
-            dismiss()
-        })
+    val buttons =
+        listOf(
+            MenuChoice(Glyphs.Next, "Play next", "Next") { actions.playNext(listOf(track)) },
+            MenuChoice(Glyphs.QueueAdd, "Add to queue", "Queue") { actions.addToQueue(listOf(track)) },
+            MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = listOf(track) },
+            MenuChoice(
+                if (isFavorite) Glyphs.Heart else Glyphs.HeartOutline,
+                if (isFavorite) "Remove from favorites" else "Add to favorites",
+                "Favorite",
+                lit = isFavorite,
+            ) { actions.track.setFavorite(listOf(track), !isFavorite) },
+        )
+    val rows =
+        listOfNotNull(
+            target.rest.takeIf { it.size > 1 }?.let { rest ->
+                MenuChoice(Glyphs.QueueBelow, "Add this and ${rest.size - 1} below to queue") {
+                    actions.addToQueue(rest)
+                }
+            },
+            albumKey(track)?.let {
+                MenuChoice(Glyphs.Album, "Go to album") {
+                    actions.openAlbum(track)
+                    onNavigate()
+                }
+            },
+            tagValues(track.artist).firstOrNull()?.let {
+                MenuChoice(Glyphs.Person, "Go to artist") { menus.goToArtist(track, actions, onNavigate) }
+            },
+            target.select?.let { MenuChoice(Glyphs.Select, "Select", run = it) },
+            target.remove?.let { MenuChoice(Glyphs.Remove, "Remove from playlist", run = it) },
+        )
+    val detail = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · ")
+    val header: @Composable () -> Unit = {
+        SheetHeader(track.path, track.title, detail) {
+            StarBar(rating = track.rating, onRate = {
+                actions.track.rate(track, it)
+                dismiss()
+            })
+        }
     }
+    MenuSheet(dismiss, header, buttons, rows)
 }
 
 /** For an album, artist, genre, folder or playlist. */
@@ -199,22 +219,25 @@ private fun GroupMenu(
         group.tracks.firstOrNull()
             ?.takeIf { target.kind == DetailKind.Album }
             ?.let { tagValues(it.albumArtist).firstOrNull() ?: tagValues(it.artist).firstOrNull() }
-    ActionDialog(
-        title = group.name,
-        actions =
-            listOfNotNull(
-                MenuAction("Play") { actions.play(group.tracks) },
-                MenuAction("Shuffle") { actions.shuffle(group.tracks) },
-                MenuAction("Play next") { actions.playNext(group.tracks) },
-                MenuAction("Add to queue") { actions.addToQueue(group.tracks) },
-                MenuAction("Add to playlist") { menus.adding = group.tracks },
-                artist?.let {
-                    MenuAction("Go to artist") {
-                        actions.openArtist(it)
-                        onNavigate()
-                    }
-                },
-            ),
-        onDismiss = { menus.group = null },
-    )
+    val buttons =
+        listOf(
+            MenuChoice(Glyphs.Play, "Play") { actions.play(group.tracks) },
+            MenuChoice(Glyphs.Shuffle, "Shuffle") { actions.shuffle(group.tracks) },
+            MenuChoice(Glyphs.Next, "Play next", "Next") { actions.playNext(group.tracks) },
+            MenuChoice(Glyphs.QueueAdd, "Add to queue", "Queue") { actions.addToQueue(group.tracks) },
+            MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = group.tracks },
+        )
+    val rows =
+        listOfNotNull(
+            artist?.let {
+                MenuChoice(Glyphs.Person, "Go to artist") {
+                    actions.openArtist(it)
+                    onNavigate()
+                }
+            },
+        )
+    val header: @Composable () -> Unit = {
+        SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail)
+    }
+    MenuSheet({ menus.group = null }, header, buttons, rows)
 }

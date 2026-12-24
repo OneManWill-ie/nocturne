@@ -62,6 +62,17 @@ object Glyphs {
     val Heart = glyph(HEART)
     val HeartOutline = outline(HEART)
     val Note = glyph("M11,4 L18,6 V9 L13,7.6 V16.5 A3.5,3.5 0 1 1 11,13.4 Z")
+    val PlaylistAdd =
+        glyph(
+            "M8,3 L15,5 V8 L10,6.6 V15.5 A3.5,3.5 0 1 1 8,12.4 Z " +
+                "M16,13 H18 V16 H21 V18 H18 V21 H16 V18 H13 V16 H16 Z",
+        )
+    val QueueBelow =
+        glyph("M11,4 H13 V13.2 L16.6,9.6 L18,11 L12,17 L6,11 L7.4,9.6 L11,13.2 Z M5,18.5 H19 V20.5 H5 Z")
+    val Album = outline("M12,3.5 a8.5,8.5 0 1,0 0.01,0 Z M12,10 a2,2 0 1,0 0.01,0 Z")
+    val Person = glyph("M12,4 a4,4 0 1,0 0.01,0 Z M4.5,20 C4.5,16 8,14 12,14 C16,14 19.5,16 19.5,20 Z")
+    val Select = outline("M5,5 H19 V19 H5 Z M8,12 L11,15 L16,9")
+    val Remove = outline("M12,4 a8,8 0 1,0 0.01,0 Z M8,12 H16")
 
     private fun outline(path: String): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
