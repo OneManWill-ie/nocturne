@@ -32,7 +32,12 @@ fun rememberTitleTags(
     val wanted = path != null && tags != null && wantsLookup(title, tags, choices)
     var found by remember(path) { mutableStateOf<Translations?>(null) }
     LaunchedEffect(path, wanted) {
-        if (path != null && tags != null && wanted) found = translationsOf(context, path, title, tags)
+        if (path != null && tags != null && wanted) {
+            found = translationsOf(context, path, title, tags)
+            // Only a translation is worth keeping in the file, not a romanised stand-in.
+            val translated = found?.translated
+            if (choices.saveToFile && translated != null) TranslationSaver.save(context, path, translated)
+        }
     }
     return withFound(tags.orEmpty(), found, choices.romanised)
 }

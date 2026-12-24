@@ -83,7 +83,7 @@ private fun LogoOnline(
 
 /** Shown only while files can't be written. */
 @Composable
-private fun WriteAccess() {
+fun WriteAccess() {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(FileAccess.canWrite(context)) }
     val screen =

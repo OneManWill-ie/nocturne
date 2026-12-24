@@ -156,7 +156,8 @@ object Id3v2Parser {
         val lead = b[from].toInt() and 0xFF
         val second = b[from + 1].toInt() and 0xFF
         val charset = if (lead == 0xFF && second == 0xFE) Charsets.UTF_16LE else Charsets.UTF_16BE
-        return String(b, from, length, charset)
+        // Each string carries its own byte-order mark, which is not part of the text.
+        return String(b, from, length, charset).removePrefix("\uFEFF")
     }
 
     private fun terminatorSize(encoding: Int): Int = if (encoding == 1 || encoding == 2) 2 else 1

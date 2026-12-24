@@ -20,6 +20,8 @@ internal object Id3Rewriter : TagRewriter {
     private const val HEADER = 10
     private const val UNSUPPORTED_FLAGS = 0xD0
     private const val NEW_PADDING = 1024
+    private const val UTF16: Byte = 1
+    private const val UTF8: Byte = 3
 
     /** Owner string for a frame we create, as other desktop players write it. */
     private const val EMAIL = "no@email"
@@ -29,21 +31,16 @@ internal object Id3Rewriter : TagRewriter {
     override fun rewrite(
         source: TagSource,
         out: OutputStream,
-        stars: Int,
+        edit: TagEdit,
     ): Boolean {
         val tag = if (hasTag(source)) tag(source) ?: return false else null
         val major = tag?.major ?: 3
-        var rated = false
+        val old = tag?.frames.orEmpty()
         val frames =
-            tag?.frames.orEmpty().map { frame ->
-                if (!isPopm(frame)) {
-                    frame
-                } else {
-                    rated = true
-                    rerated(frame, stars) ?: return false
-                }
-            }.toMutableList()
-        if (!rated && stars > 0) frames.add(popm(major, stars))
+            when (edit) {
+                is TagEdit.Rate -> rated(old, major, edit.stars) ?: return false
+                is TagEdit.Add -> old + userText(major, edit.name, edit.value)
+            }
 
         val body = ByteArrayOutputStream().apply { frames.forEach(::write) }.toByteArray()
         val room = tag?.let { it.end - HEADER } ?: 0L
@@ -58,6 +55,34 @@ internal object Id3Rewriter : TagRewriter {
         source.copyTo(out, tag?.end ?: 0L)
         return true
     }
+
+    /** [frames] with every POPM given [stars], one being added if there is none. */
+    private fun rated(
+        frames: List<ByteArray>,
+        major: Int,
+        stars: Int,
+    ): List<ByteArray>? {
+        val done = frames.map { if (isPopm(it)) rerated(it, stars) ?: return null else it }
+        return if (frames.none(::isPopm) && stars > 0) done + popm(major, stars) else done
+    }
+
+    /** A TXXX frame: UTF-8 in a v2.4 tag, and UTF-16 in v2.3, which has no UTF-8. */
+    private fun userText(
+        major: Int,
+        name: String,
+        value: String,
+    ): ByteArray {
+        val data =
+            if (major == 4) {
+                byteArrayOf(UTF8) + name.toByteArray() + byteArrayOf(0) + value.toByteArray()
+            } else {
+                byteArrayOf(UTF16) + utf16(name) + byteArrayOf(0, 0) + utf16(value)
+            }
+        val size = if (major == 4) syncsafe(data.size) else bigEndian(data.size)
+        return "TXXX".toByteArray() + size + byteArrayOf(0, 0) + data
+    }
+
+    private fun utf16(text: String) = byteArrayOf(-1, -2) + text.toByteArray(Charsets.UTF_16LE)
 
     override fun audioDigest(source: TagSource): ByteArray? {
         if (!hasTag(source)) return source.digestFrom(0)

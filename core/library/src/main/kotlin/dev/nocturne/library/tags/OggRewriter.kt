@@ -106,12 +106,12 @@ internal object OggRewriter : TagRewriter {
     override fun rewrite(
         source: TagSource,
         out: OutputStream,
-        stars: Int,
+        edit: TagEdit,
     ): Boolean {
         val headers = headers(source) ?: return false
         val comment = headers.packets[1]
         val prefix = if (comment.startsWith("OpusTags")) 8 else 7
-        val edited = commentsWithRating(comment.copyOfRange(prefix, comment.size), stars) ?: return false
+        val edited = edit.comments(comment.copyOfRange(prefix, comment.size)) ?: return false
         val packets = listOf(comment.copyOfRange(0, prefix) + edited) + headers.packets.drop(2)
         val pages = paginate(packets, headers.first.serial)
 

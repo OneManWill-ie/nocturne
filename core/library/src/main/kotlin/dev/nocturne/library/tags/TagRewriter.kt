@@ -3,13 +3,13 @@ package dev.nocturne.library.tags
 import java.io.OutputStream
 import java.security.MessageDigest
 
-/** Rewrites one container's rating tag into a new copy of the file. */
+/** Makes a [TagEdit] in one kind of container, into a new copy of the file. */
 internal interface TagRewriter {
     /** Writes the whole new file to [out]; false if this file's layout isn't one we dare edit. */
     fun rewrite(
         source: TagSource,
         out: OutputStream,
-        stars: Int,
+        edit: TagEdit,
     ): Boolean
 
     /** A digest of everything that is audio, which a rewrite must not change. */

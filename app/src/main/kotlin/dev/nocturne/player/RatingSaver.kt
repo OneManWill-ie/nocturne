@@ -16,10 +16,10 @@ import java.io.File
 /** Records a rating in the library and, when allowed, in the file's own tags. */
 object RatingSaver {
     // Outlives the screen: a half-finished save should still finish.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // One file at a time, so two quick taps can't rewrite the same file at once.
-    private val writer = Dispatchers.IO.limitedParallelism(1)
+    val writer = Dispatchers.IO.limitedParallelism(1)
 
     fun save(
         context: Context,

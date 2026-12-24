@@ -10,15 +10,24 @@ import java.io.ByteArrayOutputStream
 
 private const val RATING_KEY = "RATING"
 
+/** [block] with [this] edit made to it; null if its structure doesn't add up. */
+internal fun TagEdit.comments(block: ByteArray): ByteArray? =
+    when (this) {
+        is TagEdit.Rate ->
+            commentsSetting(block, RATING_KEY, stars.takeIf { it > 0 }?.let { Ratings.starsToVorbis(it).toString() })
+        is TagEdit.Add -> commentsSetting(block, name, value)
+    }
+
 /**
  * [block] (a Vorbis comment structure, plus whatever follows it) with its
- * RATING set to [stars] on the user's 1-5 scale, or removed for 0. Every
- * other byte of every other comment is kept, as is the trailer. Returns null
- * if the structure doesn't add up.
+ * [name] comment set to [value], or removed for null. Every other byte of every
+ * other comment is kept, as is the trailer. Returns null if the structure
+ * doesn't add up.
  */
-internal fun commentsWithRating(
+private fun commentsSetting(
     block: ByteArray,
-    stars: Int,
+    name: String,
+    value: String?,
 ): ByteArray? {
     var at = 0
 
@@ -45,17 +54,17 @@ internal fun commentsWithRating(
         val entry = block.copyOfRange(at, at + size)
         at += size
         val key = String(entry, Charsets.UTF_8).substringBefore('=')
-        if (!key.equals(RATING_KEY, ignoreCase = true)) {
+        if (!key.equals(name, ignoreCase = true)) {
             entries.add(entry)
-        } else if (stars > 0 && !written) {
+        } else if (value != null && !written) {
             // Keep the spelling the file already uses.
-            entries.add("$key=${Ratings.starsToVorbis(stars)}".toByteArray(Charsets.UTF_8))
+            entries.add("$key=$value".toByteArray(Charsets.UTF_8))
             written = true
         }
     }
-    if (stars > 0 && !written) entries.add("$RATING_KEY=${Ratings.starsToVorbis(stars)}".toByteArray())
+    if (value != null && !written) entries.add("$name=$value".toByteArray(Charsets.UTF_8))
 
-    val out = ByteArrayOutputStream(block.size + RATING_KEY.length * 2)
+    val out = ByteArrayOutputStream(block.size + name.length * 2)
     out.writeLittleEndian(vendor.size)
     out.write(vendor)
     out.writeLittleEndian(entries.size)

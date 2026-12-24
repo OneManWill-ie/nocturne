@@ -20,13 +20,13 @@ internal object FlacRewriter : TagRewriter {
     override fun rewrite(
         source: TagSource,
         out: OutputStream,
-        stars: Int,
+        edit: TagEdit,
     ): Boolean {
         val metadata = metadata(source) ?: return false
         val blocks = metadata.blocks.filter { it.type != PADDING }.toMutableList()
         val at = blocks.indexOfFirst { it.type == COMMENT }
         val old = if (at >= 0) blocks[at].data else emptyComments()
-        val edited = Block(COMMENT, commentsWithRating(old, stars) ?: return false)
+        val edited = Block(COMMENT, edit.comments(old) ?: return false)
         if (edited.data.size > MAX_BLOCK) return false
         if (at >= 0) blocks[at] = edited else blocks.add(minOf(1, blocks.size), edited)
 

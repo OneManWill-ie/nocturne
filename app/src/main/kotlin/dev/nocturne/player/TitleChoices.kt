@@ -28,6 +28,8 @@ data class TitleChoices(
     val lookUpLatin: Boolean = false,
     /** Stand a romanised spelling in where no translation is known. */
     val romanised: Boolean = false,
+    /** Write a translation found online into the file as TRANSLATEDTITLE. */
+    val saveToFile: Boolean = false,
 ) {
     companion object {
         const val TITLE = "%title%"
@@ -113,6 +115,7 @@ class TitleStore(private val preferences: SharedPreferences) {
             lookUp = preferences.getBoolean(LOOK_UP, usual.lookUp),
             lookUpLatin = preferences.getBoolean(LOOK_UP_LATIN, usual.lookUpLatin),
             romanised = preferences.getBoolean(ROMANISED, usual.romanised),
+            saveToFile = preferences.getBoolean(SAVE_TO_FILE, usual.saveToFile),
         )
     }
 
@@ -126,6 +129,7 @@ class TitleStore(private val preferences: SharedPreferences) {
             .putBoolean(LOOK_UP, choices.lookUp)
             .putBoolean(LOOK_UP_LATIN, choices.lookUpLatin)
             .putBoolean(ROMANISED, choices.romanised)
+            .putBoolean(SAVE_TO_FILE, choices.saveToFile)
             .apply()
     }
 
@@ -138,5 +142,6 @@ class TitleStore(private val preferences: SharedPreferences) {
         const val LOOK_UP = "look_up"
         const val LOOK_UP_LATIN = "look_up_latin"
         const val ROMANISED = "romanised"
+        const val SAVE_TO_FILE = "save_to_file"
     }
 }

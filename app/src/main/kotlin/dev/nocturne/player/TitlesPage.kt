@@ -57,6 +57,15 @@ private fun TitleOnline(
         SettingSwitch("With no translation, show the romanised spelling", choices.romanised) {
             save(choices.copy(romanised = it))
         }
+        SettingSwitch("Save found translations into the songs' files", choices.saveToFile) {
+            save(choices.copy(saveToFile = it))
+        }
+        SettingNote(
+            "Adds a TRANSLATEDTITLE tag to FLAC, MP3, Ogg and Opus files that have none, once a song has been " +
+                "shown on Now Playing. A wrong match stays in the file until you edit it.",
+            Modifier.padding(SettingSide, 0.dp),
+        )
+        if (choices.saveToFile) WriteAccess()
     }
 }
 
