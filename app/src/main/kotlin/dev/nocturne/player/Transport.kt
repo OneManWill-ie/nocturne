@@ -43,8 +43,8 @@ private class Round(
 )
 
 /**
- * Round buttons, biggest in the middle: play, the songs either side of it, and
- * the albums at the ends.
+ * Round buttons, biggest in the middle: play, the songs either side of it and,
+ * if wanted, the albums at the ends.
  */
 @Composable
 fun Transport(

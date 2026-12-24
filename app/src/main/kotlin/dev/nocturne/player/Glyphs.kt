@@ -20,8 +20,10 @@ object Glyphs {
     val Pause = glyph("M7,5 H10.5 V19 H7 Z M13.5,5 H17 V19 H13.5 Z")
     val Next = glyph("M6,6 L14.5,12 L6,18 Z M15.5,6 H18 V18 H15.5 Z")
     val Previous = glyph("M18,6 L9.5,12 L18,18 Z M6,6 H8.5 V18 H6 Z")
-    val Rewind = glyph("M12,5 L2,12 L12,19 Z M22,5 L12,12 L22,19 Z")
-    val FastForward = glyph("M2,5 L12,12 L2,19 Z M12,5 L22,12 L12,19 Z")
+
+    // Set off centre in their boxes: the weight of a triangle is nearer its flat side than its point.
+    val Rewind = glyph("M10.5,5 L0.5,12 L10.5,19 Z M20.5,5 L10.5,12 L20.5,19 Z")
+    val FastForward = glyph("M3.5,5 L13.5,12 L3.5,19 Z M13.5,5 L23.5,12 L13.5,19 Z")
     val PreviousAlbum = glyph("M8,8 L1,12 L8,16 Z M15.5,8 L8.5,12 L15.5,16 Z M23,8 L16,12 L23,16 Z")
     val NextAlbum = glyph("M1,8 L8,12 L1,16 Z M8.5,8 L15.5,12 L8.5,16 Z M16,8 L23,12 L16,16 Z")
     val Down = glyph("M6,8.5 L12,14.5 L18,8.5 L19.5,10 L12,17.5 L4.5,10 Z")

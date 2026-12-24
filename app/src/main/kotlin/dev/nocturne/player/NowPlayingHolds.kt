@@ -18,7 +18,7 @@ data class TransportChoices(
     /** How many times faster than playing a held button winds. */
     val windSpeed: Int = 10,
     /** A button at each end to jump an album. */
-    val albumButtons: Boolean = true,
+    val albumButtons: Boolean = false,
     /** A black circle behind each button. */
     val circles: Boolean = true,
 )
