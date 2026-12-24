@@ -29,6 +29,9 @@ rating into a file, editing a playlist file, or reading `.elrc` lyrics.
   can be your Favorites.
 - Lyrics from tags, `.lrc` and `.elrc`, followed by line or by word.
 - Several artists on one song, with your own separators.
+- A translated or original title beside the song's, when its tags have one.
+- A Now Playing menu showing which playlists hold the song; the buttons under
+  the player can be rearranged, and star ratings switched off.
 - Home-screen widgets: a small bar, the cover filling a large square, or just
   the cover in a 2×2.
 - A progress strip and notification while the library is read.
