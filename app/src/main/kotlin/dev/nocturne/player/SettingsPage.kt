@@ -77,7 +77,7 @@ fun SettingsPage(
 @Composable
 private fun LayoutSettings(actions: LibraryActions) {
     SectionTitle("Layout")
-    Setting("Appearance", "Accent colour, black background, cover art, menus") {
+    Setting("Appearance", "Accent colour, background, cover art, menus, queue") {
         actions.navigator.open(DetailKind.Appearance, "")
     }
     Setting("Library tabs", "Which show, and in what order") {

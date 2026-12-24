@@ -55,6 +55,13 @@ fun AppearancePage(onBack: () -> Unit) {
         SettingSwitch("Words under the icons", appearance.menuWords) {
             store.save(appearance.copy(menuWords = it))
         }
+        SectionTitle("The playing song in the queue")
+        SettingSwitch("Moving bars on its cover", appearance.queueBars) {
+            store.save(appearance.copy(queueBars = it))
+        }
+        SettingSwitch("Fill the row as it plays", appearance.queueFill) {
+            store.save(appearance.copy(queueFill = it))
+        }
         SectionTitle("Now Playing")
         SettingSwitch("Scroll names too long to fit", appearance.scrollNames) {
             store.save(appearance.copy(scrollNames = it))

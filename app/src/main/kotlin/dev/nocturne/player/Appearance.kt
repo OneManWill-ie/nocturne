@@ -49,6 +49,10 @@ data class Appearance(
     val black: Boolean = false,
     /** Names under the icons of the menus that come up when something is held. */
     val menuWords: Boolean = false,
+    /** Moving bars on the cover of the song the queue is on. */
+    val queueBars: Boolean = true,
+    /** The queue's row for that song fills as it plays. */
+    val queueFill: Boolean = true,
     /** Whether songs can be given stars at all. */
     val stars: Boolean = true,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
@@ -73,6 +77,8 @@ class AppearanceStore(context: Context) {
             pageColours = PageColours.entries.firstOrNull { it.name == pages } ?: usual.pageColours,
             black = preferences.getBoolean(BLACK, usual.black),
             menuWords = preferences.getBoolean(MENU_WORDS, usual.menuWords),
+            queueBars = preferences.getBoolean(QUEUE_BARS, usual.queueBars),
+            queueFill = preferences.getBoolean(QUEUE_FILL, usual.queueFill),
             stars = preferences.getBoolean(STARS, usual.stars),
             cover = preferences.getFloat(COVER, usual.cover),
         )
@@ -87,6 +93,8 @@ class AppearanceStore(context: Context) {
             .putString(PAGE_COLOURS, appearance.pageColours.name)
             .putBoolean(BLACK, appearance.black)
             .putBoolean(MENU_WORDS, appearance.menuWords)
+            .putBoolean(QUEUE_BARS, appearance.queueBars)
+            .putBoolean(QUEUE_FILL, appearance.queueFill)
             .putBoolean(STARS, appearance.stars)
             .putFloat(COVER, appearance.cover)
             .apply()
@@ -107,6 +115,8 @@ class AppearanceStore(context: Context) {
         const val PAGE_COLOURS = "page_colours"
         const val BLACK = "black"
         const val MENU_WORDS = "menu_words"
+        const val QUEUE_BARS = "queue_bars"
+        const val QUEUE_FILL = "queue_fill"
         const val STARS = "stars"
         const val COVER = "cover"
     }

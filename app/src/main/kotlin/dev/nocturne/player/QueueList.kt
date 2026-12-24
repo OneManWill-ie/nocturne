@@ -25,6 +25,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ private class QueueRow(val key: String, val track: TrackEntity?)
 private const val PLAYED_ALPHA = 0.5f
 private const val DISMISS_AT = 0.4f
 private const val CURRENT_ALPHA = 0.7f
+private const val WASH_ALPHA = 0.08f
 
 /** Swipe left removes a row; the handle drags it elsewhere; tap jumps to it. */
 @Composable
@@ -66,6 +68,8 @@ fun QueueList(
     val drop = remember(player) { { from: Int, to: Int -> player.moveMediaItem(from, to) } }
     val reorder = rememberReorder(list, swap, drop)
     val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
+    val appearance = LocalAppearance.current
+    val playing = PlayingLook(player, nowPlaying.isPlaying, appearance.queueBars, appearance.queueFill)
 
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
@@ -82,6 +86,7 @@ fun QueueList(
                         track = row.track,
                         isCurrent = index == nowPlaying.index,
                         isPlayed = index < nowPlaying.index,
+                        playing = playing,
                         handle = Modifier.reorderHandle(row.key, index, reorder),
                         onClick = {
                             player.seekToDefaultPosition(rows.indexOf(row))
@@ -162,7 +167,13 @@ internal fun SongRow(
     missing: String = "Missing track",
     selected: Boolean = false,
     canMove: Boolean = true,
+    /** Extra marks for the current row; the queue's. */
+    playing: PlayingLook? = null,
 ) {
+    val look = playing?.takeIf { isCurrent }
+    val progress = look?.takeIf { it.fill }?.let { rememberBarProgress(it.player) }
+    val wash = MaterialTheme.colorScheme.onSurface.copy(alpha = WASH_ALPHA)
+    val line = MaterialTheme.colorScheme.primary
     Row(
         modifier =
             Modifier
@@ -174,21 +185,14 @@ internal fun SongRow(
                         Color.Transparent
                     },
                 )
+                .then(if (progress == null) Modifier else Modifier.playedSoFar(progress, wash, line))
                 .picked(selected)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(start = Edge),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        Box(Modifier.size(Thumbnail)) {
-            AlbumArt(
-                path = track?.path,
-                sizePx = with(LocalDensity.current) { Thumbnail.roundToPx() },
-                corner = Corner,
-                modifier = Modifier.size(Thumbnail).alpha(if (isPlayed) PLAYED_ALPHA else 1f),
-            )
-            if (selected) PickedMark(Modifier.size(Thumbnail), Corner)
-        }
+        RowCover(track, look, isPlayed, selected)
         Column(modifier = Modifier.weight(1f).padding(vertical = Gap).alpha(if (isPlayed) PLAYED_ALPHA else 1f)) {
             MarkedTitle(track?.path, track?.title.orEmpty()) {
                 Text(
@@ -208,13 +212,46 @@ internal fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        TrackLength(track?.durationMs, Modifier.alpha(if (isPlayed) PLAYED_ALPHA else 1f))
+        RowLength(track?.durationMs, progress, isPlayed)
         // Keeps its space when hidden, so the row doesn't change shape.
         Box(modifier = (if (canMove) handle else Modifier).size(HandleTarget), contentAlignment = Alignment.Center) {
             if (canMove) {
                 Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun RowCover(
+    track: TrackEntity?,
+    look: PlayingLook?,
+    isPlayed: Boolean,
+    selected: Boolean,
+) {
+    Box(Modifier.size(Thumbnail)) {
+        AlbumArt(
+            path = track?.path,
+            sizePx = with(LocalDensity.current) { Thumbnail.roundToPx() },
+            corner = Corner,
+            modifier = Modifier.size(Thumbnail).alpha(if (isPlayed) PLAYED_ALPHA else 1f),
+        )
+        if (look?.bars == true) PlayingBars(look.moving, Corner, Modifier.size(Thumbnail))
+        if (selected) PickedMark(Modifier.size(Thumbnail), Corner)
+    }
+}
+
+/** The length, with the time gone by in front of it on a row that shows how far it is. */
+@Composable
+private fun RowLength(
+    lengthMs: Long?,
+    progress: State<Progress>?,
+    isPlayed: Boolean,
+) {
+    if (progress != null && lengthMs != null) {
+        PlayedOfLength(progress, lengthMs)
+    } else {
+        TrackLength(lengthMs, Modifier.alpha(if (isPlayed) PLAYED_ALPHA else 1f))
     }
 }
 
