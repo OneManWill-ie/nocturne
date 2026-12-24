@@ -69,12 +69,14 @@ private fun Page(
     playing: NowPlaying?,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(Gap),
+        // Thinner on its side, where height is short.
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gap, vertical = if (isWide()) WideGap else Gap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        val artPx = with(LocalDensity.current) { Art.roundToPx() }
-        AlbumArt(path = track?.path, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(Art))
+        val art = if (isWide()) WideArt else Art
+        val artPx = with(LocalDensity.current) { art.roundToPx() }
+        AlbumArt(path = track?.path, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(art))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track?.title ?: playing?.title.orEmpty(),
@@ -107,6 +109,8 @@ private fun ProgressLine(player: Player) {
 
 private const val BAR_ALPHA = 0.8f
 private val Art = 48.dp
+private val WideArt = 36.dp
+private val WideGap = 4.dp
 private val ArtCorner = 8.dp
 private val Control = 28.dp
 private val Corner = 16.dp

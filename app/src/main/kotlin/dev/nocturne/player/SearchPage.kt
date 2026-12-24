@@ -69,8 +69,10 @@ fun SearchPage(
             }
     }
     val lyrics = rememberLyricMatches(query, byLyrics, byPattern, state.catalog.tracks)
-    Column(Modifier.fillMaxSize()) {
-        SearchField(query, { query = it }, actions.navigator::back, asTyped = byPattern)
+    val field: @Composable (Modifier) -> Unit = { modifier ->
+        SearchField(query, { query = it }, actions.navigator::back, asTyped = byPattern, modifier)
+    }
+    val choices: @Composable () -> Unit = {
         SearchChoices(
             byLyrics,
             lyrics,
@@ -84,6 +86,18 @@ fun SearchPage(
                 preferences.edit().putBoolean(BY_PATTERN_KEY, it).apply()
             },
         )
+    }
+    Column(Modifier.fillMaxSize()) {
+        // On its side, the keyboard leaves no room for a second row.
+        if (isWide()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                field(Modifier.weight(1f))
+                choices()
+            }
+        } else {
+            field(Modifier.fillMaxWidth())
+            choices()
+        }
         if (query.isNotBlank() && results.isEmpty && lyrics.songs.isEmpty()) {
             val unfinished = byPattern && searchPattern(query) == null
             EmptyRow(if (unfinished) "Not a complete pattern yet." else "Nothing matches.")
@@ -134,12 +148,13 @@ private fun SearchField(
     onChange: (String) -> Unit,
     onBack: () -> Unit,
     asTyped: Boolean,
+    modifier: Modifier,
 ) {
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     // Not when coming back from a result, where the keyboard would be in the way.
     LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-    Row(Modifier.fillMaxWidth().padding(end = Side, bottom = Gap), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(end = Side, bottom = Gap), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
         }

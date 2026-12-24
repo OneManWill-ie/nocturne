@@ -63,7 +63,8 @@ fun Transport(
             player.pause()
             player.seekTo(0)
         }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = Edge), Alignment.Center) {
+    val edge = if (isWide()) WideEdge else Edge
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = edge), Alignment.Center) {
         val inner = SkipButton * 2 + PlayButton + Gap * 2
         val wanted = if (choices.albumButtons) inner + AlbumButton * 2 + Gap * 2 else inner
         // Shrunk together on a screen too narrow for them.
@@ -177,6 +178,7 @@ private fun wind(
 
 private const val WIND_EVERY_MS = 200L
 private val Edge = 14.dp
+private val WideEdge = 4.dp
 private val Gap = 3.dp
 private val AlbumButton = 44.dp
 private val SkipButton = 60.dp

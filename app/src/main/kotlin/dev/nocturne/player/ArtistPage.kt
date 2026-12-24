@@ -73,6 +73,8 @@ fun ArtistPage(
     ShowsCover(picture)
     val layout = remember { ArtistLayoutStore(context).load() }
     val shownAlbums = if (layout.albums) albums else emptyList()
+    // Twice as many covers across on its side, to keep them the size they were.
+    val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
     val heading: @Composable (String) -> Unit = { title -> SortedHeading(title, byName, descending, sort) }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
@@ -94,7 +96,7 @@ fun ArtistPage(
             }
             if (shownAlbums.isNotEmpty()) {
                 item { heading("Albums") }
-                albumGrid(shownAlbums, layout.perRow, actions, menus)
+                albumGrid(shownAlbums, perRow, actions, menus)
             }
             if (layout.songsShown(shownAlbums.size)) {
                 // Whichever section comes first carries the sort button.
@@ -204,7 +206,8 @@ private fun Banner(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(BANNER_SHAPE)
+                // Shallower on its side, or it would be the whole screen.
+                .aspectRatio(if (isWide()) WIDE_BANNER_SHAPE else BANNER_SHAPE)
                 .combinedClickable(onClick = {}, onLongClick = onHold),
     ) {
         AlbumArt(
@@ -272,6 +275,7 @@ private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
+private const val WIDE_BANNER_SHAPE = 4.5f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
 private val LogoHeight = 72.dp

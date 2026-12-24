@@ -82,19 +82,25 @@ fun LibraryScreen(
                 var sorting by remember { mutableStateOf(false) }
                 var filtering by remember { mutableStateOf(false) }
                 val page = shown[pager.currentPage.coerceAtMost(shown.lastIndex)]
-                LibraryHeader(state, actions) {
-                    FilterButton(page, filters.of(page).isOn) { filtering = true }
-                    if (sortKeys(page).isNotEmpty()) {
-                        IconButton(onClick = { sorting = true }) {
-                            Icon(Glyphs.Sort, contentDescription = "Sort ${page.title}")
+                val buttons = @Composable {
+                    HeaderButtons(state, actions) {
+                        FilterButton(page, filters.of(page).isOn) { filtering = true }
+                        if (sortKeys(page).isNotEmpty()) {
+                            IconButton(onClick = { sorting = true }) {
+                                Icon(Glyphs.Sort, contentDescription = "Sort ${page.title}")
+                            }
                         }
                     }
                 }
+                // On its side there is no height to spare for a title, and the buttons sit by the tabs.
+                val wide = isWide()
+                if (!wide) LibraryHeader(buttons)
                 val playlistOrder = page == LibraryPage.Favorites && actions.playlists.favoritesKey != null
                 if (sorting) SortDialog(page, sorts, "Playlist order".takeIf { playlistOrder }) { sorting = false }
                 if (filtering) FilterSheet(page, filters, state.catalog.genres) { filtering = false }
                 val view = { of: LibraryPage -> PageView(sorts.of(of), filters.of(of)) }
-                LibraryPages(pager, shown, state, actions, menus, view, { sorting = true }, Modifier.weight(1f))
+                val beside = buttons.takeIf { wide }
+                LibraryPages(pager, shown, state, actions, menus, view, { sorting = true }, beside, Modifier.weight(1f))
             }
         }
         if (open != null) {
@@ -119,10 +125,14 @@ private fun LibraryPages(
     menus: Menus,
     viewOf: (LibraryPage) -> PageView,
     onSort: () -> Unit,
+    beside: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     Column(modifier) {
-        PageTabs(pager, shown, onSort)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PageTabs(pager, shown, onSort) }
+            beside?.invoke()
+        }
         // The neighbours are composed ahead, so a swipe doesn't have to build a page as it moves.
         HorizontalPager(
             state = pager,
@@ -276,16 +286,23 @@ private fun PageTabs(
 }
 
 @Composable
-private fun LibraryHeader(
-    state: LibraryState,
-    actions: LibraryActions,
-    pageButtons: @Composable () -> Unit,
-) {
+private fun LibraryHeader(buttons: @Composable () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = ScreenPadding, end = TabEdge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        buttons()
+    }
+}
+
+@Composable
+private fun HeaderButtons(
+    state: LibraryState,
+    actions: LibraryActions,
+    pageButtons: @Composable () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         if (state.isScanning) CircularProgressIndicator()
         IconButton(onClick = { actions.navigator.open(DetailKind.Search, "") }) {
             Icon(Glyphs.Search, contentDescription = "Search")

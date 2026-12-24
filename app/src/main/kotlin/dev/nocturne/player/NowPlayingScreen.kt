@@ -7,7 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -68,55 +66,51 @@ fun NowPlayingScreen(
     albums: List<TrackGroup>,
 ) {
     val track = byId[nowPlaying.mediaId]
+    val buttons = rememberRowButtons()
+    val saved = rememberLyricSettings()
+    // Without its button there would be no way to put lyrics away.
+    val lyrics = if (NowButton.Lyrics in buttons) saved else saved.copy(shown = false)
+    val parts =
+        PlayerParts(
+            onClose = onClose,
+            onMore = { track?.let(onMore) },
+            cover = { modifier ->
+                TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }) { mediaId ->
+                    CoverSquare { square ->
+                        val path = byId[mediaId]?.path
+                        CoverOrLyrics(
+                            path,
+                            lyrics,
+                            square,
+                            cover = { Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) } },
+                        ) {
+                            LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            },
+            titles = { gap ->
+                Titles(
+                    nowPlaying,
+                    onArtist = { track?.let(onArtist) },
+                    onAlbum = { track?.let(onAlbum) },
+                    topGap = gap,
+                )
+            },
+            controls = { info ->
+                SeekBar(player)
+                Transport(player, nowPlaying.isPlaying, byId, albums)
+                if (track != null && LocalAppearance.current.stars) {
+                    StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
+                }
+                val mode = nowPlaying.repeatMode
+                ButtonRow(buttons) { RowButton(it, player, mode, track, byId, actions, saved, onShowQueue) }
+                if (info) InfoLine(player, track, byId)
+            },
+        )
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop()
-        Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Edge),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            TopRow(onClose) { track?.let(onMore) }
-            val buttons = rememberRowButtons()
-            val saved = rememberLyricSettings()
-            // Without its button there would be no way to put lyrics away.
-            val lyrics = if (NowButton.Lyrics in buttons) saved else saved.copy(shown = false)
-            // Edge to edge, so a tilted cover isn't cut off at the page's margins.
-            TrackPager(player, nowPlaying, Modifier.weight(1f).bleed(Edge), { pose(coverPose(it)) }) { mediaId ->
-                CoverSquare { square ->
-                    val path = byId[mediaId]?.path
-                    CoverOrLyrics(
-                        path,
-                        lyrics,
-                        square,
-                        cover = { Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) } },
-                    ) { LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize()) }
-                }
-            }
-            Titles(
-                nowPlaying,
-                onArtist = { track?.let(onArtist) },
-                onAlbum = { track?.let(onAlbum) },
-            )
-            SeekBar(player)
-            Transport(player, nowPlaying.isPlaying, byId, albums)
-            if (track != null && LocalAppearance.current.stars) {
-                StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
-            }
-            val mode = nowPlaying.repeatMode
-            ButtonRow(buttons) { RowButton(it, player, mode, track, byId, actions, saved, onShowQueue) }
-            InfoLine(player, track, byId)
-        }
-    }
-}
-
-/** Close on the left, the song's menu on the right. */
-@Composable
-private fun TopRow(
-    onClose: () -> Unit,
-    onMore: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        IconButton(onClick = onClose) { Icon(Glyphs.Down, contentDescription = "Close") }
-        IconButton(onClick = onMore) { Icon(Glyphs.More, contentDescription = "More") }
+        PlayerLayout(parts, Edge)
     }
 }
 

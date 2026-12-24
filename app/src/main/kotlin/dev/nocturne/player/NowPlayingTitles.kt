@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The song, then its artists and album, each leading to its own page. */
@@ -26,10 +27,11 @@ fun Titles(
     nowPlaying: NowPlaying,
     onArtist: () -> Unit,
     onAlbum: () -> Unit,
+    topGap: Dp,
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodyMedium.copy(color = quiet)
-    Column(modifier = Modifier.fillMaxWidth().padding(top = TopGap)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = topGap)) {
         SongTitle(nowPlaying.title)
         val artistLink = Modifier.clickable(onClick = onArtist).padding(vertical = Tap)
         val artist = @Composable { Name(displayArtist(nowPlaying.artist), small, artistLink) }
@@ -130,6 +132,5 @@ fun shareWidth(
     }
 }
 
-private val TopGap = 20.dp
 private val Tap = 8.dp
 private val AsideGap = 10.dp

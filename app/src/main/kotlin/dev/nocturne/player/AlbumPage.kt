@@ -7,19 +7,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,26 +47,45 @@ fun AlbumPage(
     val selection = LocalSelection.current
     val severalDiscs = remember(tracks) { tracks.map { it.discNumber ?: 1 }.distinct().size > 1 }
     ShowsCover(tracks.firstOrNull()?.path)
-    Column(Modifier.fillMaxSize()) {
-        BackRow(actions.navigator::back)
-        LazyColumn(Modifier.fillMaxSize()) {
-            item { AlbumHeader(album, actions, menus) }
-            itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
-                val disc = track.discNumber ?: 1
-                if (severalDiscs && disc != tracks.getOrNull(index - 1)?.let { it.discNumber ?: 1 }) {
-                    SectionTitle("Disc $disc")
+    val rows: LazyListScope.() -> Unit = {
+        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+            val disc = track.discNumber ?: 1
+            if (severalDiscs && disc != tracks.getOrNull(index - 1)?.let { it.discNumber ?: 1 }) {
+                SectionTitle("Disc $disc")
+            }
+            NumberedRow(
+                track = track,
+                albumArtist = album.detail,
+                isCurrent = currentId == track.id.toString(),
+                onClick = { actions.play(tracks, index) },
+                onLongClick = {
+                    menus.track(track, rest = tracks.drop(index)) {
+                        selection.start(picks(tracks), track.id.toString())
+                    }
+                },
+            )
+        }
+    }
+    if (isWide()) {
+        // The cover and buttons stay put on the left while the songs scroll.
+        Row(Modifier.fillMaxSize()) {
+            // Back sits beside the header rather than over it: height is what's short.
+            Row(Modifier.weight(WIDE_HEADER).fillMaxHeight()) {
+                IconButton(onClick = actions.navigator::back) {
+                    Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
                 }
-                NumberedRow(
-                    track = track,
-                    albumArtist = album.detail,
-                    isCurrent = currentId == track.id.toString(),
-                    onClick = { actions.play(tracks, index) },
-                    onLongClick = {
-                        menus.track(track, rest = tracks.drop(index)) {
-                            selection.start(picks(tracks), track.id.toString())
-                        }
-                    },
-                )
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Gap)) {
+                    AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH)
+                }
+            }
+            LazyColumn(Modifier.weight(1f - WIDE_HEADER).fillMaxHeight(), content = rows)
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            BackRow(actions.navigator::back)
+            LazyColumn(Modifier.fillMaxSize()) {
+                item { AlbumHeader(album, actions, menus, COVER_WIDTH) }
+                rows()
             }
         }
     }
@@ -72,6 +97,7 @@ private fun AlbumHeader(
     album: TrackGroup,
     actions: LibraryActions,
     menus: Menus,
+    coverWidth: Float,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         AlbumArt(
@@ -80,7 +106,7 @@ private fun AlbumHeader(
             corner = CoverCorner,
             modifier =
                 Modifier
-                    .fillMaxWidth(COVER_WIDTH)
+                    .fillMaxWidth(coverWidth)
                     .aspectRatio(1f)
                     .combinedClickable(onClick = {}, onLongClick = { menus.group(DetailKind.Album, album) }),
         )
@@ -181,6 +207,9 @@ private fun NumberedRow(
 private const val VARIOUS = "Various artists"
 private const val COVER_PX = 720
 private const val COVER_WIDTH = 0.7f
+private const val WIDE_COVER_WIDTH = 0.38f
+private const val BACK_ROTATION = 90f
+private const val WIDE_HEADER = 0.48f
 private const val MS_PER_MINUTE = 60_000L
 private val CoverCorner = 16.dp
 private val Side = 16.dp
