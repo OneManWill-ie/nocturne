@@ -94,6 +94,7 @@ private fun LayoutSettings(actions: LibraryActions) {
         actions.navigator.open(DetailKind.Widgets, "")
     }
     val context = LocalContext.current
+    SettingSwitch("Open folders one level at a time", BrowseFolders.levels) { BrowseFolders.set(context, it) }
     for (word in NameOrder.words) {
         SettingSwitch("Ignore \"$word\" when sorting by name", word in SortWords.ignored) {
             SortWords.set(context, word, it)

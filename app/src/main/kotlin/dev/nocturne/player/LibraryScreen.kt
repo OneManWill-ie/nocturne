@@ -210,7 +210,12 @@ private fun PageContent(
         LibraryPage.Genres -> groups(catalog.genres, DetailKind.Genre, "No genres")
         LibraryPage.Years -> groups(catalog.years, DetailKind.Year, "No songs with a year")
         LibraryPage.Decades -> groups(catalog.decades, DetailKind.Decade, "No songs with a year")
-        LibraryPage.Folders -> groups(catalog.folders, DetailKind.Folder, "No folders")
+        LibraryPage.Folders ->
+            if (BrowseFolders.levels) {
+                FolderTab(state, view, actions, menus)
+            } else {
+                groups(catalog.folders, DetailKind.Folder, "No folders")
+            }
     }
 }
 
@@ -362,7 +367,7 @@ private fun EmptyLibrary(
 // Not "page": earlier builds kept a number under that name.
 private const val PAGE_KEY = "page_name"
 private const val IDLE_TAB_ALPHA = 0.6f
-private const val NOTHING_MATCHES = "Nothing here matches the filter."
+internal const val NOTHING_MATCHES = "Nothing here matches the filter."
 private const val NO_FAVORITES = "No favorites yet. Long-press a song, or tap the heart while it plays."
 private const val NO_PLAYLISTS = "No .m3u or .m3u8 files found in the Music folder."
 private val ScreenPadding = 16.dp

@@ -81,6 +81,40 @@ private fun MediaRow(
     }
 }
 
+/** A folder to open, drawn as one rather than by a cover from inside it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FolderRow(
+    name: String,
+    detail: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(RowSide, RowPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        Box(Modifier.size(Thumbnail), contentAlignment = Alignment.Center) {
+            Icon(Glyphs.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** A song's length, down the right-hand side of every list of songs. */
 @Composable
 fun TrackLength(

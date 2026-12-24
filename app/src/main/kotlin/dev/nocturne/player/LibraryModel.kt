@@ -90,7 +90,7 @@ class LibraryState(
             DetailKind.Genre -> catalog.genres
             DetailKind.Year -> catalog.years
             DetailKind.Decade -> catalog.decades
-            DetailKind.Folder -> catalog.folders
+            DetailKind.Folder -> if (BrowseFolders.levels) catalog.folderTree else catalog.folders
             DetailKind.Playlist -> allPlaylists
             else -> emptyList()
         }

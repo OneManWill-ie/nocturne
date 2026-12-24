@@ -54,9 +54,11 @@ fun groupLabel(
  * Folders run by their whole path, so one inside another is marked by the outer
  * one's letter, which its detail ("Artist · 12 songs") starts with.
  */
-fun folderLabel(group: TrackGroup): String {
-    val path = if (" · " in group.detail) group.detail else group.name
-    val first = path.firstOrNull { !it.isWhitespace() } ?: return "#"
+fun folderLabel(group: TrackGroup): String = plainLetter(if (" · " in group.detail) group.detail else group.name)
+
+/** The first letter of a name as written, or '#' for anything else. */
+fun plainLetter(name: String): String {
+    val first = name.firstOrNull { !it.isWhitespace() } ?: return "#"
     return if (first.isLetter()) first.uppercase() else "#"
 }
 

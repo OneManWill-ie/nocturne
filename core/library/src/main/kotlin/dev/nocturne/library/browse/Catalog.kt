@@ -29,6 +29,8 @@ data class Catalog(
     val albumArtists: List<TrackGroup> = emptyList(),
     val years: List<TrackGroup> = emptyList(),
     val decades: List<TrackGroup> = emptyList(),
+    /** [folders] as they nest: every one with songs somewhere beneath it, holding all of them. */
+    val folderTree: List<TrackGroup> = emptyList(),
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -55,6 +57,7 @@ fun buildCatalog(
     val songs = if (NameOrder.skipped.isNotEmpty()) tracks.sortedWith(compareBy(byName) { it.title }) else tracks
     val albums = albumsOf(songs)
     val albumLabels = albums.associate { it.key to it.detail }
+    val folders = foldersOf(songs, musicRoot)
     return Catalog(
         tracks = songs,
         favorites = favorites(songs, favoriteOrder),
@@ -63,7 +66,8 @@ fun buildCatalog(
         artists = tagGroups(songs) { tagValues(it.artist) },
         genres = tagGroups(songs) { tagValues(it.genre) },
         albumArtists = tagGroups(songs) { albumArtistsOf(it, albumLabels) },
-        folders = foldersOf(songs, musicRoot),
+        folders = folders,
+        folderTree = folderTree(folders, musicRoot),
         years = yearGroups(songs),
         decades = decadeGroups(songs),
         smart =

@@ -137,6 +137,12 @@ private fun GroupPage(
             } else {
                 SongsPage(destination.kind, group, state.currentId, actions, menus)
             }
+        DetailKind.Folder ->
+            if (BrowseFolders.levels) {
+                FolderPage(group, state, actions, menus)
+            } else {
+                SongsPage(destination.kind, group, state.currentId, actions, menus)
+            }
         else -> SongsPage(destination.kind, group, state.currentId, actions, menus)
     }
 }
