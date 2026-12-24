@@ -3,8 +3,11 @@
 package dev.nocturne.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 
 enum class DetailKind {
@@ -32,9 +35,22 @@ enum class DetailKind {
 /** A page of its own, held by key so it follows rescans. */
 data class Destination(val kind: DetailKind, val key: String)
 
+data class LineFocus(val key: String, val line: Int)
+
 /** The pages opened over the library, the last one showing. */
 class Navigator(opened: List<Destination> = emptyList()) {
     val stack = opened.toMutableStateList()
+
+    /** A line a playlist's page should scroll to as soon as it can. */
+    var focus by mutableStateOf<LineFocus?>(null)
+
+    fun openPlaylist(
+        key: String,
+        line: Int,
+    ) {
+        focus = LineFocus(key, line)
+        open(DetailKind.Playlist, key)
+    }
 
     fun open(
         kind: DetailKind,

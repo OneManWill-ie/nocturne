@@ -37,3 +37,19 @@ fun songsInAlbumOrder(
     val place = albums.withIndex().associate { (at, album) -> album.key to at }
     return tracks.sortedBy { place[albumKey(it)] ?: Int.MAX_VALUE }
 }
+
+/** A playlist a song is in, and the line of it the song first appears on, counting from nought. */
+data class Place(
+    val playlist: TrackGroup,
+    val line: Int,
+)
+
+/** Every one of [playlists] that holds the song [trackId]. */
+fun placesOf(
+    trackId: Long,
+    playlists: List<TrackGroup>,
+): List<Place> =
+    playlists.mapNotNull { list ->
+        val line = list.lines.orEmpty().indexOfFirst { it.track?.id == trackId }
+        if (line < 0) null else Place(list, line)
+    }

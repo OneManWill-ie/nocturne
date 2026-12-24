@@ -74,6 +74,7 @@ object Glyphs {
     val QueueBelow =
         glyph("M11,4 H13 V13.2 L16.6,9.6 L18,11 L12,17 L6,11 L7.4,9.6 L11,13.2 Z M5,18.5 H19 V20.5 H5 Z")
     val Album = outline("M12,3.5 a8.5,8.5 0 1,0 0.01,0 Z M12,10 a2,2 0 1,0 0.01,0 Z")
+    val Folder = glyph("M3,5.5 H9.5 L11.5,7.5 H21 V19 H3 Z")
     val Person = glyph("M12,4 a4,4 0 1,0 0.01,0 Z M4.5,20 C4.5,16 8,14 12,14 C16,14 19.5,16 19.5,20 Z")
     val Select = outline("M5,5 H19 V19 H5 Z M8,12 L11,15 L16,9")
     val Remove = outline("M12,4 a8,8 0 1,0 0.01,0 Z M8,12 H16")

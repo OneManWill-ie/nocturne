@@ -62,6 +62,8 @@ fun NowPlayingScreen(
     onArtist: (TrackEntity) -> Unit,
     onAlbum: (TrackEntity) -> Unit,
     onMenu: (TrackEntity) -> Unit,
+    /** The menu in the corner, about where the song belongs. */
+    onMore: (TrackEntity) -> Unit,
     /** The library's albums, for the album buttons to move through. */
     albums: List<TrackGroup>,
 ) {
@@ -72,9 +74,7 @@ fun NowPlayingScreen(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Edge),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.Start)) {
-                Icon(Glyphs.Down, contentDescription = "Close")
-            }
+            TopRow(onClose) { track?.let(onMore) }
             val lyrics = rememberLyricSettings()
             // Edge to edge, so a tilted cover isn't cut off at the page's margins.
             TrackPager(player, nowPlaying, Modifier.weight(1f).bleed(Edge), { pose(coverPose(it)) }) { mediaId ->
@@ -102,6 +102,18 @@ fun NowPlayingScreen(
                 SleepButton()
             }
         }
+    }
+}
+
+/** Close on the left, the song's menu on the right. */
+@Composable
+private fun TopRow(
+    onClose: () -> Unit,
+    onMore: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        IconButton(onClick = onClose) { Icon(Glyphs.Down, contentDescription = "Close") }
+        IconButton(onClick = onMore) { Icon(Glyphs.More, contentDescription = "More") }
     }
 }
 

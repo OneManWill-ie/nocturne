@@ -36,6 +36,9 @@ class GroupTarget(val kind: DetailKind, val group: TrackGroup)
 /** Which menu or chooser is up. One holder for the library and Now Playing. */
 class Menus {
     var track by mutableStateOf<TrackTarget?>(null)
+
+    /** The song Now Playing's own menu is up for. */
+    var playing by mutableStateOf<TrackEntity?>(null)
     var group by mutableStateOf<GroupTarget?>(null)
 
     /** Songs waiting for a playlist to go into. */
@@ -84,8 +87,12 @@ class MenuChoice(
     val label: String,
     val word: String = label,
     val lit: Boolean = false,
+    /** A second line under the name, in a row. */
+    val detail: String = "",
     val run: () -> Unit,
 )
+
+class MenuSection(val title: String, val rows: List<MenuChoice>)
 
 class MenuAction(val label: String, val run: () -> Unit)
 
@@ -135,6 +142,7 @@ fun MenuHost(
         val isFavorite = state.catalog.favorites.any { it.id == target.track.id }
         TrackMenu(target, isFavorite, menus, actions, onNavigate)
     }
+    menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
     menus.group?.let { GroupMenu(it, menus, actions, onNavigate) }
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artists?.let { names ->

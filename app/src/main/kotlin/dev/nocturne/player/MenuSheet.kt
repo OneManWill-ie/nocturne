@@ -41,6 +41,8 @@ fun MenuSheet(
     header: @Composable () -> Unit,
     buttons: List<MenuChoice>,
     rows: List<MenuChoice>,
+    /** More rows under a heading of their own. */
+    section: MenuSection? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -62,6 +64,11 @@ fun MenuSheet(
             }
             if (rows.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = SheetGap))
             for (choice in rows) SheetRow(choice) { pick(choice) }
+            if (section != null && section.rows.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = SheetGap))
+                SectionTitle(section.title)
+                for (choice in section.rows) SheetRow(choice) { pick(choice) }
+            }
         }
     }
 }
@@ -99,7 +106,17 @@ private fun SheetRow(
         horizontalArrangement = Arrangement.spacedBy(HeaderSide),
     ) {
         Icon(choice.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(choice.label, style = MaterialTheme.typography.bodyLarge)
+        Column {
+            val name = MaterialTheme.typography.bodyLarge
+            Text(choice.label, style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (choice.detail.isNotEmpty()) {
+                Text(
+                    choice.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -16,6 +17,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +101,7 @@ private fun PlaylistLines(
             queueKeys(lines.map { it.path }).mapIndexed { i, key -> Line(key, lines[i]) }.toMutableStateList()
         }
     val list = rememberLazyListState()
+    ScrollToFocus(actions.navigator, playlist.key, list)
     val current by rememberUpdatedState(playlist)
     val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
     val drop =
@@ -145,6 +148,22 @@ private fun PlaylistLines(
         }
     }
 }
+
+/** Brings the asked-for line into view, with a couple above it to show where it sits. */
+@Composable
+private fun ScrollToFocus(
+    navigator: Navigator,
+    key: String,
+    list: LazyListState,
+) {
+    val focus = navigator.focus?.takeIf { it.key == key } ?: return
+    LaunchedEffect(focus) {
+        list.scrollToItem((focus.line - LINES_ABOVE).coerceAtLeast(0))
+        navigator.focus = null
+    }
+}
+
+private const val LINES_ABOVE = 2
 
 @Suppress("LongParameterList") // one line of the file and its gestures
 @Composable

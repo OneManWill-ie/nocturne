@@ -199,6 +199,7 @@ private fun PlayerSheets(
                 uncover(playerSheet, queueSheet)
             },
             onMenu = { menus.track(it) },
+            onMore = { menus.playing = it },
             albums = catalog?.albums.orEmpty(),
         )
     }
