@@ -33,6 +33,8 @@ enum class DetailKind {
     Logos,
     Appearance,
     History,
+    Year,
+    Decade,
 }
 
 /** A page of its own, held by key so it follows rescans. */

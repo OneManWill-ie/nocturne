@@ -77,8 +77,9 @@ fun sortKeys(page: LibraryPage): List<SortKey> =
         LibraryPage.Albums ->
             listOf(SortKey.Name, SortKey.Artist, SortKey.Year, SortKey.Added, SortKey.Length)
         LibraryPage.Folders -> listOf(SortKey.Name, SortKey.Songs, SortKey.Added, SortKey.Length)
-        LibraryPage.Artists, LibraryPage.AlbumArtists, LibraryPage.Genres, LibraryPage.Playlists ->
-            listOf(SortKey.Name, SortKey.Songs, SortKey.Length)
+        LibraryPage.Artists, LibraryPage.AlbumArtists, LibraryPage.Genres, LibraryPage.Playlists,
+        LibraryPage.Years, LibraryPage.Decades,
+        -> listOf(SortKey.Name, SortKey.Songs, SortKey.Length)
         LibraryPage.Recent -> emptyList()
     }
 
@@ -90,7 +91,13 @@ private fun label(
     key: SortKey,
 ): String =
     when (key) {
-        SortKey.Name -> if (listsSongs(page)) "Title" else "Name"
+        SortKey.Name ->
+            when {
+                listsSongs(page) -> "Title"
+                page == LibraryPage.Years -> "Year"
+                page == LibraryPage.Decades -> "Decade"
+                else -> "Name"
+            }
         SortKey.Added -> "Date added"
         SortKey.Songs -> "Number of songs"
         else -> key.name

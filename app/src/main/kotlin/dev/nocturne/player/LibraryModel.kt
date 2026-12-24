@@ -22,6 +22,8 @@ enum class LibraryPage(val title: String) {
     Artists("Artists"),
     AlbumArtists("Album artists"),
     Genres("Genres"),
+    Years("Years"),
+    Decades("Decades"),
     Folders("Folders"),
 }
 
@@ -85,6 +87,8 @@ class LibraryState(
             DetailKind.AlbumArtist -> catalog.albumArtists
             DetailKind.Album -> catalog.albums
             DetailKind.Genre -> catalog.genres
+            DetailKind.Year -> catalog.years
+            DetailKind.Decade -> catalog.decades
             DetailKind.Folder -> catalog.folders
             DetailKind.Playlist -> allPlaylists
             else -> emptyList()

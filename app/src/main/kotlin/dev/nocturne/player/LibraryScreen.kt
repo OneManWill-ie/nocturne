@@ -39,8 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.nocturne.library.browse.SortOrder
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.browse.filterGroups
+import dev.nocturne.library.browse.filterTracks
 import dev.nocturne.library.browse.sortGroups
 import dev.nocturne.library.browse.sortTracks
 import dev.nocturne.library.db.TrackEntity
@@ -56,6 +57,7 @@ fun LibraryScreen(
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
     val tabs = remember { TabChoices(preferences) }
+    val filters = tabs.filters
     val sorts = remember { SortChoices(preferences) }
     val shown = tabs.shown
     val pager = rememberRememberedPager(shown)
@@ -78,8 +80,10 @@ fun LibraryScreen(
                 EmptyLibrary(state, actions, Modifier.weight(1f))
             } else {
                 var sorting by remember { mutableStateOf(false) }
+                var filtering by remember { mutableStateOf(false) }
                 val page = shown[pager.currentPage.coerceAtMost(shown.lastIndex)]
                 LibraryHeader(state, actions) {
+                    FilterButton(page, filters.of(page).isOn) { filtering = true }
                     if (sortKeys(page).isNotEmpty()) {
                         IconButton(onClick = { sorting = true }) {
                             Icon(Glyphs.Sort, contentDescription = "Sort ${page.title}")
@@ -88,7 +92,9 @@ fun LibraryScreen(
                 }
                 val playlistOrder = page == LibraryPage.Favorites && actions.playlists.favoritesKey != null
                 if (sorting) SortDialog(page, sorts, "Playlist order".takeIf { playlistOrder }) { sorting = false }
-                LibraryPages(pager, shown, state, actions, menus, sorts, { sorting = true }, Modifier.weight(1f))
+                if (filtering) FilterSheet(page, filters, state.catalog.genres) { filtering = false }
+                val view = { of: LibraryPage -> PageView(sorts.of(of), filters.of(of)) }
+                LibraryPages(pager, shown, state, actions, menus, view, { sorting = true }, Modifier.weight(1f))
             }
         }
         if (open != null) {
@@ -111,7 +117,7 @@ private fun LibraryPages(
     state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
-    sorts: SortChoices,
+    viewOf: (LibraryPage) -> PageView,
     onSort: () -> Unit,
     modifier: Modifier,
 ) {
@@ -125,28 +131,38 @@ private fun LibraryPages(
             key = { pageKey(shown, it) },
         ) { index ->
             val page = shown.getOrNull(index) ?: return@HorizontalPager
-            PageContent(page, sorts.of(page), state, actions, menus)
+            PageContent(page, viewOf(page), state, actions, menus)
         }
     }
 }
 
+@Suppress("CyclomaticComplexMethod") // a branch a page
 @Composable
 private fun PageContent(
     page: LibraryPage,
-    order: SortOrder,
+    view: PageView,
     state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
 ) {
     val catalog = state.catalog
+    val order = view.order
+    val filter = view.filter
+    val empty = { text: String -> if (filter.isOn) NOTHING_MATCHES else text }
 
     @Composable
     fun songs(
         tracks: List<TrackEntity>,
         emptyText: String,
     ) {
-        val sorted = remember(tracks, order) { sortTracks(tracks, order) }
-        TrackPage(sorted, state.currentId, actions, menus, emptyText, order)
+        val sorted = remember(tracks, view) { sortTracks(filterTracks(tracks, filter), order) }
+        TrackPage(sorted, state.currentId, actions, menus, empty(emptyText), order)
+    }
+
+    @Composable
+    fun viewed(unsorted: List<TrackGroup>): List<TrackGroup> {
+        val kept = remember(unsorted, filter) { filterGroups(unsorted, filter) }
+        return remember(kept, order) { sortGroups(kept, order) }
     }
 
     @Composable
@@ -154,40 +170,49 @@ private fun PageContent(
         unsorted: List<TrackGroup>,
         kind: DetailKind,
         emptyText: String,
-    ) {
-        val sorted = remember(unsorted, order) { sortGroups(unsorted, order) }
-        GroupList(sorted, kind, actions, menus, emptyText, order)
-    }
+    ) = GroupList(viewed(unsorted), kind, actions, menus, empty(emptyText), order)
 
     when (page) {
         LibraryPage.Favorites -> songs(catalog.favorites, NO_FAVORITES)
         LibraryPage.Tracks -> songs(catalog.tracks, "No songs")
-        LibraryPage.Albums -> {
-            val sorted = remember(catalog.albums, order) { sortGroups(catalog.albums, order) }
-            AlbumGrid(sorted, actions, menus, order)
+        LibraryPage.Albums ->
+            AlbumGrid(viewed(catalog.albums), actions, menus, order, empty("No albums"))
+        // Its order is what it is, so only the filter applies.
+        LibraryPage.Recent -> {
+            val recent = remember(catalog.recentAlbums, filter) { filterGroups(catalog.recentAlbums, filter) }
+            AlbumGrid(recent, actions, menus, emptyText = empty("No albums"))
         }
-        LibraryPage.Recent -> AlbumGrid(catalog.recentAlbums, actions, menus)
-        LibraryPage.Playlists -> PlaylistList(order, state, actions, menus)
+        LibraryPage.Playlists -> PlaylistList(view, state, actions, menus)
         LibraryPage.Artists -> groups(catalog.artists, DetailKind.Artist, "No artists")
         LibraryPage.AlbumArtists -> groups(catalog.albumArtists, DetailKind.AlbumArtist, "No album artists")
         LibraryPage.Genres -> groups(catalog.genres, DetailKind.Genre, "No genres")
+        LibraryPage.Years -> groups(catalog.years, DetailKind.Year, "No songs with a year")
+        LibraryPage.Decades -> groups(catalog.decades, DetailKind.Decade, "No songs with a year")
         LibraryPage.Folders -> groups(catalog.folders, DetailKind.Folder, "No folders")
     }
 }
 
 @Composable
 private fun PlaylistList(
-    order: SortOrder,
+    view: PageView,
     state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
 ) {
     var naming by remember { mutableStateOf(false) }
-    val empty = if (state.playlists == null) "Reading playlists..." else NO_PLAYLISTS
+    val order = view.order
+    val filter = view.filter
+    val empty =
+        when {
+            state.playlists == null -> "Reading playlists..."
+            filter.isOn -> NOTHING_MATCHES
+            else -> NO_PLAYLISTS
+        }
     // The rated lists stay on top; the order is for the files.
     val playlists =
-        remember(state.catalog.smart, state.playlists, order) {
-            state.catalog.smart + sortGroups(state.playlists.orEmpty(), order)
+        remember(state.catalog.smart, state.playlists, view) {
+            filterGroups(state.catalog.smart, filter) +
+                sortGroups(filterGroups(state.playlists.orEmpty(), filter), order)
         }
     GroupList(playlists, DetailKind.Playlist, actions, menus, empty, order) {
         ActionRow(Glyphs.Plus, "New playlist") { naming = true }
@@ -202,7 +227,7 @@ private fun PlaylistList(
 private fun rememberRememberedPager(shown: List<LibraryPage>): PagerState {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    // A new arrangement of tabs is a new pager, opened on the same page.
+    // A new view of tabs is a new pager, opened on the same page.
     val pager =
         key(shown) {
             val initial =
@@ -306,6 +331,7 @@ private fun EmptyLibrary(
 // Not "page": earlier builds kept a number under that name.
 private const val PAGE_KEY = "page_name"
 private const val IDLE_TAB_ALPHA = 0.6f
+private const val NOTHING_MATCHES = "Nothing here matches the filter."
 private const val NO_FAVORITES = "No favorites yet. Long-press a song, or tap the heart while it plays."
 private const val NO_PLAYLISTS = "No .m3u or .m3u8 files found in the Music folder."
 private val ScreenPadding = 16.dp

@@ -40,6 +40,7 @@ fun TabsPage(
 
     Column(Modifier.fillMaxSize()) {
         BackRow(onBack, "Library tabs", "Tick to show, drag to reorder")
+        SettingSwitch("Keep filters after closing the app", tabs.filters.remember) { tabs.filters.keep(it) }
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
             itemsIndexed(rows, key = { _, tab -> tab.page.name }) { index, tab ->
                 val placement =

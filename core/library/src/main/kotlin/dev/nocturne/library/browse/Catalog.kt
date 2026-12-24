@@ -27,6 +27,8 @@ data class Catalog(
     /** Lists Nocturne makes itself, such as "Top rated", when anything falls in them. */
     val smart: List<TrackGroup> = emptyList(),
     val albumArtists: List<TrackGroup> = emptyList(),
+    val years: List<TrackGroup> = emptyList(),
+    val decades: List<TrackGroup> = emptyList(),
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -59,6 +61,8 @@ fun buildCatalog(
         genres = tagGroups(tracks) { tagValues(it.genre) },
         albumArtists = tagGroups(tracks) { albumArtistsOf(it, albumLabels) },
         folders = foldersOf(tracks, musicRoot),
+        years = yearGroups(tracks),
+        decades = decadeGroups(tracks),
         smart =
             listOfNotNull(
                 ratedGroup("Top rated", tracks.filter { it.rating >= 2 }.sortedByDescending { it.rating }),

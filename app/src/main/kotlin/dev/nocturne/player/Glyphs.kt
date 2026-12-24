@@ -26,6 +26,7 @@ object Glyphs {
     val FastForward = glyph("M3.5,5 L13.5,12 L3.5,19 Z M13.5,5 L23.5,12 L13.5,19 Z")
     val PreviousAlbum = glyph("M8,8 L1,12 L8,16 Z M15.5,8 L8.5,12 L15.5,16 Z M23,8 L16,12 L23,16 Z")
     val NextAlbum = glyph("M1,8 L8,12 L1,16 Z M8.5,8 L15.5,12 L8.5,16 Z M16,8 L23,12 L16,16 Z")
+    val Filter = glyph("M3.5,5 H20.5 L14,12.8 V19.5 L10,17.5 V12.8 Z")
     val Down = glyph("M6,8.5 L12,14.5 L18,8.5 L19.5,10 L12,17.5 L4.5,10 Z")
     val Repeat = glyph("M7,7 H17 V4 L21,8 L17,12 V9 H9 V12 H7 Z M17,17 H7 V20 L3,16 L7,12 V15 H15 V12 H17 Z")
     val RepeatOne =

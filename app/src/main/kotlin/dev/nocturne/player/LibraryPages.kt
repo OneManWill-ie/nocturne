@@ -99,8 +99,9 @@ fun AlbumGrid(
     actions: LibraryActions,
     menus: Menus,
     order: SortOrder = SortOrder(),
+    emptyText: String = "No albums",
 ) {
-    if (albums.isEmpty()) return EmptyPage("No albums")
+    if (albums.isEmpty()) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyGridState() }
     LazyVerticalGrid(
         state = state,

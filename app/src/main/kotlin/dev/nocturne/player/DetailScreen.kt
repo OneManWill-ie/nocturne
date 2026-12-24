@@ -39,6 +39,7 @@ fun DetailScreen(
             DetailKind.Search -> SearchPage(state, actions, menus)
             DetailKind.Artist, DetailKind.AlbumArtist, DetailKind.Album -> GroupPage(destination, state, actions, menus)
             DetailKind.Genre, DetailKind.Folder, DetailKind.Playlist -> GroupPage(destination, state, actions, menus)
+            DetailKind.Year, DetailKind.Decade -> GroupPage(destination, state, actions, menus)
             else -> SettingsPageOf(destination.kind, state, actions, tabs)
         }
     }
@@ -50,6 +51,8 @@ private val ThingPages =
         DetailKind.AlbumArtist,
         DetailKind.Album,
         DetailKind.Genre,
+        DetailKind.Year,
+        DetailKind.Decade,
         DetailKind.Folder,
         DetailKind.Playlist,
     )
