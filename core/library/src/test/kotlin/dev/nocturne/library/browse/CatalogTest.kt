@@ -101,8 +101,8 @@ class CatalogTest {
                 track("/music/a/3.opus").copy(rating = 5),
                 track("/music/a/4.opus"),
             )
-        assertEquals(listOf("Top rated", "Low rated"), result.rated.map { it.name })
-        assertEquals(listOf("3.opus", "2.opus"), result.rated.first().tracks.map { it.title })
+        assertEquals(listOf("Top rated", "Low rated"), result.smart.map { it.name })
+        assertEquals(listOf("3.opus", "2.opus"), result.smart.first().tracks.map { it.title })
     }
 
     @Test

@@ -2,8 +2,6 @@ package dev.nocturne.playback.lastfm
 
 import android.content.Context
 import android.os.SystemClock
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import dev.nocturne.library.browse.ArtistSeparators
@@ -17,9 +15,9 @@ import kotlinx.coroutines.sync.withLock
 /** Tells Last.fm what [player] plays, when an account is connected. */
 class Scrobbler(
     context: Context,
-    private val player: Player,
+    player: Player,
     private val scope: CoroutineScope,
-) : Player.Listener {
+) {
     private val store = LastFmStore(context)
     private val separators = ArtistSeparators(context)
     private val sending = Mutex()
@@ -32,46 +30,26 @@ class Scrobbler(
                 }
             }
         }
-    private var mediaId: String? = null
-    private var announced = false
+    private val feed =
+        ListenFeed(
+            player,
+            tracker,
+            listenFor = { listenOf(it.mediaMetadata.songTags(separators.load()), store.load().tags) },
+            onBegin = ::announce,
+        )
 
     fun start() {
-        player.addListener(this)
+        feed.start()
         flush()
     }
 
-    fun stop() {
-        tracker.start(null)
-        player.removeListener(this)
-    }
+    fun stop() = feed.stop()
 
-    override fun onMediaItemTransition(
-        mediaItem: MediaItem?,
-        reason: Int,
-    ) {
-        val same = mediaItem?.mediaId == mediaId
-        val edited = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-        if (carriesOn(same, edited, player.currentPosition)) return
-        mediaId = mediaItem?.mediaId
-        announced = false
-        tracker.start(mediaItem?.mediaMetadata?.let { listenOf(it.songTags(separators.load()), store.load().tags) })
-        if (player.isPlaying) begin()
-    }
+    private var announced = false
 
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-        if (isPlaying) begin() else tracker.pause()
-    }
-
-    override fun onEvents(
-        player: Player,
-        events: Player.Events,
-    ) {
-        val duration = player.duration
-        if (duration != C.TIME_UNSET && player.currentMediaItem?.mediaId == mediaId) tracker.duration(duration)
-    }
-
-    private fun begin() {
-        tracker.play()
+    /** "Now playing", once for each song. */
+    private fun announce(firstTime: Boolean) {
+        if (firstTime) announced = false
         val song = tracker.current
         val account = connected()
         if (song == null || account == null || announced) return

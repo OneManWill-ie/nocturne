@@ -52,10 +52,11 @@ fun NocturneApp(
     val byId = remember(marked.tracks) { marked.tracks.associateBy { it.id.toString() } }
     // Null until first built, so "no music" never flashes up.
     var catalog by remember { mutableStateOf<Catalog?>(null) }
-    LaunchedEffect(marked, library.musicRoot) {
+    val history = rememberPlayHistory()
+    LaunchedEffect(marked, library.musicRoot, history) {
         catalog =
             withContext(Dispatchers.Default) {
-                buildCatalog(marked.tracks, library.musicRoot, marked.favoriteOrder)
+                buildCatalog(marked.tracks, library.musicRoot, marked.favoriteOrder).withPlays(history)
             }
     }
     // Held on to, so the library is only redrawn when what it shows has changed.

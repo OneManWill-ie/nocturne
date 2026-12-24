@@ -25,6 +25,7 @@ enum class DetailKind {
     Widgets,
     NowPlayingButtons,
     Appearance,
+    History,
 }
 
 /** A page of its own, held by key so it follows rescans. */

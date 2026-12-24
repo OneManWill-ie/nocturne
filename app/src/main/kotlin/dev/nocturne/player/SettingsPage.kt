@@ -65,6 +65,7 @@ fun SettingsPage(
                 actions.navigator.open(DetailKind.ReplayGain, "")
             }
             Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
+            Setting("Play history", "Recently and most played") { actions.navigator.open(DetailKind.History, "") }
             SectionTitle("Accounts")
             val lastFm = remember(context) { LastFmStore(context).load() }
             val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"

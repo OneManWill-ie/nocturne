@@ -184,8 +184,8 @@ private fun PlaylistList(
     val empty = if (state.playlists == null) "Reading playlists..." else NO_PLAYLISTS
     // The rated lists stay on top; the order is for the files.
     val playlists =
-        remember(state.catalog.rated, state.playlists, order) {
-            state.catalog.rated + sortGroups(state.playlists.orEmpty(), order)
+        remember(state.catalog.smart, state.playlists, order) {
+            state.catalog.smart + sortGroups(state.playlists.orEmpty(), order)
         }
     GroupList(playlists, DetailKind.Playlist, actions, menus, empty, order) {
         ActionRow(Glyphs.Plus, "New playlist") { naming = true }

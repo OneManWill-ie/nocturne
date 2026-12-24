@@ -9,6 +9,8 @@ class ListenTracker(
     private val elapsed: () -> Long,
     /** Seconds since 1970. */
     private val now: () -> Long,
+    /** Whether so much of a song of that length is enough. */
+    private val counts: (durationMs: Long, playedMs: Long) -> Boolean = ::countsAsListen,
     private val onListen: (Listen) -> Unit,
 ) {
     private var song: Listen? = null
@@ -39,7 +41,7 @@ class ListenTracker(
         since?.let { playedMs += elapsed() - it }
         since = null
         val heard = song ?: return
-        if (!sent && countsAsListen(heard.durationMs, playedMs)) {
+        if (!sent && counts(heard.durationMs, playedMs)) {
             sent = true
             onListen(heard)
         }

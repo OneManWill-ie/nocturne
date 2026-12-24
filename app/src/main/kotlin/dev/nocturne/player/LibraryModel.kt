@@ -77,7 +77,7 @@ class LibraryState(
     val playlists: List<TrackGroup>?,
 ) {
     /** The rated lists first, then the files. */
-    val allPlaylists: List<TrackGroup> get() = catalog.rated + playlists.orEmpty()
+    val allPlaylists: List<TrackGroup> get() = catalog.smart + playlists.orEmpty()
 
     fun groups(kind: DetailKind): List<TrackGroup> =
         when (kind) {
