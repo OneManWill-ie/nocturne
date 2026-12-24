@@ -13,7 +13,22 @@ data class WidgetState(
     val place: String? = null,
 )
 
-/** How the large widget is drawn, as chosen in the app's settings. */
+/** Where the small cover widget has its play button, if it has one. */
+enum class SmallButton { None, Corner, Middle }
+
+fun smallButtonNamed(name: String?): SmallButton {
+    val named = SmallButton.entries.firstOrNull { it.name == name }
+    return named ?: SmallButton.None
+}
+
+/** How the small cover widget is drawn. */
+data class SmallCover(
+    val button: SmallButton = SmallButton.None,
+    /** A square cover in the middle, rather than filling whatever shape the widget is. */
+    val square: Boolean = true,
+)
+
+/** How the cover widgets are drawn, as chosen in the app's settings. */
 data class WidgetLook(
     val title: Boolean = true,
     val artist: Boolean = false,
@@ -22,7 +37,17 @@ data class WidgetLook(
     val shade: Boolean = true,
     /** All of the cover, rather than filling the widget and trimming it. */
     val whole: Boolean = false,
+    val small: SmallCover = SmallCover(),
 )
+
+/** The space to leave left and right, and above and below, for a square in the middle. */
+fun squareMargins(
+    width: Int,
+    height: Int,
+): Pair<Int, Int> {
+    val side = minOf(width, height)
+    return (width - side) / 2 to (height - side) / 2
+}
 
 /** "5/8" for the fifth of eight, or null with nothing queued. */
 fun queuePlace(
@@ -77,6 +102,11 @@ class WidgetStore(context: Context) {
             place = preferences.getBoolean(SHOW_PLACE, usual.place),
             shade = preferences.getBoolean(SHADE, usual.shade),
             whole = preferences.getBoolean(WHOLE, usual.whole),
+            small =
+                SmallCover(
+                    button = smallButtonNamed(preferences.getString(SMALL_BUTTON, null)),
+                    square = preferences.getBoolean(SMALL_SQUARE, usual.small.square),
+                ),
         )
     }
 
@@ -87,6 +117,8 @@ class WidgetStore(context: Context) {
             .putBoolean(SHOW_PLACE, look.place)
             .putBoolean(SHADE, look.shade)
             .putBoolean(WHOLE, look.whole)
+            .putString(SMALL_BUTTON, look.small.button.name)
+            .putBoolean(SMALL_SQUARE, look.small.square)
             .apply()
     }
 
@@ -101,5 +133,7 @@ class WidgetStore(context: Context) {
         const val SHOW_PLACE = "show_place"
         const val SHADE = "shade"
         const val WHOLE = "whole_cover"
+        const val SMALL_BUTTON = "small_button"
+        const val SMALL_SQUARE = "small_square"
     }
 }

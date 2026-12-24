@@ -1,17 +1,12 @@
 package dev.nocturne.playback.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.view.View
 import android.widget.RemoteViews
 import dev.nocturne.playback.R
-
-/** Set on the intent that opens the app from a widget: show what's playing. */
-const val EXTRA_OPEN_PLAYER = "dev.nocturne.OPEN_PLAYER"
 
 private const val SMALL_ART_PX = 192
 private const val LARGEST_PX = 720f
@@ -19,8 +14,8 @@ private const val USUAL_WIDTH_DP = 360
 private const val USUAL_HEIGHT_DP = 400
 
 fun hasWidgets(context: Context): Boolean =
-    ids(context, CompactWidget::class.java).isNotEmpty() ||
-        ids(context, CoverWidget::class.java).isNotEmpty()
+    listOf(CompactWidget::class.java, CoverWidget::class.java, ArtWidget::class.java)
+        .any { ids(context, it).isNotEmpty() }
 
 private fun ids(
     context: Context,
@@ -42,25 +37,58 @@ fun showOnWidgets(
     val look = WidgetStore(context).look()
     // Each large one is drawn to its own shape.
     for (id in ids(context, CoverWidget::class.java)) {
-        val (width, height) = sizeOf(context, manager, id)
-        val art = framedCover(context, cover, Frame(width, height, look.whole, look.shade))
+        val size = sizeOf(context, manager, id)
+        val art = framedCover(context, cover, Frame(size.width, size.height, look.whole, look.shade))
         manager.updateAppWidget(id, coverViews(context, state, look, art))
+    }
+    for (id in ids(context, ArtWidget::class.java)) {
+        manager.updateAppWidget(id, artViews(context, state, look, cover, sizeOf(context, manager, id)))
     }
 }
 
-/** A large widget's size in pixels, scaled down to what is worth sending. */
+private fun artViews(
+    context: Context,
+    state: WidgetState,
+    look: WidgetLook,
+    cover: Bitmap?,
+    size: Size,
+): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_art).apply {
+        val button = look.small.button
+        val (across, down) = if (look.small.square) squareMargins(size.width, size.height) else 0 to 0
+        // The margins shrink the whole widget to the square, so a corner button stays on the cover.
+        val x = (across * size.screenPerPixel).toInt()
+        val y = (down * size.screenPerPixel).toInt()
+        setViewPadding(R.id.widget_root, x, y, x, y)
+        val frame = Frame(size.width - 2 * across, size.height - 2 * down, look.whole)
+        setImageViewBitmap(R.id.widget_art, framedCover(context, cover, frame))
+        setViewVisibility(R.id.widget_play, shown(button == SmallButton.Corner))
+        setViewVisibility(R.id.widget_play_middle, shown(button == SmallButton.Middle))
+        for (id in listOf(R.id.widget_play, R.id.widget_play_middle)) {
+            setImageViewResource(id, playIcon(state))
+            setOnClickPendingIntent(id, control(context, WidgetControls.PLAY_PAUSE))
+        }
+        openApp(context)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
+    }
+
+private fun playIcon(state: WidgetState): Int = if (state.playing) R.drawable.widget_pause else R.drawable.widget_play
+
+/** The pixels to draw a widget's picture in, and how many of the screen's each one covers. */
+private data class Size(val width: Int, val height: Int, val screenPerPixel: Float)
+
+/** A resizable widget's size, scaled down to what is worth sending. */
 private fun sizeOf(
     context: Context,
     manager: AppWidgetManager,
     id: Int,
-): Pair<Int, Int> {
+): Size {
     val options = manager.getAppWidgetOptions(id)
     // Upright, a widget is its narrowest width and its greatest height.
     val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: USUAL_WIDTH_DP
     val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: USUAL_HEIGHT_DP
     val density = context.resources.displayMetrics.density
     val scale = minOf(density, LARGEST_PX / maxOf(widthDp, heightDp))
-    return (widthDp * scale).toInt() to (heightDp * scale).toInt()
+    return Size((widthDp * scale).toInt(), (heightDp * scale).toInt(), density / scale)
 }
 
 private fun compactViews(
@@ -101,24 +129,9 @@ private fun common(
 ): RemoteViews =
     RemoteViews(context.packageName, layout).apply {
         setTextViewText(R.id.widget_title, state.title)
-        setImageViewResource(R.id.widget_play, if (state.playing) R.drawable.widget_pause else R.drawable.widget_play)
+        setImageViewResource(R.id.widget_play, playIcon(state))
         setOnClickPendingIntent(R.id.widget_previous, control(context, WidgetControls.PREVIOUS))
         setOnClickPendingIntent(R.id.widget_play, control(context, WidgetControls.PLAY_PAUSE))
         setOnClickPendingIntent(R.id.widget_next, control(context, WidgetControls.NEXT))
         openApp(context)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
     }
-
-private fun control(
-    context: Context,
-    action: String,
-): PendingIntent {
-    val intent = Intent(context, WidgetControls::class.java).setAction(action)
-    return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-}
-
-private fun openApp(context: Context): PendingIntent? {
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-    intent.putExtra(EXTRA_OPEN_PLAYER, true)
-    val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-    return PendingIntent.getActivity(context, 0, intent, flags)
-}

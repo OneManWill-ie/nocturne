@@ -2,6 +2,8 @@
 <resources>
     <string name="widget_compact">Nocturne controls</string>
     <string name="widget_cover">Nocturne cover</string>
+    <string name="widget_art">Nocturne small cover</string>
+    <string name="widget_art_open">Open Nocturne</string>
     <string name="widget_previous">Previous</string>
     <string name="widget_play_pause">Play or pause</string>
     <string name="widget_next">Next</string>

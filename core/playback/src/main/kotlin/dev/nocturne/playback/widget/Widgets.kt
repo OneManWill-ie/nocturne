@@ -52,3 +52,6 @@ class CompactWidget : NocturneWidget()
 
 /** 4×4, resizable: the cover filling it, buttons and names low over it. */
 class CoverWidget : NocturneWidget()
+
+/** 2×2, resizable: the cover and nothing else, unless a play button is asked for. */
+class ArtWidget : NocturneWidget()
