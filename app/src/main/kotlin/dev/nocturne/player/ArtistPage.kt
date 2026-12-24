@@ -70,7 +70,8 @@ fun ArtistPage(
     val selection = LocalSelection.current
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
-    ShowsCover(picture)
+    val tint = remember(artist.name, ArtistColours.version) { ArtistColours.get(context, artist.name) }
+    ShowsCover(picture, tint)
     val layout = remember { ArtistLayoutStore(context).load() }
     val shownAlbums = if (layout.albums) albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
@@ -84,7 +85,7 @@ fun ArtistPage(
                 if (layout.picture) {
                     Banner(artist, picture, albums.size, state.musicRoot, hold)
                 } else {
-                    PlainHeader(artist, albums.size, state.musicRoot, hold)
+                    PlainHeader(artist, albums.size, state.musicRoot, tint, hold)
                 }
             }
             item {
@@ -239,6 +240,7 @@ private fun PlainHeader(
     artist: TrackGroup,
     albumCount: Int,
     musicRoot: String,
+    tint: Color?,
     onHold: () -> Unit,
 ) {
     Column(
@@ -249,7 +251,9 @@ private fun PlainHeader(
         val context = LocalContext.current
         val shade = remember(context) { LogoStore(context).load().shade }
         val logo = rememberLogo(artist, musicRoot)
-        val wash = logo?.light?.takeIf { shade }?.let { if (it) DarkWash else LightWash }
+        // A page colour that the logo already stands out from needs no shade.
+        val onTint = tint != null && colourSuitsLogo(tint, logo?.light)
+        val wash = logo?.light?.takeIf { shade && !onTint }?.let { if (it) DarkWash else LightWash }
         val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
         val edge = if (isWide()) WideWashEdge else WashEdge
         // One height for both, so nothing shifts when the logo arrives.
@@ -259,8 +263,8 @@ private fun PlainHeader(
             Alignment.Center,
         ) {
             if (logo != null) {
-                // Over its own wash a dark logo needs no whitening.
-                LogoImage(logo, artist.name, Modifier.height(tall), Alignment.Center, plain = wash != null)
+                // Over its own wash, or a colour that suits it, a dark logo needs no whitening.
+                LogoImage(logo, artist.name, Modifier.height(tall), Alignment.Center, plain = wash != null || onTint)
             } else {
                 Text(
                     artist.name,

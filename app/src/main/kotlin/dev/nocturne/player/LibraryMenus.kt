@@ -42,6 +42,9 @@ class Menus {
     /** An artist whose logo the user is about to pick a picture for. */
     var logoFor by mutableStateOf<String?>(null)
 
+    /** An artist whose page the user is about to pick a colour for. */
+    var colourFor by mutableStateOf<String?>(null)
+
     /** The song Now Playing's own menu is up for. */
     var playing by mutableStateOf<TrackEntity?>(null)
     var group by mutableStateOf<GroupTarget?>(null)
@@ -150,6 +153,7 @@ fun MenuHost(
     menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
     menus.group?.let { GroupMenu(it, menus, actions, state.musicRoot, onNavigate) }
     LogoPicker(menus)
+    ArtistColourPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artists?.let { names ->
         ActionDialog(
@@ -256,6 +260,7 @@ private fun GroupMenu(
                 }
             },
             MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
+            MenuChoice(Glyphs.Colour, "Choose a page colour") { menus.colourFor = group.name }.takeIf { isArtist },
             MenuChoice(Glyphs.Remove, "Remove logo") {
                 LogoShelf.remove(context, group.name, group.tracks.map { it.path }, musicRoot)
             }.takeIf { isArtist && LogoShelf.removable(context, group.name) },

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 
 /** The file whose cover backs every screen: the current song's. */
@@ -44,7 +45,22 @@ fun Backdrop(behindPages: Boolean = false) {
             Fading(covers.behind, 1f - appearance.cover)
             if (behindPages) Box(Modifier.fillMaxSize().fadingDownwards()) { Fading(covers.top, 1f - appearance.cover) }
         }
+        LocalPageCover.current.tint?.takeIf { behindPages }?.let { Wash(it) }
     }
+}
+
+/** A page's own colour over the covers, strongest at the top. */
+@Composable
+private fun Wash(colour: Color) {
+    val top = colour.copy(alpha = TINT_TOP)
+    val fade =
+        if (colour.luminance() > PALE) {
+            // Grey writing is lost on a pale colour, so it stays behind the header.
+            Brush.verticalGradient(0f to top, PALE_FULL to top, PALE_GONE to colour.copy(alpha = 0f))
+        } else {
+            Brush.verticalGradient(listOf(top, colour.copy(alpha = TINT_BOTTOM)))
+        }
+    Box(Modifier.fillMaxSize().background(fade))
 }
 
 private fun Modifier.fadingDownwards(): Modifier =
@@ -107,3 +123,8 @@ private fun Picture(
 private const val FADE_MS = 400
 private const val SOLID_UNTIL = 0.25f
 private const val GONE_BY = 0.85f
+private const val TINT_TOP = 0.65f
+private const val TINT_BOTTOM = 0.2f
+private const val PALE = 0.4f
+private const val PALE_FULL = 0.22f
+private const val PALE_GONE = 0.4f
