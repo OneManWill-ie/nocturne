@@ -55,3 +55,14 @@ fun logoTarget(
 ): File =
     artistFolder(paths, artist, musicRoot)?.let { File(it, "logo.$type") }
         ?: File(File(musicRoot, LOGO_FOLDER), "${safeFileName(artist)}.$type")
+
+/** The copy of [fetched] saved among the music, if the logo there is that very picture. */
+fun savedCopy(
+    paths: List<String>,
+    artist: String,
+    musicRoot: String,
+    fetched: File,
+): File? =
+    libraryLogo(paths, artist, musicRoot)?.takeIf {
+        fetched.isFile && it.length() == fetched.length() && it.readBytes().contentEquals(fetched.readBytes())
+    }

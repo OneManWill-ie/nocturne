@@ -54,6 +54,18 @@ class LogoFilesTest {
     }
 
     @Test
+    fun onlyAnUntouchedCopyOfTheFetchedPictureCountsAsOurs() {
+        val song = file("Muse/Origin/01.flac")
+        val fetched = file("kept/muse")
+
+        assertNull(savedCopy(listOf(song.path), "Muse", root, fetched))
+        val saved = file("Muse/logo.png")
+        assertEquals(saved, savedCopy(listOf(song.path), "Muse", root, fetched))
+        saved.writeText("the user's own")
+        assertNull(savedCopy(listOf(song.path), "Muse", root, fetched))
+    }
+
+    @Test
     fun whatAFileCannotBeCalledIsSwappedOut() {
         assertEquals("a_b_c_d_", safeFileName("a\\b/c:d?"))
         assertEquals("hidden", safeFileName("..hidden"))

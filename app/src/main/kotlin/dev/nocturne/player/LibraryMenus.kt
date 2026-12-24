@@ -256,8 +256,9 @@ private fun GroupMenu(
                 }
             },
             MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
-            MenuChoice(Glyphs.Remove, "Remove logo") { LogoShelf.remove(context, group.name) }
-                .takeIf { isArtist && LogoShelf.removable(context, group.name) },
+            MenuChoice(Glyphs.Remove, "Remove logo") {
+                LogoShelf.remove(context, group.name, group.tracks.map { it.path }, musicRoot)
+            }.takeIf { isArtist && LogoShelf.removable(context, group.name) },
             MenuChoice(Glyphs.Search, "Look for a logo again") { LogoShelf.lookAgain(context, group.name) }
                 .takeIf { isArtist && LogoShelf.lookedInVain(context, group.name) },
         )

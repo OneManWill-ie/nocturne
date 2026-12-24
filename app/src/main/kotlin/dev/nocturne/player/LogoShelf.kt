@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.online.libraryLogo
 import dev.nocturne.library.online.safeFileName
+import dev.nocturne.library.online.savedCopy
 import java.io.File
 import java.io.IOException
 
@@ -79,11 +80,17 @@ object LogoShelf {
         changed()
     }
 
-    /** Removes Nocturne's own copies, and stops the same one being fetched straight back. */
+    /**
+     * Removes Nocturne's own copies, the one it saved among the music included,
+     * and stops the same one being fetched straight back.
+     */
     fun remove(
         context: Context,
         artist: String,
+        paths: List<String>,
+        musicRoot: String,
     ) {
+        savedCopy(paths, artist, musicRoot, fetched(context, artist))?.delete()
         chosen(context, artist).delete()
         fetched(context, artist).delete()
         LogoMisses(context).never(artist)
