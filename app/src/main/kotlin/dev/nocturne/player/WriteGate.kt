@@ -43,7 +43,13 @@ class WriteGate(private val activity: ComponentActivity) {
         if (allowed || !mayAsk) {
             proceed(allowed)
         } else {
-            asking = Request(reason, declineLabel, proceed)
+            // Several changes asked for at once all run when the one answer comes.
+            val waiting = asking?.proceed
+            asking =
+                Request(reason, declineLabel) {
+                    waiting?.invoke(it)
+                    proceed(it)
+                }
         }
     }
 

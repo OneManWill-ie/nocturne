@@ -2,6 +2,7 @@
 
 package dev.nocturne.player
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +11,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +32,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.zIndex
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
@@ -36,6 +41,9 @@ import dev.nocturne.library.playlist.PlaylistLine
 import kotlinx.coroutines.launch
 
 private class Line(val key: String, val line: PlaylistLine)
+
+/** Whether songs can be swiped off a playlist. Off unless asked for: it is easy to do by accident. */
+const val SWIPE_REMOVE = "swipe_remove"
 
 /** A playlist file: rearranging it here rewrites the file. */
 @Composable
@@ -116,6 +124,9 @@ private fun PlaylistLines(
         selection.start(rows.mapNotNull { row -> row.line.track?.let { Pick(row.key, it) } }, key, removePicked)
     }
 
+    val swipes = rememberSwipeRemove()
+    val askAbout = missingSongAsker(rows, onRemove)
+
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val placement =
@@ -125,25 +136,27 @@ private fun PlaylistLines(
                     Modifier.animateItem()
                 }
             val track = row.line.track
-            val name = track?.title ?: row.line.path.substringAfterLast('/')
-            val remove = { onRemove(PlaylistChange.Remove(rows.indexOf(row)), name) }
+            val remove = { onRemove(PlaylistChange.Remove(rows.indexOf(row)), name(row.line)) }
             val taps =
                 rowTaps(
                     row.key,
                     onClick = {
                         // Its place among the lines that have a song behind them.
                         val at = rows.take(rows.indexOf(row)).count { it.line.track != null }
-                        if (track != null) actions.play(playlist.tracks, at)
+                        if (track != null) actions.play(playlist.tracks, at) else askAbout(row)
                     },
                     onLongClick = {
                         if (track != null) {
                             val below = rows.drop(rows.indexOf(row)).mapNotNull { it.line.track }
                             menus.track(track, remove, below) { startPicking(row.key) }
+                        } else {
+                            askAbout(row)
                         }
                     },
                 )
             Box(placement) {
-                PlaylistRow(row.line, taps, currentId, Modifier.reorderHandle(row.key, index, reorder), shelf, remove)
+                val handle = Modifier.reorderHandle(row.key, index, reorder)
+                PlaylistRow(row.line, taps, currentId, handle, shelf, remove.takeIf { swipes })
             }
         }
     }
@@ -173,7 +186,8 @@ private fun PlaylistRow(
     currentId: String?,
     handle: Modifier,
     shelf: PlaylistShelf,
-    onRemove: () -> Unit,
+    /** Null when songs can't be swiped away. */
+    onSwipeAway: (() -> Unit)?,
 ) {
     val track = line.track
     val content: @Composable () -> Unit = {
@@ -191,5 +205,66 @@ private fun PlaylistRow(
         )
     }
     // While picking, a sideways slip must not remove anything.
-    if (taps.picking) content() else SwipeToRemove(shelf.revision, onRemove = onRemove, content)
+    if (taps.picking || onSwipeAway == null) {
+        content()
+    } else {
+        SwipeToRemove(shelf.revision, onRemove = onSwipeAway, content)
+    }
+}
+
+@Composable
+private fun rememberSwipeRemove(): Boolean {
+    val context = LocalContext.current
+    return remember { context.getSharedPreferences("library", Context.MODE_PRIVATE).getBoolean(SWIPE_REMOVE, false) }
+}
+
+/** Asks about a line with no song behind it: call what this returns with that line. */
+@Composable
+private fun missingSongAsker(
+    rows: List<Line>,
+    onRemove: (change: PlaylistChange, name: String) -> Unit,
+): (Line) -> Unit {
+    var lost by remember { mutableStateOf<Line?>(null) }
+    lost?.let { row ->
+        MissingSong(row.line.path, { onRemove(PlaylistChange.Remove(rows.indexOf(row)), name(row.line)) }) {
+            lost = null
+        }
+    }
+    return { lost = it }
+}
+
+private fun name(line: PlaylistLine): String = line.track?.title ?: line.path.substringAfterLast('/')
+
+/** A line with no song behind it: what it says, and the way to drop it. */
+@Composable
+private fun MissingSong(
+    path: String,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Song not found") },
+        text = { Text(missingText(path, FileAccess.canWrite(context))) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    onRemove()
+                    onDismiss()
+                },
+            ) { Text("Remove from playlist") }
+        },
+    )
+}
+
+/** The line as the file has it, and why it may not be seen when there is a likely reason. */
+fun missingText(
+    path: String,
+    allFiles: Boolean,
+): String {
+    val hidden = path.split('/', '\\').any { it.startsWith('.') && it != "." && it != ".." }
+    if (!hidden || allFiles) return path
+    return "$path\n\nNames starting with a dot are hidden from Nocturne unless it has \"All files access\"."
 }

@@ -15,39 +15,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.db.TrackEntity
-
-/** Pick a playlist file for [tracks], or name a new one. */
-@Composable
-fun AddToPlaylistDialog(
-    tracks: List<TrackEntity>,
-    playlists: List<TrackGroup>?,
-    shelf: PlaylistShelf,
-    onDismiss: () -> Unit,
-) {
-    var naming by remember { mutableStateOf(false) }
-    ReadPlaylists(shelf)
-    if (naming) {
-        NameDialog("New playlist", "Create", "", onDismiss) { shelf.create(it, tracks) }
-    } else if (playlists != null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("Add to playlist") },
-            text = {
-                PlaylistChoices(
-                    playlists,
-                    onNew = { naming = true },
-                    onPick = {
-                        shelf.add(it, tracks)
-                        onDismiss()
-                    },
-                )
-            },
-            confirmButton = {},
-        )
-    }
-}
 
 /** Reads the playlist files as whatever shows them opens. */
 @Composable

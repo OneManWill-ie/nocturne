@@ -92,17 +92,21 @@ private fun LayoutSettings(actions: LibraryActions) {
     Setting("Widgets", "How the home-screen cover widget looks") {
         actions.navigator.open(DetailKind.Widgets, "")
     }
-    SwipeBackSwitch()
+    PreferenceSwitch("Swipe right to go back from a page", SWIPE_BACK)
+    PreferenceSwitch("Swipe a song sideways to remove it from a playlist", SWIPE_REMOVE)
 }
 
 @Composable
-private fun SwipeBackSwitch() {
+private fun PreferenceSwitch(
+    title: String,
+    key: String,
+) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    var on by remember { mutableStateOf(preferences.getBoolean(SWIPE_BACK, false)) }
-    SettingSwitch("Swipe right to go back from a page", on) {
+    var on by remember { mutableStateOf(preferences.getBoolean(key, false)) }
+    SettingSwitch(title, on) {
         on = it
-        preferences.edit().putBoolean(SWIPE_BACK, it).apply()
+        preferences.edit().putBoolean(key, it).apply()
     }
 }
 
