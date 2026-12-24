@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -91,7 +92,10 @@ private fun SheetButton(
             tint = if (choice.lit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(ButtonIcon),
         )
-        if (words) Text(choice.word, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        if (words) {
+            val style = MaterialTheme.typography.labelMedium
+            Text(choice.word, Modifier.padding(top = WordGap), style = style, maxLines = 1)
+        }
     }
 }
 
@@ -120,15 +124,19 @@ private fun SheetRow(
     }
 }
 
-/** The cover and name of what the menu is for, with anything [extra] under the name. */
+/**
+ * The cover and name of what the menu is for, with anything [extra] under the
+ * name, all centred in the space beside the cover.
+ */
 @Composable
 fun SheetHeader(
     artPath: String?,
     title: String,
     detail: String,
-    extra: @Composable () -> Unit = {},
     /** Stands in for the title in words, such as a band's logo. */
     named: (@Composable (words: @Composable () -> Unit) -> Unit)? = null,
+    /** Kept last, so that a block written after the call is this one. */
+    extra: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = HeaderSide, end = HeaderSide, bottom = SheetGap),
@@ -141,18 +149,24 @@ fun SheetHeader(
             corner = HeaderCorner,
             modifier = Modifier.size(HeaderArt),
         )
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             val words: @Composable () -> Unit = {
-                val style = MaterialTheme.typography.titleMedium
-                Text(title, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (named == null) words() else named(words)
             if (detail.isNotEmpty()) {
                 Text(
                     detail,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -167,4 +181,5 @@ private val HeaderCorner = 8.dp
 private val SheetGap = 8.dp
 private val ButtonPadding = 14.dp
 private val ButtonIcon = 28.dp
+private val WordGap = 6.dp
 private val RowPadding = 14.dp

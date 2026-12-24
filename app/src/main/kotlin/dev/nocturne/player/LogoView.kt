@@ -43,6 +43,7 @@ fun ArtistTitle(
     artist: TrackGroup,
     musicRoot: String,
     height: Dp,
+    alignment: Alignment = Alignment.CenterStart,
     name: @Composable () -> Unit,
 ) {
     val logo = rememberLogo(artist, musicRoot)
@@ -53,7 +54,7 @@ fun ArtistTitle(
             bitmap = logo.image,
             contentDescription = artist.name,
             contentScale = ContentScale.Fit,
-            alignment = Alignment.CenterStart,
+            alignment = alignment,
             colorFilter = if (logo.whiten) ColorFilter.tint(Color.White) else null,
             modifier = Modifier.height(height).fillMaxWidth(),
         )

@@ -265,7 +265,9 @@ private fun GroupMenu(
     val header: @Composable () -> Unit = {
         val art = group.tracks.firstOrNull()?.path
         if (isArtist) {
-            SheetHeader(art, group.name, group.detail) { words -> ArtistTitle(group, musicRoot, HeaderLogo, words) }
+            SheetHeader(art, group.name, group.detail, named = { words ->
+                ArtistTitle(group, musicRoot, HeaderLogo, Alignment.Center, words)
+            })
         } else {
             SheetHeader(art, group.name, group.detail)
         }
