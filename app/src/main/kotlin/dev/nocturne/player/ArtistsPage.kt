@@ -1,6 +1,7 @@
 package dev.nocturne.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,7 +26,7 @@ import dev.nocturne.library.browse.FEATURING
 private val Usual = listOf("/", ",", "&", FEATURING)
 private val Marks = listOf(", ", " & ", " / ", "; ")
 
-/** What, besides ';', comes between two names in one artist tag. */
+/** Which marks come between two names in one artist tag. */
 @Composable
 fun ArtistsPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -37,11 +38,17 @@ fun ArtistsPage(onBack: () -> Unit) {
     }
     SettingsColumn("Multiple artists", onBack) {
         SettingNote(
-            "Repeated artist tags and semicolons always mean separate artists. Tick anything else your " +
-                "files use. A name that holds a ticked mark is split too: \"/\" would split K/DA.",
+            "Some files name several artists in one tag, such as \"Ed; Sam\" or \"Ed / Sam\". Tick the " +
+                "marks your files put between names, and each artist is listed on their own.",
             Modifier.padding(SettingSide, Space),
         )
-        SectionTitle("Also split at")
+        SettingNote(
+            "Only tick a mark if it isn't part of a name you have: ticking & would turn " +
+                "\"Simon & Garfunkel\" into two artists.",
+            Modifier.padding(SettingSide, Space),
+        )
+        SectionTitle("Split names at")
+        AlwaysRow("Semicolon  ;", "Always, as are artist tags repeated in a file")
         for (mark in Usual + (chosen - Usual.toSet()).sorted()) {
             MarkRow(mark, mark in chosen) { on -> save(if (on) chosen + mark else chosen - mark) }
         }
@@ -71,6 +78,25 @@ private fun MarkRow(
     ) {
         Checkbox(checked = ticked, onCheckedChange = null)
         Text(nameOf(mark), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** A mark that is split at whatever is chosen, shown so that it isn't a surprise. */
+@Composable
+private fun AlwaysRow(
+    name: String,
+    detail: String,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(SettingSide, Space),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = true, onCheckedChange = null, enabled = false)
+        Column {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            SettingNote(detail)
+        }
     }
 }
 
