@@ -258,6 +258,8 @@ private fun GroupMenu(
             MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
             MenuChoice(Glyphs.Remove, "Remove logo") { LogoShelf.remove(context, group.name) }
                 .takeIf { isArtist && LogoShelf.removable(context, group.name) },
+            MenuChoice(Glyphs.Search, "Look for a logo again") { LogoShelf.lookAgain(context, group.name) }
+                .takeIf { isArtist && LogoShelf.lookedInVain(context, group.name) },
         )
     val header: @Composable () -> Unit = {
         val art = group.tracks.firstOrNull()?.path

@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
 
 /** Fetches what is at an address; null when it can't be had just now. */
 fun interface Web {
@@ -26,7 +27,8 @@ object HttpWeb : Web {
         while (answer.busy && tries-- > 0) {
             wait(url)
             answer = attempt(url)
-            if (answer.busy) Thread.sleep(BUSY_MS)
+            // Longer each time: MusicBrainz is often busy for a few seconds together.
+            if (answer.busy) Thread.sleep(BUSY_MS * (TRIES - tries))
         }
         return answer.body
     }
@@ -47,8 +49,12 @@ object HttpWeb : Web {
             } finally {
                 connection.disconnect()
             }
-        } catch (ignored: IOException) {
+        } catch (ignored: UnknownHostException) {
+            // No network: asking again straight away won't help.
             Answer(busy = false)
+        } catch (ignored: IOException) {
+            // MusicBrainz drops connections when it is under load.
+            Answer()
         }
 
     /** Everything, unless it is far larger than anything expected. */
@@ -77,9 +83,9 @@ object HttpWeb : Web {
         Thread.sleep(pause)
     }
 
-    private const val TRIES = 3
+    private const val TRIES = 5
     private const val TOO_MANY = 429
-    private const val BUSY_MS = 2_500L
+    private const val BUSY_MS = 1_500L
     private const val APART_MS = 1_100L
     private const val TIMEOUT_MS = 15_000
     private const val BUFFER = 16 * 1024

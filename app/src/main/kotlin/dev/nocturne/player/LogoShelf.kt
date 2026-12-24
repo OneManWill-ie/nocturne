@@ -46,6 +46,20 @@ object LogoShelf {
         artist: String,
     ) = chosen(context, artist).isFile || fetched(context, artist).isFile
 
+    /** Whether fetching is on and gave up on this one, or was told to leave it. */
+    fun lookedInVain(
+        context: Context,
+        artist: String,
+    ) = LogoStore(context).load().fetch && LogoMisses(context).missed(artist)
+
+    fun lookAgain(
+        context: Context,
+        artist: String,
+    ) {
+        LogoMisses(context).forget(artist)
+        changed()
+    }
+
     /** Takes a copy of the picture at [from] as [artist]'s logo. */
     fun choose(
         context: Context,

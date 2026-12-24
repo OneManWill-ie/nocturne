@@ -67,6 +67,13 @@ class LogoLookupTest {
     }
 
     @Test
+    fun anErrorSentAsAReplyIsNotAnAnswerEither() {
+        val web = web("release-group" to """{"error":"The server is busy"}""".bytes())
+
+        assertEquals(FoundLogo.Unreachable, LogoLookup(web).find("A", null, listOf("B"), ""))
+    }
+
+    @Test
     fun onlyPicturesAreKept() {
         assertEquals("jpg", imageType(byteArrayOf(-1, -40, -1, 0)))
         assertNull(imageType("<html>not found</html>".bytes()))

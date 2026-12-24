@@ -8,6 +8,7 @@ class Json private constructor(private val value: Any?) {
     operator fun get(key: String): Json = Json((value as? Map<*, *>)?.get(key))
 
     val list: List<Json> get() = (value as? List<*>).orEmpty().map(::Json)
+    val exists: Boolean get() = value != null
     val string: String? get() = value as? String
     val number: Long? get() = (value as? Double)?.toLong()
 

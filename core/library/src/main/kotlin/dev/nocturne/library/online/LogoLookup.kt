@@ -25,7 +25,7 @@ class LogoLookup(private val web: Web) {
         audioDbKey: String,
     ): FoundLogo {
         var reached = true
-        val ask = Web { url -> web.get(url).also { if (it == null) reached = false } }
+        val ask = Web { url -> web.get(url)?.takeUnless(::isComplaint).also { if (it == null) reached = false } }
         val id = knownId ?: identify(ask, artist, albums)
         val image = id?.let { wikimedia(ask, it) ?: audioDb(ask, it, audioDbKey) }
         return image ?: if (reached) FoundLogo.None else FoundLogo.Unreachable
@@ -92,6 +92,10 @@ class LogoLookup(private val web: Web) {
         const val WIDTH = 800
     }
 }
+
+/** A busy or unhappy site can answer politely with an error where results should be. */
+private fun isComplaint(body: ByteArray): Boolean =
+    body.firstOrNull() == '{'.code.toByte() && Json.parse(body.decodeToString())["error"].exists
 
 /** png, jpg or webp by how the file starts; null for anything else. */
 internal fun imageType(bytes: ByteArray): String? {
