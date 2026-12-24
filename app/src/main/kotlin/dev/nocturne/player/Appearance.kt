@@ -36,6 +36,7 @@ data class Appearance(
     val fromCover: Boolean = false,
     /** On Now Playing, names too long to fit scroll past rather than being cut short. */
     val scrollNames: Boolean = true,
+    val pageColours: PageColours = PageColours.Blend,
     /** Pure black, which OLED screens leave unlit. */
     val black: Boolean = false,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
@@ -50,10 +51,12 @@ class AppearanceStore(context: Context) {
     fun load(): Appearance {
         val usual = Appearance()
         val accent = preferences.getString(ACCENT, null)
+        val pages = preferences.getString(PAGE_COLOURS, null)
         return Appearance(
             accent = Accent.entries.firstOrNull { it.name == accent } ?: usual.accent,
             fromCover = preferences.getBoolean(FROM_COVER, usual.fromCover),
             scrollNames = preferences.getBoolean(SCROLL_NAMES, usual.scrollNames),
+            pageColours = PageColours.entries.firstOrNull { it.name == pages } ?: usual.pageColours,
             black = preferences.getBoolean(BLACK, usual.black),
             cover = preferences.getFloat(COVER, usual.cover),
         )
@@ -64,6 +67,7 @@ class AppearanceStore(context: Context) {
             .putString(ACCENT, appearance.accent.name)
             .putBoolean(FROM_COVER, appearance.fromCover)
             .putBoolean(SCROLL_NAMES, appearance.scrollNames)
+            .putString(PAGE_COLOURS, appearance.pageColours.name)
             .putBoolean(BLACK, appearance.black)
             .putFloat(COVER, appearance.cover)
             .apply()
@@ -80,6 +84,7 @@ class AppearanceStore(context: Context) {
         const val ACCENT = "accent"
         const val FROM_COVER = "from_cover"
         const val SCROLL_NAMES = "scroll_names"
+        const val PAGE_COLOURS = "page_colours"
         const val BLACK = "black"
         const val COVER = "cover"
     }

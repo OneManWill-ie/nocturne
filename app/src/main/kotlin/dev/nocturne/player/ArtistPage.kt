@@ -66,13 +66,16 @@ fun ArtistPage(
     }
     val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
     val selection = LocalSelection.current
+    // We have no artist pictures, so a cover of theirs stands in.
+    val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
+    ShowsCover(picture)
     val layout = remember { ArtistLayoutStore(context).load() }
     val shownAlbums = if (layout.albums) albums else emptyList()
     val heading: @Composable (String) -> Unit = { title -> SortedHeading(title, byName, descending, sort) }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
-            item { Banner(artist, albums, menus) }
+            item { Banner(artist, picture, albums.size, menus) }
             item {
                 PlayButtons(
                     onPlay = { actions.play(songs) },
@@ -179,12 +182,12 @@ private fun SortedHeading(
     }
 }
 
-/** We have no artist pictures, so a cover of theirs stands in. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Banner(
     artist: TrackGroup,
-    albums: List<TrackGroup>,
+    picture: String?,
+    albumCount: Int,
     menus: Menus,
 ) {
     Box(
@@ -195,7 +198,7 @@ private fun Banner(
                 .combinedClickable(onClick = {}, onLongClick = { menus.group(DetailKind.Artist, artist) }),
     ) {
         AlbumArt(
-            path = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path,
+            path = picture,
             sizePx = BANNER_PX,
             corner = 0.dp,
             modifier = Modifier.fillMaxSize(),
@@ -210,7 +213,7 @@ private fun Banner(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${count(albums.size, "album")} · ${count(artist.tracks.size, "song")}",
+                "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White,
             )

@@ -16,7 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,15 +29,32 @@ import androidx.compose.ui.layout.ContentScale
 /** The file whose cover backs every screen: the current song's. */
 val LocalCover = compositionLocalOf<String?> { null }
 
-/** A softened copy of that cover, stretched and dimmed. Draw it first; it is opaque. */
+/**
+ * A softened copy of that cover, stretched and dimmed. Draw it first; it is
+ * opaque. [behindPages] is the library's, which an open page may colour.
+ */
 @Composable
-fun Backdrop() {
-    val path = LocalCover.current
-    val cover = LocalAppearance.current.cover
+fun Backdrop(behindPages: Boolean = false) {
+    val playing = LocalCover.current
+    val appearance = LocalAppearance.current
+    val page = LocalPageCover.current.path.takeIf { behindPages }
+    val covers = coversFor(appearance.pageColours, playing, page)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (cover > 0f) Fading(path, 1f - cover)
+        if (appearance.cover > 0f) {
+            Fading(covers.behind, 1f - appearance.cover)
+            if (behindPages) Box(Modifier.fillMaxSize().fadingDownwards()) { Fading(covers.top, 1f - appearance.cover) }
+        }
     }
 }
+
+private fun Modifier.fadingDownwards(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade =
+                Brush.verticalGradient(SOLID_UNTIL to Color.Black, GONE_BY to Color.Transparent, endY = size.height)
+            drawRect(fade, blendMode = BlendMode.DstIn)
+        }
 
 /**
  * The new picture fades in over the old one, which stays solid under it, so
@@ -57,13 +78,15 @@ private fun Fading(
             over = next
             shown.snapTo(0f)
             shown.animateTo(1f, tween(FADE_MS))
+            under = null
         }
     }
     // With no new picture the old one has to fade away instead.
-    under?.let { Picture(it) { if (over == null) 1f - shown.value else 1f } }
+    val leaving = { if (over == null) 1f - shown.value else 1f }
+    under?.let { Picture(it, leaving) }
     over?.let { Picture(it) { shown.value } }
     if (over != null || under != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimmed)))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = leaving() }.background(Color.Black.copy(alpha = dimmed)))
     }
 }
 
@@ -82,3 +105,5 @@ private fun Picture(
 }
 
 private const val FADE_MS = 400
+private const val SOLID_UNTIL = 0.25f
+private const val GONE_BY = 0.85f

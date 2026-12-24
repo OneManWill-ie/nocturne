@@ -85,7 +85,7 @@ fun NocturneApp(
                         queueSheet.heightPx = it.height.toFloat()
                     },
             ) {
-                Backdrop()
+                Backdrop(behindPages = true)
                 LibraryAndBar(libraryState, actions, menus, selection, player != null, library.scan) {
                     if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
                 }

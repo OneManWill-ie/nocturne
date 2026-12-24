@@ -40,6 +40,7 @@ fun AlbumPage(
     val tracks = album.tracks
     val selection = LocalSelection.current
     val severalDiscs = remember(tracks) { tracks.map { it.discNumber ?: 1 }.distinct().size > 1 }
+    ShowsCover(tracks.firstOrNull()?.path)
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
