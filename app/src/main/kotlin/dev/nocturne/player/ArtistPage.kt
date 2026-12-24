@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,9 +23,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,8 +85,16 @@ fun ArtistPage(
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
     val heading: @Composable (String) -> Unit = { title -> SortedHeading(title, byName, descending, sort) }
+    val page = LocalPageCover.current
+    val goneAt = with(LocalDensity.current) { ShadeGoneAt.toPx() }
+    // A pale shade behind the arrow and the clock wants them dark.
+    val pale by remember(page, goneAt) {
+        derivedStateOf { page.shade == LightWash && shadeStrength(page.shadeEnd, goneAt) > HALF_SHADE }
+    }
+    val onPale = pale && !LocalCovered.current
+    DarkStatusIcons(onPale)
     Column(Modifier.fillMaxSize()) {
-        BackRow(actions.navigator::back)
+        BackRow(actions.navigator::back, tint = if (onPale) Color.Black else LocalContentColor.current)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
@@ -256,23 +272,37 @@ private fun PlainHeader(
         val wash = logo?.light?.takeIf { shade && !onTint }?.let { if (it) DarkWash else LightWash }
         val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
         val edge = if (isWide()) WideWashEdge else WashEdge
-        // One height for both, so nothing shifts when the logo arrives.
+        // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
+        val page = LocalPageCover.current
+        SideEffect { page.shade = wash }
+        DisposableEffect(page) {
+            onDispose {
+                page.shade = null
+                page.shadeEnd = 0f
+            }
+        }
         Box(
-            // Right across the screen; only the logo keeps the margins.
-            Modifier.fillMaxWidth().background(washBehind(wash)).padding(Side, edge).height(tall),
+            Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { page.shadeEnd = it.positionInRoot().y + it.size.height }
+                .padding(Side, edge),
             Alignment.Center,
         ) {
             if (logo != null) {
+                // As tall as the logo's shape needs, up to a limit: a wide one brings the rest up.
+                val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
                 // Over its own wash, or a colour that suits it, a dark logo needs no whitening.
-                LogoImage(logo, artist.name, Modifier.height(tall), Alignment.Center, plain = wash != null || onTint)
+                LogoImage(logo, artist.name, shape, Alignment.Center, plain = wash != null || onTint)
             } else {
-                Text(
-                    artist.name,
-                    style = MaterialTheme.typography.displaySmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Box(Modifier.height(tall), Alignment.Center) {
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.displaySmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Text(
@@ -283,20 +313,13 @@ private fun PlainHeader(
     }
 }
 
-/** Fades in from above and out below, so it has no edges. */
-private fun washBehind(wash: Color?): Brush {
-    val clear = (wash ?: Color.Black).copy(alpha = 0f)
-    val solid = wash ?: clear
-    return Brush.verticalGradient(0f to clear, WASH_FULL to solid, 1f - WASH_FULL to solid, 1f to clear)
-}
-
 private fun totals(
     artist: TrackGroup,
     albumCount: Int,
 ): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
 
-private const val WASH_FULL = 0.22f
 private val WashEdge = 24.dp
+private const val HALF_SHADE = 0.5f
 private val WideLogoHeight = 80.dp
 private val WideWashEdge = 8.dp
 private val DarkWash = Color.Black.copy(alpha = 0.6f)

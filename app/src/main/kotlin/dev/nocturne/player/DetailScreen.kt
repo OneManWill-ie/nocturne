@@ -9,7 +9,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -131,28 +135,43 @@ private fun GroupPage(
             if (group.lines != null) {
                 PlaylistPage(group, state, actions, menus)
             } else {
-                SongsPage(group, state.currentId, actions, menus)
+                SongsPage(destination.kind, group, state.currentId, actions, menus)
             }
-        else -> SongsPage(group, state.currentId, actions, menus)
+        else -> SongsPage(destination.kind, group, state.currentId, actions, menus)
     }
 }
 
+/** The songs of a year, genre, folder or made-up list, in an order of the user's choosing. */
 @Composable
 private fun SongsPage(
+    kind: DetailKind,
     group: TrackGroup,
     currentId: String?,
     actions: LibraryActions,
     menus: Menus,
 ) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    // One order for all pages of a kind: whoever sorts one decade by artist wants the rest so.
+    val name = "page_sort_${kind.name}"
+    var sort by remember(kind) { mutableStateOf(PageSort.load(preferences.getString(name, null))) }
+    val tracks = remember(group.tracks, sort) { pageSorted(group.tracks, sort) }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, group.name, group.detail) {
-            IconButton(onClick = { actions.addToQueue(group.tracks) }) {
+            PageSortButton(kind, sort) {
+                sort = it
+                preferences.edit().putString(name, it.save()).apply()
+            }
+            IconButton(onClick = { actions.addToQueue(tracks) }) {
                 Icon(Glyphs.QueueAdd, contentDescription = "Add to queue")
             }
-            IconButton(onClick = { actions.play(group.tracks) }) {
+            IconButton(onClick = { actions.play(tracks) }) {
                 Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
             }
         }
-        TrackPage(group.tracks, currentId, actions, menus, "No songs")
+        // A new order starts at the top.
+        key(sort) {
+            TrackPage(tracks, currentId, actions, menus, "No songs") { pageLabel(kind, sort, it) }
+        }
     }
 }

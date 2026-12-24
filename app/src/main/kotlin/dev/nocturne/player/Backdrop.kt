@@ -3,6 +3,7 @@ package dev.nocturne.player
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,26 @@ fun Backdrop(behindPages: Boolean = false) {
             Fading(covers.behind, 1f - appearance.cover)
             if (behindPages) Box(Modifier.fillMaxSize().fadingDownwards()) { Fading(covers.top, 1f - appearance.cover) }
         }
-        LocalPageCover.current.tint?.takeIf { behindPages }?.let { Wash(it) }
+        if (behindPages) {
+            val open = LocalPageCover.current
+            open.tint?.let { Wash(it) }
+            Shade(open)
+        }
+    }
+}
+
+/** Strongest at the very top and gone by the bottom of the header it is for. */
+@Composable
+private fun Shade(page: PageCover) {
+    // Read while drawing, so that scrolling only redraws.
+    Canvas(Modifier.fillMaxSize()) {
+        val colour = page.shade ?: return@Canvas
+        val end = page.shadeEnd
+        val strength = shadeStrength(end, ShadeGoneAt.toPx())
+        if (strength == 0f) return@Canvas
+        val clear = colour.copy(alpha = 0f)
+        val fade = Brush.verticalGradient(0f to colour, SHADE_FULL to colour, 1f to clear, endY = end)
+        drawRect(fade, size = size.copy(height = end), alpha = strength)
     }
 }
 
@@ -125,6 +145,7 @@ private const val SOLID_UNTIL = 0.25f
 private const val GONE_BY = 0.85f
 private const val TINT_TOP = 0.65f
 private const val TINT_BOTTOM = 0.2f
+private const val SHADE_FULL = 0.6f
 private const val PALE = 0.4f
 private const val PALE_FULL = 0.22f
 private const val PALE_GONE = 0.4f

@@ -1,7 +1,9 @@
 package dev.nocturne.player
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -251,6 +253,7 @@ private fun GroupMenu(
             MenuChoice(Glyphs.QueueAdd, "Add to queue", "Queue") { actions.addToQueue(group.tracks) },
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = group.tracks },
         )
+    val logo = if (isArtist) rememberLogo(group, musicRoot) else null
     val rows =
         listOfNotNull(
             artist?.let {
@@ -265,19 +268,20 @@ private fun GroupMenu(
                 LogoShelf.remove(context, group.name, group.tracks.map { it.path }, musicRoot)
             }.takeIf { isArtist && LogoShelf.removable(context, group.name) },
             MenuChoice(Glyphs.Search, "Look for a logo again") { LogoShelf.lookAgain(context, group.name) }
-                .takeIf { isArtist && LogoShelf.lookedInVain(context, group.name) },
+                .takeIf { isArtist && logo == null && LogoShelf.lookedInVain(context, group.name) },
         )
     val header: @Composable () -> Unit = {
-        val art = group.tracks.firstOrNull()?.path
-        if (isArtist) {
-            SheetHeader(art, group.name, group.detail, named = { words ->
-                ArtistTitle(group, musicRoot, HeaderLogo, Alignment.Center, words)
-            })
+        if (logo != null) {
+            // The logo names them; a cover beside it would only take its room.
+            Box(Modifier.padding(start = LogoSide, end = LogoSide, bottom = LogoGap)) {
+                LogoWithCounts(logo, group.name, group.detail, centred = true)
+            }
         } else {
-            SheetHeader(art, group.name, group.detail)
+            SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail)
         }
     }
     MenuSheet({ menus.group = null }, header, buttons, rows)
 }
 
-private val HeaderLogo = 36.dp
+private val LogoSide = 24.dp
+private val LogoGap = 12.dp

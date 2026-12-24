@@ -34,10 +34,12 @@ fun LogoPage(onBack: () -> Unit) {
         SettingSwitch("Show logos in place of artists' names", choices.show) { save(choices.copy(show = it)) }
         SettingNote(
             "On an artist's page and in their hold menu. Put logo.png or clearlogo.png in the artist's " +
-                "folder, or hold the picture at the top of their page to choose one.",
+                "folder, or hold the artist and choose a logo image.",
             note,
         )
         if (choices.show) {
+            SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
+            SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
             SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
             SettingSwitch("Shade behind the logo", choices.shade) { save(choices.copy(shade = it)) }
             SettingNote(

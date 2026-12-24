@@ -31,7 +31,7 @@ fun ButtonRowPage(onBack: () -> Unit) {
     val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Column(Modifier.fillMaxSize()) {
-        BackRow(onBack, "Stars and buttons", "Tick to show, drag to reorder")
+        BackRow(onBack, "Stars and button row", "Tick to show, drag to reorder")
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
             item { StarsSwitch() }
             item { SectionTitle("Buttons under the player") }

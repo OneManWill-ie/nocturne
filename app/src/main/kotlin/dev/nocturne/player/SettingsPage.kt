@@ -54,10 +54,10 @@ fun SettingsPage(
                 actions.navigator.open(DetailKind.Titles, "")
             }
             Setting("Title marks", "E, C and I after song titles") { actions.navigator.open(DetailKind.Marks, "") }
-            Setting("Stars and buttons", "Star ratings, and the row under the player") {
+            Setting("Stars and button row", "Star ratings, and the row under the player") {
                 actions.navigator.open(DetailKind.ButtonRow, "")
             }
-            Setting("Now Playing buttons", "How they look, and what holding them does") {
+            Setting("Play and skip buttons", "How they look, and what holding them does") {
                 actions.navigator.open(DetailKind.NowPlayingButtons, "")
             }
             Setting("ReplayGain", "Loudness levelling and preamp") {

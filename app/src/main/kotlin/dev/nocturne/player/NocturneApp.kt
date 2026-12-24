@@ -66,16 +66,13 @@ fun NocturneApp(
                 announce,
             ) { playerSheet.show(true) }
         }
-    val playlists = shelf.playlists
-    val libraryState =
-        remember(catalog, nowPlaying.mediaId, library.scan.isScanning, playlists) {
-            catalog?.let { LibraryState(it, nowPlaying.mediaId, library.scan.isScanning, library.musicRoot, playlists) }
-        }
+    val libraryState = rememberLibraryState(catalog, nowPlaying.mediaId, library)
     val covered = player != null && (playerSheet.isOpen || queueSheet.isOpen)
     CompositionLocalProvider(
         LocalCover provides byId[nowPlaying.mediaId]?.path,
         LocalSelection provides selection,
         LocalCovered provides covered,
+        LocalMusicRoot provides library.musicRoot,
     ) {
         CoverAccent(byId[nowPlaying.mediaId]?.path) {
             Box(
@@ -97,6 +94,20 @@ fun NocturneApp(
         }
     }
     BackSteps(selection, playerSheet, queueSheet, player != null)
+}
+
+/** What the pages draw from, rebuilt only when some of it changes. */
+@Composable
+private fun rememberLibraryState(
+    catalog: Catalog?,
+    currentId: String?,
+    library: AppLibrary,
+): LibraryState? {
+    val scanning = library.scan.isScanning
+    val playlists = library.playlists.playlists
+    return remember(catalog, currentId, scanning, playlists) {
+        catalog?.let { LibraryState(it, currentId, scanning, library.musicRoot, playlists) }
+    }
 }
 
 /** The library sorted into its pages; null until first built, so "no music" never flashes up. */

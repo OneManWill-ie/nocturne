@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.SortKey
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.filterGroups
 import dev.nocturne.library.browse.filterTracks
@@ -164,9 +165,14 @@ private fun PageContent(
     fun songs(
         tracks: List<TrackEntity>,
         emptyText: String,
+        /** The list's own order, which "by name" leaves it in, has no letters to it. */
+        ownOrder: Boolean = false,
     ) {
         val sorted = remember(tracks, view) { sortTracks(filterTracks(tracks, filter), order) }
-        TrackPage(sorted, state.currentId, actions, menus, empty(emptyText), order)
+        val unmarked = ownOrder && order.key == SortKey.Name
+        TrackPage(sorted, state.currentId, actions, menus, empty(emptyText), order) {
+            if (unmarked) null else trackLabel(it, order.key)
+        }
     }
 
     @Composable
@@ -180,17 +186,23 @@ private fun PageContent(
         unsorted: List<TrackGroup>,
         kind: DetailKind,
         emptyText: String,
-    ) = GroupList(viewed(unsorted), kind, actions, menus, empty(emptyText), order)
+    ) {
+        val numbered = kind == DetailKind.Year || kind == DetailKind.Decade
+        val byPath = kind == DetailKind.Folder && order.key == SortKey.Name
+        GroupList(viewed(unsorted), kind, actions, menus, empty(emptyText), order, {
+            if (byPath) folderLabel(it) else groupLabel(it, order.key, numbered)
+        })
+    }
 
     when (page) {
-        LibraryPage.Favorites -> songs(catalog.favorites, NO_FAVORITES)
+        LibraryPage.Favorites -> songs(catalog.favorites, NO_FAVORITES, actions.playlists.favoritesKey != null)
         LibraryPage.Tracks -> songs(catalog.tracks, "No songs")
         LibraryPage.Albums ->
             AlbumGrid(viewed(catalog.albums), actions, menus, order, empty("No albums"))
         // Its order is what it is, so only the filter applies.
         LibraryPage.Recent -> {
             val recent = remember(catalog.recentAlbums, filter) { filterGroups(catalog.recentAlbums, filter) }
-            AlbumGrid(recent, actions, menus, emptyText = empty("No albums"))
+            AlbumGrid(recent, actions, menus, emptyText = empty("No albums"), labelOf = ::addedLabel)
         }
         LibraryPage.Playlists -> PlaylistList(view, state, actions, menus)
         LibraryPage.Artists -> groups(catalog.artists, DetailKind.Artist, "No artists")
@@ -224,7 +236,9 @@ private fun PlaylistList(
             filterGroups(state.catalog.smart, filter) +
                 sortGroups(filterGroups(state.playlists.orEmpty(), filter), order)
         }
-    GroupList(playlists, DetailKind.Playlist, actions, menus, empty, order) {
+    // The lists on top are in no order of names or numbers.
+    val label = { list: TrackGroup -> groupLabel(list, order.key).takeIf { list !in state.catalog.smart } }
+    GroupList(playlists, DetailKind.Playlist, actions, menus, empty, order, label) {
         ActionRow(Glyphs.Plus, "New playlist") { naming = true }
     }
     if (naming) {

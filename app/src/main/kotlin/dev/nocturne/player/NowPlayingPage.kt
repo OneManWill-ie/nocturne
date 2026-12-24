@@ -17,7 +17,7 @@ fun NowPlayingPage(onBack: () -> Unit) {
         choices = next
         store.save(next)
     }
-    SettingsColumn("Now Playing buttons", onBack) {
+    SettingsColumn("Play and skip buttons", onBack) {
         SectionTitle("Look")
         SettingSwitch("Previous and next album buttons", choices.albumButtons) {
             save(choices.copy(albumButtons = it))

@@ -140,15 +140,23 @@ fun GroupRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     subtitle: String = group.detail,
-) = MediaRow(
-    artPath = group.tracks.firstOrNull()?.path,
-    corner = if (round) Thumbnail / 2 else RowCorner,
-    title = group.name,
-    subtitle = subtitle,
-    titleColor = MaterialTheme.colorScheme.onSurface,
-    onClick = onClick,
-    onLongClick = onLongClick,
-)
+) {
+    // A round row is an artist's.
+    val logo = if (round) rememberListLogo(group) else null
+    if (logo != null) {
+        LogoRow(logo, group.name, subtitle, onClick, onLongClick)
+    } else {
+        MediaRow(
+            artPath = group.tracks.firstOrNull()?.path,
+            corner = if (round) Thumbnail / 2 else RowCorner,
+            title = group.name,
+            subtitle = subtitle,
+            titleColor = MaterialTheme.colorScheme.onSurface,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    }
+}
 
 /** A playlist line with no file behind it: shown, dimmed, never dropped. */
 @Composable

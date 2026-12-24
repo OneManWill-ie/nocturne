@@ -5,6 +5,7 @@ package dev.nocturne.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -35,7 +36,34 @@ import java.io.File
  * A logo ready to draw; [whiten] if it is too dark to see as it is. [light]
  * says which way its drawing leans, null for a picture with its own background.
  */
-class Logo(val image: ImageBitmap, val whiten: Boolean, val light: Boolean?)
+class Logo(val image: ImageBitmap, val whiten: Boolean, val light: Boolean?) {
+    /** Width over height, with any clear border cut off. */
+    val aspect: Float = image.width.toFloat() / image.height
+}
+
+/** Logos already drawn, so a list doesn't read them again as it scrolls. */
+private object LogoCache {
+    private class Kept(val logo: Logo?)
+
+    private val kept =
+        object : LruCache<String, Kept>(CACHE_BYTES) {
+            override fun sizeOf(
+                key: String,
+                value: Kept,
+            ): Int = value.logo?.let { it.image.width * it.image.height * PIXEL_BYTES } ?: PIXEL_BYTES
+        }
+
+    fun knows(key: String): Boolean = kept.get(key) != null
+
+    fun get(key: String): Logo? = kept.get(key)?.logo
+
+    fun put(
+        key: String,
+        logo: Logo?,
+    ) {
+        kept.put(key, Kept(logo))
+    }
+}
 
 /**
  * The artist's logo where there is one and logos are on, and otherwise [name],
@@ -76,21 +104,33 @@ fun LogoImage(
     )
 }
 
+/**
+ * [listed] is for a long list of artists: what is already known is enough, and
+ * nothing is looked up online or copied anywhere.
+ */
 @Composable
 fun rememberLogo(
     artist: TrackGroup,
     musicRoot: String,
+    listed: Boolean = false,
 ): Logo? {
     val context = LocalContext.current
     val choices = remember(context) { LogoStore(context).load() }
-    var logo by remember(artist.key) { mutableStateOf<Logo?>(null) }
-    LaunchedEffect(artist.key, LogoShelf.version, musicRoot) {
+    val key = listOf(artist.name, LogoShelf.version, musicRoot, choices.lighten).joinToString("\u0000")
+    var logo by remember(artist.key) { mutableStateOf(LogoCache.get(key).takeIf { choices.show }) }
+    LaunchedEffect(artist.key, key) {
         if (!choices.show) return@LaunchedEffect
+        if (listed && LogoCache.knows(key)) {
+            logo = LogoCache.get(key)
+            return@LaunchedEffect
+        }
         withContext(Dispatchers.IO) {
-            if (choices.save) keepWithMusic(context, artist, musicRoot)
+            if (choices.save && !listed) keepWithMusic(context, artist, musicRoot)
             logo = load(context, artist, musicRoot, choices)
+            LogoCache.put(key, logo)
             // Looked for online only when there is nothing here.
-            if (logo == null && choices.fetch && fetchLogo(context, artist, choices)) LogoShelf.changed()
+            val wanted = logo == null && choices.fetch && !listed
+            if (wanted && fetchLogo(context, artist, choices)) LogoShelf.changed()
         }
     }
     return logo
@@ -104,8 +144,9 @@ private fun load(
 ): Logo? {
     val file = LogoShelf.find(context, artist.name, artist.tracks.map { it.path }, musicRoot)
     val bitmap = file?.let(::decoded) ?: return null
+    // Judged before the clear border goes, which is part of what says it is a drawing on nothing.
     val pixels = samples(bitmap)
-    return Logo(bitmap.asImageBitmap(), choices.lighten && darkOnClear(pixels), lightOnClear(pixels))
+    return Logo(trimmed(bitmap).asImageBitmap(), choices.lighten && darkOnClear(pixels), lightOnClear(pixels))
 }
 
 /** No larger than a screen is wide. */
@@ -115,6 +156,15 @@ private fun decoded(file: File): Bitmap? {
     var sample = 1
     while (bounds.outWidth / (sample * 2) >= WIDEST) sample *= 2
     return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
+/** [bitmap] without the see-through space round it, so its size is the logo's. */
+private fun trimmed(bitmap: Bitmap): Bitmap {
+    if (!bitmap.hasAlpha()) return bitmap
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    val area = drawnBounds(pixels, bitmap.width)
+    return area?.let { Bitmap.createBitmap(bitmap, it.left, it.top, it.width, it.height) } ?: bitmap
 }
 
 /** A grid of the picture's pixels, enough to judge its colour by. */
@@ -144,3 +194,5 @@ fun LogoPicker(menus: Menus) {
 
 private const val WIDEST = 1000
 private const val SAMPLES = 48
+private const val CACHE_BYTES = 24 * 1024 * 1024
+private const val PIXEL_BYTES = 4

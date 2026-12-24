@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,8 @@ fun BackRow(
     onBack: () -> Unit,
     title: String = "",
     detail: String = "",
+    /** The arrow's colour, for where what is behind it is pale. */
+    tint: Color = LocalContentColor.current,
     buttons: @Composable () -> Unit = {},
 ) {
     Row(
@@ -38,7 +42,7 @@ fun BackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
+            Icon(Glyphs.Down, "Back", Modifier.rotate(BACK_ROTATION), tint)
         }
         Column(Modifier.weight(1f)) {
             if (title.isNotEmpty()) {

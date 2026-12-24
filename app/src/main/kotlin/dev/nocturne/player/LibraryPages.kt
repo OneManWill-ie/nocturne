@@ -33,6 +33,8 @@ fun TrackPage(
     menus: Menus,
     emptyText: String,
     order: SortOrder = SortOrder(),
+    /** What the scroll bubble says for a song; nothing where the list isn't in an order that has marks. */
+    labelOf: (TrackEntity) -> String? = { trackLabel(it, order.key) },
 ) {
     if (tracks.isEmpty()) return EmptyPage(emptyText)
     // A new order starts at the top rather than following the row that was there.
@@ -55,7 +57,7 @@ fun TrackPage(
             }
         }
         // The first row of the list is "Shuffle all".
-        val letter = { row: Int -> trackLabel(tracks[(row - 1).coerceAtLeast(0)], order.key) }
+        val letter = { row: Int -> labelOf(tracks[(row - 1).coerceIn(0, tracks.lastIndex)]) }
         FastScroll(state, tracks.size + 1, letter, Modifier.align(Alignment.CenterEnd))
     }
 }
@@ -70,6 +72,7 @@ fun GroupList(
     menus: Menus,
     emptyText: String,
     order: SortOrder = SortOrder(),
+    labelOf: (TrackGroup) -> String? = { groupLabel(it, order.key) },
     header: (@Composable () -> Unit)? = null,
 ) {
     if (groups.isEmpty() && header == null) return EmptyPage(emptyText)
@@ -88,11 +91,13 @@ fun GroupList(
             }
             if (groups.isEmpty()) item { EmptyRow(emptyText) }
         }
-        val label = { row: Int -> groupLabel(groups[row], order.key) }
-        FastScroll(state, groups.size, label, Modifier.align(Alignment.CenterEnd))
+        val above = if (header == null) 0 else 1
+        val label = { row: Int -> groups.getOrNull((row - above).coerceAtLeast(0))?.let(labelOf) }
+        FastScroll(state, groups.size + above, label, Modifier.align(Alignment.CenterEnd))
     }
 }
 
+@Suppress("LongParameterList") // one grid, how it is ordered and marked
 @Composable
 fun AlbumGrid(
     albums: List<TrackGroup>,
@@ -100,24 +105,29 @@ fun AlbumGrid(
     menus: Menus,
     order: SortOrder = SortOrder(),
     emptyText: String = "No albums",
+    labelOf: (TrackGroup) -> String? = { groupLabel(it, order.key) },
 ) {
     if (albums.isEmpty()) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyGridState() }
-    LazyVerticalGrid(
-        state = state,
-        columns = GridCells.Adaptive(TileMinWidth),
-        contentPadding = PaddingValues(GridPadding),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(albums, key = { it.key }) { album ->
-            AlbumTile(
-                album = album,
-                onClick = { actions.navigator.open(DetailKind.Album, album.key) },
-                onLongClick = { menus.group(DetailKind.Album, album) },
-                // The length goes first: a long artist name would push it off the end.
-                subtitle = listOfNotNull(sortedLength(album, order), album.detail).joinToString(" · "),
-            )
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = state,
+            columns = GridCells.Adaptive(TileMinWidth),
+            contentPadding = PaddingValues(GridPadding),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(albums, key = { it.key }) { album ->
+                AlbumTile(
+                    album = album,
+                    onClick = { actions.navigator.open(DetailKind.Album, album.key) },
+                    onLongClick = { menus.group(DetailKind.Album, album) },
+                    // The length goes first: a long artist name would push it off the end.
+                    subtitle = listOfNotNull(sortedLength(album, order), album.detail).joinToString(" · "),
+                )
+            }
         }
+        val label = { at: Int -> albums.getOrNull(at)?.let(labelOf) }
+        FastScroll(state, albums.size, label, Modifier.align(Alignment.CenterEnd))
     }
 }
 

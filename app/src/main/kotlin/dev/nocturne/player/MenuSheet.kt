@@ -133,8 +133,6 @@ fun SheetHeader(
     artPath: String?,
     title: String,
     detail: String,
-    /** Stands in for the title in words, such as a band's logo. */
-    named: (@Composable (words: @Composable () -> Unit) -> Unit)? = null,
     /** Kept last, so that a block written after the call is this one. */
     extra: @Composable () -> Unit = {},
 ) {
@@ -150,16 +148,13 @@ fun SheetHeader(
             modifier = Modifier.size(HeaderArt),
         )
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            val words: @Composable () -> Unit = {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (named == null) words() else named(words)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (detail.isNotEmpty()) {
                 Text(
                     detail,
