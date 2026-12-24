@@ -29,14 +29,20 @@ fun Backdrop() {
     val path = LocalCover.current
     // The last picture stays until the next one is ready.
     var shown by remember { mutableStateOf(path?.let(::cachedBackdrop)) }
+    val cover = LocalAppearance.current.cover
     LaunchedEffect(path) { shown = path?.let { loadBackdrop(it) } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Crossfade(targetState = shown, label = "backdrop") { Picture(it) }
+        if (cover > 0f) {
+            Crossfade(targetState = shown, label = "backdrop") { Picture(it, 1f - cover) }
+        }
     }
 }
 
 @Composable
-private fun Picture(art: Bitmap?) {
+private fun Picture(
+    art: Bitmap?,
+    dimmed: Float,
+) {
     if (art == null) return
     Image(
         bitmap = art.asImageBitmap(),
@@ -45,7 +51,5 @@ private fun Picture(art: Bitmap?) {
         contentScale = ContentScale.Crop,
         filterQuality = FilterQuality.Medium,
     )
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM)))
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimmed)))
 }
-
-private const val SCRIM = 0.65f

@@ -1,0 +1,108 @@
+@file:Suppress("MagicNumber") // colour values
+
+package dev.nocturne.player
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+
+/** The colour of everything that is on, playing or can be pressed. */
+enum class Accent(val colour: Color) {
+    Amber(Color(0xFFFFB454)),
+    Coral(Color(0xFFFF7A70)),
+    Rose(Color(0xFFFF7EB6)),
+    Violet(Color(0xFFB79CFF)),
+    Blue(Color(0xFF7FB4FF)),
+    Teal(Color(0xFF4FD8C4)),
+    Green(Color(0xFF8FD670)),
+    White(Color(0xFFE8E8EC)),
+}
+
+data class Appearance(
+    val accent: Accent = Accent.Amber,
+    /** Pure black, which OLED screens leave unlit. */
+    val black: Boolean = false,
+    /** How much of the blurred cover shows behind the screens; 0 for none. */
+    val cover: Float = 0.35f,
+)
+
+val LocalAppearance = compositionLocalOf { Appearance() }
+
+class AppearanceStore(context: Context) {
+    private val preferences = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+
+    fun load(): Appearance {
+        val usual = Appearance()
+        val accent = preferences.getString(ACCENT, null)
+        return Appearance(
+            accent = Accent.entries.firstOrNull { it.name == accent } ?: usual.accent,
+            black = preferences.getBoolean(BLACK, usual.black),
+            cover = preferences.getFloat(COVER, usual.cover),
+        )
+    }
+
+    fun save(appearance: Appearance) {
+        preferences.edit()
+            .putString(ACCENT, appearance.accent.name)
+            .putBoolean(BLACK, appearance.black)
+            .putFloat(COVER, appearance.cover)
+            .apply()
+    }
+
+    /** [onChange] runs after every save until the returned function is called. */
+    fun watch(onChange: (Appearance) -> Unit): () -> Unit {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChange(load()) }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        return { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    private companion object {
+        const val ACCENT = "accent"
+        const val BLACK = "black"
+        const val COVER = "cover"
+    }
+}
+
+/** The saved look, kept current while the caller is on screen. */
+@Composable
+fun rememberAppearance(): Appearance {
+    val context = LocalContext.current
+    val store = remember(context) { AppearanceStore(context) }
+    var appearance by remember { mutableStateOf(store.load()) }
+    DisposableEffect(store) {
+        val unwatch = store.watch { appearance = it }
+        onDispose { unwatch() }
+    }
+    return appearance
+}
+
+/** Dark-first palette (spec-ui §5): near-black or black surfaces, one accent. */
+fun colorsFor(appearance: Appearance): ColorScheme {
+    val accent = appearance.accent.colour
+    val ground = if (appearance.black) Color.Black else Color(0xFF0E0E11)
+    return darkColorScheme(
+        primary = accent,
+        onPrimary = lerp(Color.Black, accent, 0.15f),
+        // Chosen chips, tonal buttons and unfilled slider tracks: clear of the dialogs' grey.
+        secondaryContainer = lerp(Color.Black, accent, 0.35f),
+        onSecondaryContainer = lerp(accent, Color.White, 0.6f),
+        background = ground,
+        onBackground = Color(0xFFF2F2F5),
+        surface = ground,
+        onSurface = Color(0xFFF2F2F5),
+        surfaceVariant = if (appearance.black) Color(0xFF121214) else Color(0xFF1B1B20),
+        onSurfaceVariant = Color(0xFFA3A3AE),
+        surfaceContainer = if (appearance.black) Color(0xFF0B0B0D) else Color(0xFF18181D),
+    )
+}

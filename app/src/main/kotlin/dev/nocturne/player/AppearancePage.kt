@@ -1,0 +1,84 @@
+package dev.nocturne.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/** Accent, background and how much of the cover shows behind it all. */
+@Composable
+fun AppearancePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember(context) { AppearanceStore(context) }
+    val appearance = LocalAppearance.current
+    SettingsColumn("Appearance", onBack) {
+        SectionTitle("Accent colour")
+        Swatches(appearance.accent) { store.save(appearance.copy(accent = it)) }
+        SectionTitle("Background")
+        PageChoices(listOf(false, true), appearance.black, ::backgroundLabel) {
+            store.save(appearance.copy(black = it))
+        }
+        SectionTitle("Cover art")
+        val percent = (appearance.cover * PERCENT).roundToInt()
+        val shown = if (percent == 0) "Off" else "$percent%"
+        SettingSlider("Behind every screen: $shown", appearance.cover, 0f..MOST_COVER) {
+            // Whole steps of five, so Off is easy to find.
+            store.save(appearance.copy(cover = (it * STEPS).roundToInt() / STEPS))
+        }
+        SettingNote("For pure black, choose Black and turn this off.", Modifier.padding(SettingSide, 0.dp))
+    }
+}
+
+private fun backgroundLabel(black: Boolean): String = if (black) "Black (AMOLED)" else "Dark"
+
+@OptIn(ExperimentalLayoutApi::class) // FlowRow
+@Composable
+private fun Swatches(
+    selected: Accent,
+    onSelect: (Accent) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.padding(SettingSide, 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (accent in Accent.entries) {
+            Box(
+                modifier =
+                    Modifier.size(SwatchSize)
+                        .clip(CircleShape)
+                        .background(accent.colour)
+                        .selectable(accent == selected, role = Role.RadioButton) { onSelect(accent) }
+                        .semantics { contentDescription = accent.name },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (accent == selected) {
+                    Icon(Glyphs.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+private const val PERCENT = 100
+private const val MOST_COVER = 0.7f
+private const val STEPS = 20f
+private val SwatchSize = 48.dp

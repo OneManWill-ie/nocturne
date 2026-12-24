@@ -24,6 +24,7 @@ enum class DetailKind {
     Artists,
     Widgets,
     NowPlayingButtons,
+    Appearance,
 }
 
 /** A page of its own, held by key so it follows rescans. */
