@@ -18,8 +18,12 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.media3.common.Player
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * The queue as swipeable pages: the neighbour follows the finger in, and one
@@ -54,10 +58,19 @@ fun TrackPager(
 /** What the pager is waiting on: coming to rest, or a new song to show. */
 private data class Cue(val resting: Boolean, val playing: Int, val queueVersion: Int, val from: Int?)
 
+/** What a finger has done to the pager. */
+private class Finger {
+    /** What was playing when it picked the pager up; null when none has since it last rested. */
+    var from by mutableStateOf<Int?>(null)
+    var held by mutableStateOf(false)
+}
+
 /**
- * Whenever the pager comes to rest it either plays what a finger left it on or
- * shows what is playing, so the two can't be left disagreeing. A song that
- * changes while a finger is on it waits for the finger to leave.
+ * A swipe changes the song as soon as it is let go, so that swiping on and on
+ * doesn't leave the old one playing. Then, whenever the pager comes to rest, it
+ * either plays what a finger left it on or shows what is playing, so the two
+ * can't be left disagreeing. A song that changes while a finger is on it waits
+ * for the finger to leave.
  */
 @Composable
 private fun KeepInStep(
@@ -65,26 +78,25 @@ private fun KeepInStep(
     player: Player,
     nowPlaying: NowPlaying,
 ) {
+    val finger = remember(pager) { Finger() }
     val playing by rememberUpdatedState(nowPlaying.index)
     val version by rememberUpdatedState(nowPlaying.queueVersion)
-    // Where a finger picked the pager up; null when none has moved it since it last rested.
-    var from by remember { mutableStateOf<Int?>(null) }
-    var held by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pager) {
+    LaunchedEffect(pager, player) {
         pager.interactionSource.interactions.collect { interaction ->
-            if (interaction is DragInteraction.Start) from = from ?: pager.settledPage
-            if (interaction is DragInteraction) held = interaction is DragInteraction.Start
+            if (interaction is DragInteraction.Start) finger.from = player.currentMediaItemIndex
+            if (interaction is DragInteraction) finger.held = interaction is DragInteraction.Start
         }
     }
     // Pages of the old queue mean nothing in the new one.
-    LaunchedEffect(nowPlaying.queueVersion) { from = null }
+    LaunchedEffect(nowPlaying.queueVersion) { finger.from = null }
+    SkipWhenLetGo(pager, player, finger)
     LaunchedEffect(pager, player) {
-        fun resting() = !held && !pager.isScrollInProgress && abs(pager.currentPageOffsetFraction) < AT_REST
-        snapshotFlow { Cue(resting(), playing, version, from) }.collect {
+        fun resting() = !finger.held && !pager.isScrollInProgress && abs(pager.currentPageOffsetFraction) < AT_REST
+        snapshotFlow { Cue(resting(), playing, version, finger.from) }.collect {
             if (!resting()) return@collect
-            val skipTo = swipedTo(from, pager.currentPage, player.currentMediaItemIndex, player.mediaItemCount)
-            from = null
+            val skipTo = swipedTo(finger.from, pager.currentPage, player)
+            finger.from = null
             if (skipTo != null) {
                 player.seekToDefaultPosition(skipTo)
             } else {
@@ -94,6 +106,39 @@ private fun KeepInStep(
         }
     }
 }
+
+/** Plays the page a let-go pager is making for, without waiting for it to get there. */
+@Composable
+private fun SkipWhenLetGo(
+    pager: PagerState,
+    player: Player,
+    finger: Finger,
+) {
+    LaunchedEffect(pager, player) {
+        fun position() = pager.currentPage + pager.currentPageOffsetFraction
+        // A new touch cancels the wait, so only the last let-go counts.
+        snapshotFlow { finger.held }.collectLatest { held ->
+            if (held) return@collectLatest
+            val released = position()
+            val moved = snapshotFlow { position() }.first { abs(it - released) > AT_REST }
+            val skipTo = swipedTo(finger.from, headingFor(released, moved), player) ?: return@collectLatest
+            finger.from = skipTo
+            player.seekToDefaultPosition(skipTo)
+        }
+    }
+}
+
+private fun swipedTo(
+    from: Int?,
+    page: Int,
+    player: Player,
+): Int? = swipedTo(from, page, player.currentMediaItemIndex, player.mediaItemCount)
+
+/** The page a pager that was let go at [released] is making for, once it has [moved]. */
+fun headingFor(
+    released: Float,
+    moved: Float,
+): Int = if (moved > released) ceil(moved - AT_REST).toInt() else floor(moved + AT_REST).toInt()
 
 /** The track a finger moved the pager to, or null when it should show the playing one. */
 fun swipedTo(

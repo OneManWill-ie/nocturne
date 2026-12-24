@@ -24,6 +24,16 @@ class PlayerSyncTest {
     }
 
     @Test
+    fun aLetGoPagerIsReadFromTheWayItSetsOff() {
+        assertEquals(5, headingFor(released = 4.1f, moved = 4.3f))
+        // Dragged most of the way, then flicked back.
+        assertEquals(4, headingFor(released = 4.7f, moved = 4.5f))
+        assertEquals(3, headingFor(released = 3.9f, moved = 3.6f))
+        // Arrived within the first look.
+        assertEquals(5, headingFor(released = 4.8f, moved = 5.0f))
+    }
+
+    @Test
     fun loadingTheNextSongStillShowsPause() {
         val none = Player.PLAYBACK_SUPPRESSION_REASON_NONE
         assertTrue(meantToPlay(true, Player.STATE_BUFFERING, none))
