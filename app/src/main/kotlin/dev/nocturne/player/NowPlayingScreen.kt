@@ -133,7 +133,7 @@ private fun Cover(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class) // thumb and track slots; long press
 @Composable
 private fun SeekBar(player: Player) {
-    val progress = rememberProgress(player)
+    val progress by rememberBarProgress(player)
     // While dragging, the thumb follows the finger rather than the player.
     var dragged by remember { mutableStateOf<Float?>(null) }
     val fraction = dragged ?: progress.fraction

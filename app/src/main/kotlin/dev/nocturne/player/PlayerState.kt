@@ -3,11 +3,14 @@ package dev.nocturne.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import dev.nocturne.library.browse.artistMark
@@ -90,20 +93,42 @@ data class Progress(val positionMs: Long, val durationMs: Long) {
 }
 
 private const val POLL_MS = 250L
+private const val FRAME_MS = 16L
 
-/** Playback position, polled because the player has no position callback. */
+/** How long to wait between reads so that a bar [widthPx] wide moves about a pixel at a time. */
+fun pollEvery(
+    durationMs: Long,
+    widthPx: Int,
+): Long = if (durationMs <= 0 || widthPx <= 0) POLL_MS else (durationMs / widthPx).coerceIn(FRAME_MS, POLL_MS)
+
+/**
+ * Playback position, polled because the player has no position callback. Given
+ * the width of the bar that shows it, short songs are read often enough to glide.
+ */
 @Composable
-fun rememberProgress(player: Player?): Progress {
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(player) {
+fun rememberProgressState(
+    player: Player?,
+    widthPx: Int = 0,
+): State<Progress> {
+    val progress = remember { mutableStateOf(Progress(0L, 0L)) }
+    LaunchedEffect(player, widthPx) {
         while (true) {
-            position = player?.currentPosition ?: 0L
-            duration = player?.duration?.coerceAtLeast(0L) ?: 0L
-            delay(POLL_MS)
+            val duration = player?.duration?.coerceAtLeast(0L) ?: 0L
+            progress.value = Progress(player?.currentPosition ?: 0L, duration)
+            delay(if (player?.isPlaying == true) pollEvery(duration, widthPx) else POLL_MS)
         }
     }
-    return Progress(position, duration)
+    return progress
+}
+
+@Composable
+fun rememberProgress(player: Player?): Progress = rememberProgressState(player).value
+
+/** For a bar across the screen, which is as wide as any of them gets. */
+@Composable
+fun rememberBarProgress(player: Player?): State<Progress> {
+    val width = LocalConfiguration.current.screenWidthDp.dp
+    return rememberProgressState(player, with(LocalDensity.current) { width.roundToPx() })
 }
 
 fun formatTime(ms: Long): String {

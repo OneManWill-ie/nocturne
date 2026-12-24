@@ -96,9 +96,10 @@ private fun Page(
 /** On its own so the position ticking redraws only this line. */
 @Composable
 private fun ProgressLine(player: Player) {
-    val progress = rememberProgress(player)
+    // Read only as the bar is drawn, so gliding doesn't recompose anything.
+    val progress = rememberBarProgress(player)
     LinearProgressIndicator(
-        progress = { progress.fraction },
+        progress = { progress.value.fraction },
         modifier = Modifier.fillMaxWidth().padding(horizontal = Gap).height(Line),
         drawStopIndicator = {},
     )
