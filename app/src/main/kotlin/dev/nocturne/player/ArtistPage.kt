@@ -6,15 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenu
@@ -42,8 +41,9 @@ import dev.nocturne.library.browse.albumsHolding
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.browse.orderAlbums
 import dev.nocturne.library.browse.songsInAlbumOrder
+import dev.nocturne.library.db.TrackEntity
 
-/** A picture and name, the artist's albums side by side, then every song. */
+/** A picture and name, the artist's albums in a grid, then every song. */
 @Composable
 fun ArtistPage(
     artist: TrackGroup,
@@ -66,6 +66,9 @@ fun ArtistPage(
     }
     val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
     val selection = LocalSelection.current
+    val layout = remember { ArtistLayoutStore(context).load() }
+    val shownAlbums = if (layout.albums) albums else emptyList()
+    val heading: @Composable (String) -> Unit = { title -> SortedHeading(title, byName, descending, sort) }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -77,30 +80,70 @@ fun ArtistPage(
                     onQueue = { actions.addToQueue(songs) },
                 )
             }
-            if (albums.isNotEmpty()) {
-                item { AlbumsHeading(byName, descending, sort) }
-                item { AlbumStrip(albums, actions, menus) }
+            if (shownAlbums.isNotEmpty()) {
+                item { heading("Albums") }
+                albumGrid(shownAlbums, layout.perRow, actions, menus)
             }
-            item { SectionTitle("All songs") }
-            itemsIndexed(songs, key = { _, t -> t.id }) { index, track ->
-                TrackRow(
-                    track = track,
-                    isCurrent = state.currentId == track.id.toString(),
-                    onClick = { actions.play(songs, index) },
-                    onLongClick = {
-                        menus.track(track, rest = songs.drop(index)) {
-                            selection.start(picks(songs), track.id.toString())
-                        }
-                    },
-                )
+            if (layout.songsShown(shownAlbums.size)) {
+                // Whichever section comes first carries the sort button.
+                item { if (shownAlbums.isEmpty()) heading("All songs") else SectionTitle("All songs") }
+                songRows(songs, state.currentId, actions, menus, selection)
             }
         }
     }
 }
 
-/** "Albums", and how they and the songs under them are ordered. */
+@Suppress("LongParameterList") // one list and what its rows do
+private fun LazyListScope.songRows(
+    songs: List<TrackEntity>,
+    currentId: String?,
+    actions: LibraryActions,
+    menus: Menus,
+    selection: Selection,
+) {
+    itemsIndexed(songs, key = { _, t -> t.id }) { index, track ->
+        TrackRow(
+            track = track,
+            isCurrent = currentId == track.id.toString(),
+            onClick = { actions.play(songs, index) },
+            onLongClick = {
+                menus.track(track, rest = songs.drop(index)) {
+                    selection.start(picks(songs), track.id.toString())
+                }
+            },
+        )
+    }
+}
+
+/** Rows of covers, scrolling with the rest of the page. */
+private fun LazyListScope.albumGrid(
+    albums: List<TrackGroup>,
+    perRow: Int,
+    actions: LibraryActions,
+    menus: Menus,
+) {
+    items(albums.chunked(perRow), key = { "albums:${it.first().key}" }) { row ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = GridPadding)) {
+            for (album in row) {
+                Box(Modifier.weight(1f)) {
+                    AlbumTile(
+                        album = album,
+                        onClick = { actions.navigator.open(DetailKind.Album, album.key) },
+                        onLongClick = { menus.group(DetailKind.Album, album) },
+                        subtitle = albumYear(album)?.toString() ?: count(album.tracks.size, "song"),
+                    )
+                }
+            }
+            // A short last row keeps its covers the same size as the others.
+            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** A section's name, with how the albums and the songs under them are ordered. */
 @Composable
-private fun AlbumsHeading(
+private fun SortedHeading(
+    title: String,
     byName: Boolean,
     descending: Boolean,
     onSort: (byName: Boolean, descending: Boolean) -> Unit,
@@ -122,7 +165,7 @@ private fun AlbumsHeading(
     )
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { SectionTitle("Albums") }
+        Box(Modifier.weight(1f)) { SectionTitle(title) }
         Box {
             IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = "Sort albums") }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -175,31 +218,10 @@ private fun Banner(
     }
 }
 
-@Composable
-private fun AlbumStrip(
-    albums: List<TrackGroup>,
-    actions: LibraryActions,
-    menus: Menus,
-) {
-    LazyRow(contentPadding = PaddingValues(horizontal = StripPadding)) {
-        items(albums, key = { it.key }) { album ->
-            Box(Modifier.width(TileWidth)) {
-                AlbumTile(
-                    album = album,
-                    onClick = { actions.navigator.open(DetailKind.Album, album.key) },
-                    onLongClick = { menus.group(DetailKind.Album, album) },
-                    subtitle = albumYear(album)?.toString() ?: count(album.tracks.size, "song"),
-                )
-            }
-        }
-    }
-}
-
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
-private val StripPadding = 10.dp
-private val TileWidth = 136.dp
+private val GridPadding = 10.dp

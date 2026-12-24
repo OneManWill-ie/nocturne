@@ -54,6 +54,9 @@ fun SettingsPage(
             Setting("Library tabs", "Which show, and in what order") {
                 actions.navigator.open(DetailKind.Tabs, "")
             }
+            Setting("Artist page", "Albums, songs, and how many covers in a row") {
+                actions.navigator.open(DetailKind.ArtistLayout, "")
+            }
             Setting("Widgets", "How the home-screen cover widget looks") {
                 actions.navigator.open(DetailKind.Widgets, "")
             }

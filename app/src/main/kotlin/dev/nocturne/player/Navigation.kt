@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.toMutableStateList
 
 enum class DetailKind {
+    ArtistLayout,
     Artist,
     AlbumArtist,
     Album,

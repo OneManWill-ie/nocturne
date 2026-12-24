@@ -26,19 +26,35 @@ fun DetailScreen(
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
         when (destination.kind) {
             DetailKind.Search -> SearchPage(state, actions, menus)
-            DetailKind.Settings -> SettingsPage(state, actions)
-            DetailKind.Tabs -> TabsPage(tabs, actions.navigator::back)
-            DetailKind.Favorites -> FavoritesPage(state, actions)
-            DetailKind.ReplayGain -> ReplayGainPage(actions.navigator::back)
-            DetailKind.Lyrics -> LyricsPage(actions.navigator::back)
-            DetailKind.LastFm -> LastFmPage(actions.navigator::back)
-            DetailKind.Artists -> ArtistsPage(actions.navigator::back)
-            DetailKind.Widgets -> WidgetsPage(actions.navigator::back)
-            DetailKind.NowPlayingButtons -> NowPlayingPage(actions.navigator::back)
-            DetailKind.Appearance -> AppearancePage(actions.navigator::back)
-            DetailKind.History -> HistoryPage(actions.navigator::back)
-            else -> GroupPage(destination, state, actions, menus)
+            DetailKind.Artist, DetailKind.AlbumArtist, DetailKind.Album -> GroupPage(destination, state, actions, menus)
+            DetailKind.Genre, DetailKind.Folder, DetailKind.Playlist -> GroupPage(destination, state, actions, menus)
+            else -> SettingsPageOf(destination.kind, state, actions, tabs)
         }
+    }
+}
+
+/** The list of settings, or the page of one of them. */
+@Composable
+private fun SettingsPageOf(
+    kind: DetailKind,
+    state: LibraryState,
+    actions: LibraryActions,
+    tabs: TabChoices,
+) {
+    val back = actions.navigator::back
+    when (kind) {
+        DetailKind.Tabs -> TabsPage(tabs, back)
+        DetailKind.Favorites -> FavoritesPage(state, actions)
+        DetailKind.ReplayGain -> ReplayGainPage(back)
+        DetailKind.Lyrics -> LyricsPage(back)
+        DetailKind.LastFm -> LastFmPage(back)
+        DetailKind.Artists -> ArtistsPage(back)
+        DetailKind.ArtistLayout -> ArtistLayoutPage(back)
+        DetailKind.Widgets -> WidgetsPage(back)
+        DetailKind.NowPlayingButtons -> NowPlayingPage(back)
+        DetailKind.Appearance -> AppearancePage(back)
+        DetailKind.History -> HistoryPage(back)
+        else -> SettingsPage(state, actions)
     }
 }
 
