@@ -212,4 +212,4 @@ private fun Context.toast(message: String) {
     Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 }
 
-private const val FAVORITES_KEY = "favorites_playlist"
+internal const val FAVORITES_KEY = "favorites_playlist"

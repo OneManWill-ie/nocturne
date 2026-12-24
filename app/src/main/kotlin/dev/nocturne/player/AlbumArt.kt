@@ -105,6 +105,12 @@ private object ArtCache {
     private const val BLUR_RADIUS = 6
 }
 
+/** The cover of the file at [path], about [sizePx] across; null if it has none. */
+suspend fun coverBitmap(
+    path: String,
+    sizePx: Int,
+): Bitmap? = ArtCache.load(path, sizePx)
+
 /** The softened cover behind the screens, if it has been made already. */
 fun cachedBackdrop(path: String): Bitmap? = ArtCache.cachedBackdrop(path)
 

@@ -2,10 +2,12 @@
 
 package dev.nocturne.player
 
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -42,6 +45,16 @@ class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val tracksState = mutableStateOf<List<TrackEntity>?>(null)
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    // What was said, until there is a player to hand it to.
+    private var asked: String? = null
+    private val playAsked: (MediaController) -> Unit = { player ->
+        asked?.let {
+            player.playSpoken(it)
+            playerRequests.intValue++
+        }
+        asked = null
+    }
 
     // Goes up each time a widget opens the app, to bring up Now Playing.
     private val playerRequests = mutableIntStateOf(0)
@@ -96,6 +109,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takeRequest(intent: Intent?) {
+        // "Play ... on Nocturne", said to the phone.
+        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            asked = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+            controllerState.value?.let(playAsked)
+        }
         if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) playerRequests.intValue++
     }
 
@@ -123,7 +141,7 @@ class MainActivity : ComponentActivity() {
             controllerFuture = future
             future.addListener(
                 {
-                    if (!future.isCancelled) controllerState.value = future.get()
+                    if (!future.isCancelled) controllerState.value = future.get().also(playAsked)
                 },
                 ContextCompat.getMainExecutor(this@MainActivity),
             )
@@ -171,6 +189,14 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
+}
+
+/** The service finds the songs the words mean. */
+private fun MediaController.playSpoken(words: String) {
+    val said = MediaItem.RequestMetadata.Builder().setSearchQuery(words).build()
+    setMediaItem(MediaItem.Builder().setRequestMetadata(said).build())
+    prepare()
+    play()
 }
 
 private const val RATINGS_IN_APP_KEY = "ratings_in_app_only"

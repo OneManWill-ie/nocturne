@@ -157,10 +157,12 @@ class LibraryKeeper(
         Scans.full(activity, musicDir)
     }
 
-    private companion object {
+    companion object {
+        /** Where the chosen folder is kept in the "library" preferences. */
         const val FOLDER_KEY = "music_folder"
-        const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
-        const val BACK_AGAIN_MS = 30_000L
-        const val WHILE_OPEN_MS = 600_000L
+
+        private const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
+        private const val BACK_AGAIN_MS = 30_000L
+        private const val WHILE_OPEN_MS = 600_000L
     }
 }

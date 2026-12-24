@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tells Android Auto that Nocturne is something to listen to. -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

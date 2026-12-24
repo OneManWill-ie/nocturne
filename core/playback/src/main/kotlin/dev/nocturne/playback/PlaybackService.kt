@@ -5,13 +5,14 @@ package dev.nocturne.playback
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import dev.nocturne.library.browse.ArtistSeparators
 import dev.nocturne.library.browse.withSplitArtists
 import dev.nocturne.library.db.LibraryDatabase
+import dev.nocturne.playback.car.CarLibraries
+import dev.nocturne.playback.car.LibraryCallback
 import dev.nocturne.playback.history.PlayRecorder
 import dev.nocturne.playback.lastfm.Scrobbler
 import dev.nocturne.playback.queue.QueueRepository
@@ -29,8 +30,8 @@ import kotlinx.coroutines.launch
  * lifecycle shell — the MediaSession owns the player; queue persistence rides
  * [PlayerQueueSync]; UI talks through MediaController/Session only.
  */
-class PlaybackService : MediaSessionService() {
-    private var mediaSession: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var mediaSession: MediaLibrarySession? = null
     private var queueSync: PlayerQueueSync? = null
     private var unwatchSettings: (() -> Unit)? = null
     private var scrobbler: Scrobbler? = null
@@ -52,7 +53,8 @@ class PlaybackService : MediaSessionService() {
                 .setAudioAttributes(MUSIC_ATTRIBUTES, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build()
-        mediaSession = MediaSession.Builder(this, player).setCallback(NoSystemQueue).build()
+        val callback = LibraryCallback(this, libraryScope, CarLibraries.create?.invoke(applicationContext))
+        mediaSession = MediaLibrarySession.Builder(this, player, callback).build()
 
         val artists = ArtistSeparators(this).also { it.applyMark() }
         val dao = LibraryDatabase.getInstance(this).dao()
@@ -75,7 +77,7 @@ class PlaybackService : MediaSessionService() {
         queueScope.launch { queueSync?.restore() }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
@@ -98,28 +100,6 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = null
         super.onDestroy()
-    }
-
-    /**
-     * Keeps the queue out of the platform media session: publishing thousands of
-     * rows to it on every change stalls the main thread. Transport controls stay.
-     */
-    private object NoSystemQueue : MediaSession.Callback {
-        override fun onConnect(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult {
-            val accepted = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-            if (session.isMediaNotificationController(controller)) {
-                accepted.setAvailablePlayerCommands(
-                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
-                        .buildUpon()
-                        .remove(Player.COMMAND_GET_TIMELINE)
-                        .build(),
-                )
-            }
-            return accepted.build()
-        }
     }
 
     private companion object {

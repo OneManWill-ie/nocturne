@@ -18,6 +18,7 @@
          Huawei phones). It stays off elsewhere: gaining it in an update makes
          Android revoke the music permission people already granted. -->
     <application
+        android:name=".NocturneApplication"
         android:requestLegacyExternalStorage="@bool/legacy_storage"
         android:icon="@mipmap/ic_launcher"
         android:label="Nocturne"
@@ -32,7 +33,31 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Play ... on Nocturne", to the phone's assistant. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- The playback library's service; this is how Android Auto finds it. -->
+        <service
+            android:name="dev.nocturne.playback.PlaybackService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Covers for the car's screen, which runs as another app. -->
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="${applicationId}.art"
+            android:exported="true" />
     </application>
 
 </manifest>
