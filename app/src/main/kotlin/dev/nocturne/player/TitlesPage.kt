@@ -26,13 +26,36 @@ fun TitlesPage(onBack: () -> Unit) {
         SettingSwitch("Show a second title, in grey", choices.shown) { save(choices.copy(shown = it)) }
         SettingNote(
             "Taken from the song's own tags, such as TRANSLATEDTITLE or ORIGINALTITLE. " +
-                "Songs without them look as usual. Nothing is looked up online.",
+                "Songs without them look as usual, unless looked up below.",
             Modifier.padding(SettingSide, 0.dp),
         )
         if (choices.shown) {
+            TitleOnline(choices, save)
             TitleFormats(choices, save)
             TitleTiming(choices, save)
             TitlePreview(choices)
+        }
+    }
+}
+
+@Composable
+private fun TitleOnline(
+    choices: TitleChoices,
+    save: (TitleChoices) -> Unit,
+) {
+    SectionTitle("Looking online")
+    SettingSwitch("Find missing translations on MusicBrainz", choices.lookUp) { save(choices.copy(lookUp = it)) }
+    SettingNote(
+        "Sends the title and artist of the song that's on to musicbrainz.org. It only has titles " +
+            "people have entered there, so many songs will have none.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
+    if (choices.lookUp) {
+        SettingSwitch("Look up titles in the Latin alphabet too", choices.lookUpLatin) {
+            save(choices.copy(lookUpLatin = it))
+        }
+        SettingSwitch("With no translation, show the romanised spelling", choices.romanised) {
+            save(choices.copy(romanised = it))
         }
     }
 }
@@ -67,8 +90,9 @@ private fun TitleTiming(
 @Composable
 private fun TitlePreview(choices: TitleChoices) {
     val playing = LocalCover.current ?: return
-    val tags = rememberFileTags(playing) ?: return
-    val shown = titled(tags["TITLE"]?.firstOrNull() ?: tags["FILENAME"]?.firstOrNull().orEmpty(), tags, choices)
+    val own = rememberFileTags(playing) ?: return
+    val usual = own["TITLE"]?.firstOrNull() ?: own["FILENAME"]?.firstOrNull().orEmpty()
+    val shown = titled(usual, rememberTitleTags(playing, usual, choices), choices)
     SectionTitle("For the song that's on")
     Text(
         listOfNotNull(shown.title, shown.aside).joinToString("   "),
@@ -92,6 +116,7 @@ private val titlePresets =
         "Translated title" to TitleChoices.TRANSLATED,
         "Original title" to TitleChoices.ORIGINAL,
         "Translated, then original" to "%translatedtitle%[ / %originaltitle%]",
+        "Romanised title" to "%romanizedtitle%",
         "Subtitle" to "%subtitle%",
         "Title sort name" to "%titlesort%",
     )

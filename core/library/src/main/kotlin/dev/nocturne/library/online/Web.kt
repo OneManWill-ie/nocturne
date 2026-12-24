@@ -1,0 +1,87 @@
+package dev.nocturne.library.online
+
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Fetches what is at an address; null when it can't be had just now. */
+fun interface Web {
+    fun get(url: String): ByteArray?
+}
+
+/** [text] made safe to put in an address. */
+fun encoded(text: String): String = URLEncoder.encode(text, "UTF-8")
+
+/**
+ * The real web. It names the app and nothing about its user, and leaves
+ * MusicBrainz the second between requests that it asks for.
+ */
+object HttpWeb : Web {
+    override fun get(url: String): ByteArray? {
+        var answer = Answer()
+        var tries = TRIES
+        while (answer.busy && tries-- > 0) {
+            wait(url)
+            answer = attempt(url)
+            if (answer.busy) Thread.sleep(BUSY_MS)
+        }
+        return answer.body
+    }
+
+    private class Answer(val body: ByteArray? = null, val busy: Boolean = true)
+
+    private fun attempt(url: String): Answer =
+        try {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.setRequestProperty("User-Agent", "Nocturne (Android music player)")
+                val status = connection.responseCode
+                val body = if (status == HttpURLConnection.HTTP_OK) connection.inputStream.use(::capped) else null
+                // Busy is worth asking again; anything else is an answer of sorts.
+                Answer(body, status == HttpURLConnection.HTTP_UNAVAILABLE || status == TOO_MANY)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (ignored: IOException) {
+            Answer(busy = false)
+        }
+
+    /** Everything, unless it is far larger than anything expected. */
+    private fun capped(stream: InputStream): ByteArray? {
+        val all = ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER)
+        var read = stream.read(buffer)
+        while (read >= 0 && all.size() <= LARGEST) {
+            all.write(buffer, 0, read)
+            read = stream.read(buffer)
+        }
+        return all.toByteArray().takeIf { it.size <= LARGEST }
+    }
+
+    private var nextMusicBrainz = 0L
+
+    private fun wait(url: String) {
+        if (!url.startsWith("https://musicbrainz.org/")) return
+        val pause =
+            synchronized(this) {
+                val now = System.currentTimeMillis()
+                val at = maxOf(now, nextMusicBrainz)
+                nextMusicBrainz = at + APART_MS
+                at - now
+            }
+        Thread.sleep(pause)
+    }
+
+    private const val TRIES = 3
+    private const val TOO_MANY = 429
+    private const val BUSY_MS = 2_500L
+    private const val APART_MS = 1_100L
+    private const val TIMEOUT_MS = 15_000
+    private const val BUFFER = 16 * 1024
+    private const val LARGEST = 8 * 1024 * 1024
+}

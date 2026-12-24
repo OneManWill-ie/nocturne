@@ -55,7 +55,7 @@ private fun SongTitle(title: String?) {
     val context = LocalContext.current
     val choices = remember(context) { TitleStore(context).load() }
     val path = LocalCover.current.takeIf { choices.shown }
-    val shown = titled(title, rememberFileTags(path).orEmpty(), choices)
+    val shown = titled(title, rememberTitleTags(path, title, choices), choices)
     val aside = shown.aside
     if (aside == null) {
         Name(shown.title, large)

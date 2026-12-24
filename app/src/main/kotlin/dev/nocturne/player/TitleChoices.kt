@@ -2,6 +2,7 @@ package dev.nocturne.player
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nocturne.library.online.Translations
 import dev.nocturne.playback.lastfm.formatTags
 
 /** When the second title is worth showing. */
@@ -21,6 +22,12 @@ data class TitleChoices(
     val showWhen: TitleWhen = TitleWhen.Always,
     /** If not empty, a format that has to come out as something, such as %language=jpn%. */
     val onlyIf: String = "",
+    /** Whether MusicBrainz is asked about songs whose tags have no translation. */
+    val lookUp: Boolean = false,
+    /** Ask about titles in the Latin alphabet too, not only the others. */
+    val lookUpLatin: Boolean = false,
+    /** Stand a romanised spelling in where no translation is known. */
+    val romanised: Boolean = false,
 ) {
     companion object {
         const val TITLE = "%title%"
@@ -52,6 +59,34 @@ fun titled(
     return Titled(title, aside.takeIf { wanted })
 }
 
+/** Whether the song is one to ask MusicBrainz about. */
+fun wantsLookup(
+    usual: String,
+    tags: Map<String, List<String>>,
+    choices: TitleChoices,
+): Boolean {
+    val formats = (choices.title + choices.aside).lowercase()
+    return choices.shown && choices.lookUp &&
+        ("%translatedtitle" in formats || "%romanizedtitle" in formats) &&
+        tags.alike("TRANSLATEDTITLE").isEmpty() &&
+        (choices.lookUpLatin || otherAlphabet(usual))
+}
+
+/** [tags] with what was found online filled in where the file says nothing. */
+fun withFound(
+    tags: Map<String, List<String>>,
+    found: Translations?,
+    romanised: Boolean,
+): Map<String, List<String>> {
+    if (found == null) return tags
+    val all = tags.toMutableMap()
+    val standIn = found.translated ?: found.romanized.takeIf { romanised }
+    if (standIn != null && tags.alike("TRANSLATEDTITLE").isEmpty()) all["TRANSLATEDTITLE"] = listOf(standIn)
+    val spelt = found.romanized
+    if (spelt != null && tags.alike("ROMANIZEDTITLE").isEmpty()) all["ROMANIZEDTITLE"] = listOf(spelt)
+    return all
+}
+
 /** Taggers differ over "Translated Title" and "TranslatedTitle"; they are one. */
 private fun Map<String, List<String>>.alike(name: String): List<String> {
     val plain = name.replace("_", "")
@@ -75,6 +110,9 @@ class TitleStore(private val preferences: SharedPreferences) {
             aside = preferences.getString(ASIDE, null) ?: usual.aside,
             showWhen = TitleWhen.entries.firstOrNull { it.name == saved } ?: usual.showWhen,
             onlyIf = preferences.getString(ONLY_IF, null) ?: usual.onlyIf,
+            lookUp = preferences.getBoolean(LOOK_UP, usual.lookUp),
+            lookUpLatin = preferences.getBoolean(LOOK_UP_LATIN, usual.lookUpLatin),
+            romanised = preferences.getBoolean(ROMANISED, usual.romanised),
         )
     }
 
@@ -85,6 +123,9 @@ class TitleStore(private val preferences: SharedPreferences) {
             .putString(ASIDE, choices.aside)
             .putString(WHEN, choices.showWhen.name)
             .putString(ONLY_IF, choices.onlyIf)
+            .putBoolean(LOOK_UP, choices.lookUp)
+            .putBoolean(LOOK_UP_LATIN, choices.lookUpLatin)
+            .putBoolean(ROMANISED, choices.romanised)
             .apply()
     }
 
@@ -94,5 +135,8 @@ class TitleStore(private val preferences: SharedPreferences) {
         const val ASIDE = "aside"
         const val WHEN = "when"
         const val ONLY_IF = "only_if"
+        const val LOOK_UP = "look_up"
+        const val LOOK_UP_LATIN = "look_up_latin"
+        const val ROMANISED = "romanised"
     }
 }

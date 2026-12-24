@@ -1,6 +1,9 @@
 package dev.nocturne.player
 
+import dev.nocturne.library.online.Translations
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TitleChoicesTest {
@@ -60,5 +63,34 @@ class TitleChoicesTest {
 
         assertEquals(null, titled("Yoru", english, choices).aside)
         assertEquals("Night", titled("Yoru", japanese, choices).aside)
+    }
+
+    @Test
+    fun onlySongsNeedingATranslationAreLookedUp() {
+        val on = usual.copy(lookUp = true)
+
+        assertTrue(wantsLookup("夜", emptyMap(), on))
+        assertFalse(wantsLookup("夜", emptyMap(), usual))
+        assertFalse(wantsLookup("Night", emptyMap(), on))
+        assertTrue(wantsLookup("Nacht", emptyMap(), on.copy(lookUpLatin = true)))
+        assertFalse(wantsLookup("夜", tags("TRANSLATED_TITLE" to "Night"), on))
+        assertFalse(wantsLookup("夜", emptyMap(), on.copy(aside = TitleChoices.ORIGINAL)))
+    }
+
+    @Test
+    fun whatIsFoundFillsInOnlyWhatTheFileLacks() {
+        val found = Translations(translated = "Night", romanized = "Yoru")
+
+        assertEquals("Night", titled("夜", withFound(emptyMap(), found, false), usual).aside)
+        val tagged = tags("TRANSLATEDTITLE" to "Evening")
+        assertEquals("Evening", titled("夜", withFound(tagged, found, false), usual).aside)
+    }
+
+    @Test
+    fun theRomanisedSpellingStandsInOnlyIfWanted() {
+        val found = Translations(romanized = "Yoru")
+
+        assertEquals(null, titled("夜", withFound(emptyMap(), found, false), usual).aside)
+        assertEquals("Yoru", titled("夜", withFound(emptyMap(), found, true), usual).aside)
     }
 }
