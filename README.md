@@ -16,7 +16,11 @@ Android 8 or newer. A newer release installs over the old one and keeps your
 settings.
 
 The app asks for **All files access** only when something needs it: saving a
-rating into a file, editing a playlist file, or reading `.elrc` lyrics.
+rating, translation or logo into your files, editing a playlist file, or
+reading `.elrc` lyrics.
+
+Nothing goes online unless you turn it on: Last.fm, title lookup and logo
+fetching are all off to begin with.
 
 ## What it does
 
@@ -29,7 +33,10 @@ rating into a file, editing a playlist file, or reading `.elrc` lyrics.
   can be your Favorites.
 - Lyrics from tags, `.lrc` and `.elrc`, followed by line or by word.
 - Several artists on one song, with your own separators.
-- A translated or original title beside the song's, when its tags have one.
+- A translated or original title beside the song's, from its tags, or looked up
+  on MusicBrainz and optionally saved into the file.
+- Band logos in place of names, from the music folder, a picture you pick, or
+  fetched from Wikimedia Commons.
 - A Now Playing menu showing which playlists hold the song; the buttons under
   the player can be rearranged, and star ratings switched off.
 - Home-screen widgets: a small bar, the cover filling a large square, or just
