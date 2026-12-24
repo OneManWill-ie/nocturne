@@ -67,6 +67,37 @@ object Mp4Parser {
         return found
     }
 
+    /** Visits each text item, under its freeform name or the usual one for its atom. */
+    internal fun forEachText(
+        src: TagSource,
+        visit: (key: String, value: String) -> Unit,
+    ) {
+        if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return
+        val moov = findBox(src, 0, src.length, MOOV) ?: return
+        val ilst = findIlst(src, moov) ?: return
+        forEachBox(src, ilst.childrenStart, ilst.end) { item ->
+            when (item.type) {
+                FREEFORM -> freeform(src, item)?.let { visit(it.first, it.second) }
+                "trkn" -> u16At(valueData(src, item), 2)?.let { visit("TRACKNUMBER", it) }
+                "disk" -> u16At(valueData(src, item), 2)?.let { visit("DISCNUMBER", it) }
+                else -> TEXT_ATOMS[item.type]?.let { visit(it, textData(src, item)) }
+            }
+        }
+    }
+
+    private val TEXT_ATOMS =
+        mapOf(
+            "\u00A9nam" to "TITLE",
+            "\u00A9ART" to "ARTIST",
+            "\u00A9alb" to "ALBUM",
+            "aART" to "ALBUMARTIST",
+            "\u00A9day" to "DATE",
+            "\u00A9gen" to "GENRE",
+            "\u00A9wrt" to "COMPOSER",
+            "\u00A9cmt" to "COMMENT",
+            "\u00A9grp" to "GROUPING",
+        )
+
     /** The first `covr` image, if any. */
     internal fun cover(src: TagSource): ByteArray? {
         if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null

@@ -32,7 +32,7 @@ class LastFmApiTest {
 
     @Test
     fun aScrobbleNumbersEachSong() {
-        val first = Listen("A & B", "One", "Album", 200_000, 1000)
+        val first = Listen("A & B", "One", "Album", 200_000, 1000, albumArtist = "Various", mbid = "id-1")
         api.scrobble(listOf(first, first.copy(title = "Two", album = null, startedAt = 2000)), "sk1")
 
         val params = sent.single()
@@ -43,6 +43,8 @@ class LastFmApiTest {
         assertEquals("200", params["duration[0]"])
         assertEquals("Album", params["album[0]"])
         assertTrue("album[1]" !in params)
+        assertEquals("Various", params["albumArtist[0]"])
+        assertEquals("id-1", params["mbid[0]"])
         assertEquals(signature(params - "api_sig", "S"), params["api_sig"])
     }
 

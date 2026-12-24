@@ -61,6 +61,8 @@ class LastFmApi(
             put("artist$suffix", listen.artist)
             put("track$suffix", listen.title)
             listen.album?.let { put("album$suffix", it) }
+            listen.albumArtist?.let { put("albumArtist$suffix", it) }
+            listen.mbid?.let { put("mbid$suffix", it) }
             if (listen.durationMs > 0) put("duration$suffix", (listen.durationMs / MS_PER_S).toString())
         }
 

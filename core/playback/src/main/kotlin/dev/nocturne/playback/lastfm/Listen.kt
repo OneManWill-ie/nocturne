@@ -7,6 +7,9 @@ data class Listen(
     val album: String?,
     val durationMs: Long,
     val startedAt: Long,
+    val albumArtist: String? = null,
+    /** MusicBrainz's id for the recording. */
+    val mbid: String? = null,
 )
 
 private const val SHORTEST_MS = 30_000L
@@ -21,58 +24,56 @@ fun countsAsListen(
     playedMs: Long,
 ): Boolean = durationMs > SHORTEST_MS && playedMs >= minOf(durationMs / 2, ENOUGH_MS)
 
-/** A tag of the song's file that can be sent to Last.fm. */
-enum class SongTag(val namesPeople: Boolean = false) {
-    Title,
-    Artist(namesPeople = true),
-    AlbumArtist(namesPeople = true),
-    Album,
-}
-
-/** What the queue knows of a song's tags. */
-data class SongTags(
-    val title: String? = null,
-    val artist: String? = null,
-    val albumArtist: String? = null,
-    val album: String? = null,
+/** How each thing Last.fm is told is written from a song's tags; see [formatTags]. */
+data class TagFormats(
+    val artist: String = ARTIST,
+    val albumArtist: String = "%albumartist%",
+    val album: String = "%album%",
+    val title: String = TITLE,
+    val mbid: String = "%musicbrainz_trackid%",
+    /** A song for which this writes anything is not sent. */
+    val skip: String = "",
 ) {
-    operator fun get(tag: SongTag): String? =
-        when (tag) {
-            SongTag.Title -> title
-            SongTag.Artist -> artist
-            SongTag.AlbumArtist -> albumArtist
-            SongTag.Album -> album
-        }?.takeIf { it.isNotBlank() }
+    companion object {
+        const val ARTIST = "%artist%"
+        const val TITLE = "%title%"
+    }
 }
-
-/** Which tag goes to Last.fm as what. With no [album] tag, no album is sent. */
-data class TagChoice(
-    val artist: SongTag = SongTag.Artist,
-    val title: SongTag = SongTag.Title,
-    val album: SongTag? = SongTag.Album,
-)
 
 /**
- * A listen made from [tags] as [choice] says, or null when there isn't enough.
- * A song without the chosen artist or title tag falls back to the usual one.
- * Of several artists ("One;Two") the artist is the first; elsewhere all are kept.
+ * A listen made from [tags] as [formats] say, or null when the song is to be
+ * skipped or has no artist or title. An artist or title format that writes
+ * nothing for a song falls back to the usual one. With [firstArtistOnly], the
+ * artist and album artist of a song with several are the first of them.
  */
 fun listenOf(
-    tags: SongTags,
-    choice: TagChoice = TagChoice(),
+    tags: Map<String, List<String>>,
+    formats: TagFormats = TagFormats(),
+    firstArtistOnly: Boolean = true,
 ): Listen? {
-    val artistTag = choice.artist.takeIf { tags[it] != null } ?: SongTag.Artist
-    val whole = tags[artistTag]
-    val artist = if (artistTag.namesPeople) whole?.substringBefore(';') else whole
-    val title = tags.listed(choice.title) ?: tags.listed(SongTag.Title)
-    val album = choice.album?.let(tags::listed)
-    return if (artist.isNullOrBlank() || title == null) null else Listen(artist.trim(), title, album, 0, 0)
+    fun write(format: String) = formatTags(format) { tags[it].orEmpty() }
+
+    fun people(format: String) =
+        formatTags(format) { name ->
+            val all = tags[name].orEmpty()
+            if (firstArtistOnly && name in PEOPLE) all.take(1) else all
+        }
+    val artist = people(formats.artist).ifEmpty { people(TagFormats.ARTIST) }
+    val title = write(formats.title).ifEmpty { write(TagFormats.TITLE) }
+    val skipped = write(formats.skip).isNotEmpty()
+    if (skipped || artist.isEmpty() || title.isEmpty()) return null
+    return Listen(
+        artist = artist,
+        title = title,
+        album = write(formats.album).ifEmpty { null },
+        durationMs = 0,
+        startedAt = 0,
+        albumArtist = people(formats.albumArtist).ifEmpty { null },
+        mbid = write(formats.mbid).substringBefore(", ").ifEmpty { null },
+    )
 }
 
-private fun SongTags.listed(tag: SongTag): String? {
-    val value = get(tag) ?: return null
-    return if (tag.namesPeople) value.replace(";", ", ") else value
-}
+private val PEOPLE = setOf("ARTIST", "ALBUMARTIST")
 
 /**
  * Whether a change to the queue has left the song that is on still playing.

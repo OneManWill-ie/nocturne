@@ -83,7 +83,7 @@ object Id3v2Parser {
 
     // -- frame payload readers -------------------------------------------------
 
-    private fun textFrame(payload: ByteArray): String {
+    internal fun textFrame(payload: ByteArray): String {
         if (payload.isEmpty()) return ""
         val encoding = payload[0].toInt() and 0xFF
         // A v2.4 frame may hold several values, NULs between them; the builder sorts that out.

@@ -4,13 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,12 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nocturne.playback.lastfm.LastFmAccount
 import dev.nocturne.playback.lastfm.LastFmApi
 import dev.nocturne.playback.lastfm.LastFmStore
@@ -36,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Connecting a Last.fm account, and whether to send it what is played. */
+/** Connecting a Last.fm account, and what is sent to it. */
 @Composable
 fun LastFmPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -47,84 +48,95 @@ fun LastFmPage(onBack: () -> Unit) {
         store.save(next)
     }
     SettingsColumn("Last.fm", onBack) {
-        if (account.isConnected) {
-            Connected(account, remember(account) { store.queue.all().size }, save)
-        } else {
-            SignIn(account, save)
-        }
-        LastFmTags(account.tags) { save(account.copy(tags = it)) }
+        ApiFields(account, save)
+        Connection(account, save)
+        SettingSwitch("Enable scrobbling", account.enabled) { save(account.copy(enabled = it)) }
+        SettingSwitch("Send Now Playing notifications", account.nowPlaying) { save(account.copy(nowPlaying = it)) }
+        val waiting = remember(account) { store.queue.all().size }
+        if (waiting > 0) SettingNote("$waiting waiting to be sent", Modifier.padding(SettingSide, Gap))
+        LastFmFields(account, save)
     }
 }
 
 @Composable
-private fun Connected(
+private fun ApiFields(
     account: LastFmAccount,
-    waiting: Int,
     save: (LastFmAccount) -> Unit,
 ) {
-    SectionTitle("Connected as ${account.user}")
-    Row(
-        Modifier.fillMaxWidth().padding(SettingSide, Gap),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Send what I play", style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = account.enabled, onCheckedChange = { save(account.copy(enabled = it)) })
-    }
-    if (waiting > 0) SettingNote("$waiting waiting to be sent", Modifier.padding(SettingSide, Gap))
-    TextButton(onClick = { save(account.copy(sessionKey = null, user = null)) }) { Text("Disconnect") }
+    val context = LocalContext.current
+    Field("API key", account.apiKey, hidden = false) { save(account.copy(apiKey = it.trim(), token = null)) }
+    Field("Shared secret", account.secret, hidden = true) { save(account.copy(secret = it.trim(), token = null)) }
+    SettingNote(
+        "Register a free API account at last.fm/api/account/create to get these. They are kept only on this phone.",
+        Modifier.padding(SettingSide, Gap),
+    )
+    TextButton(onClick = { browse(context, NEW_ACCOUNT_PAGE) }) { Text("Open that page") }
 }
 
-/** Two steps, with a visit to Last.fm's own page between them: no password is typed here. */
+/** Two steps with a visit to Last.fm's own page between them: no password is typed here. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SignIn(
+private fun Connection(
     account: LastFmAccount,
     save: (LastFmAccount) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
-    val note = Modifier.padding(SettingSide, Gap)
-    SettingNote(
-        "Last.fm needs an API account of your own. Make one, paste its two values here, then sign in " +
-            "on Last.fm's page and come back to finish.",
-        note,
-    )
-    TextButton(onClick = { browse(context, NEW_ACCOUNT_PAGE) }) { Text("Make an API account") }
-    Field("API key", account.apiKey, hidden = false) { save(account.copy(apiKey = it.trim(), token = null)) }
-    Field("Shared secret", account.secret, hidden = true) { save(account.copy(secret = it.trim(), token = null)) }
-    val api = LastFmApi(account.api)
-    Button(
-        enabled = account.apiKey.isNotEmpty() && account.secret.isNotEmpty(),
-        onClick = {
-            scope.launch {
-                val reply = withContext(Dispatchers.IO) { api.token() }
-                val token = (reply as? Reply.Ok)?.let { valueOf(it.body, "token") }
-                problem = if (token == null) problemOf(reply) else null
-                if (token != null) {
-                    save(account.copy(token = token))
-                    browse(context, api.approvalPage(token))
-                }
-            }
-        },
-        modifier = note,
-    ) { Text("Sign in on Last.fm") }
-    account.token?.let { token ->
-        Button(
-            onClick = {
-                scope.launch {
-                    val reply = withContext(Dispatchers.IO) { api.session(token) }
-                    val session = (reply as? Reply.Ok)?.let { sessionOf(it.body) }
-                    problem = if (session == null) problemOf(reply) else null
-                    if (session != null) {
-                        save(account.copy(token = null, sessionKey = session.key, user = session.user))
-                    }
-                }
-            },
-            modifier = note,
-        ) { Text("I've allowed it: finish") }
+    var left by remember { mutableStateOf(false) }
+    // Coming back from the approval page finishes the job, if it was approved.
+    LifecycleResumeEffect(Unit) {
+        val saved = LastFmStore(context).load()
+        if (left && saved.token != null) scope.launch { finishSignIn(saved, save) }
+        onPauseOrDispose { left = true }
     }
-    problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = note) }
+    val row = Modifier.padding(SettingSide, Gap)
+    SectionTitle(if (account.isConnected) "Connected as ${account.user}" else "Not connected")
+    FlowRow(row, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!account.isConnected) {
+            Button(
+                enabled = account.apiKey.isNotEmpty() && account.secret.isNotEmpty(),
+                onClick = { scope.launch { problem = requestApproval(context, account, save) } },
+            ) { Text("Request authorization") }
+            OutlinedButton(
+                enabled = account.token != null,
+                onClick = { scope.launch { problem = finishSignIn(account, save) } },
+            ) { Text("I've authorized: get session") }
+        }
+        OutlinedButton(
+            enabled = account.isConnected || account.token != null,
+            onClick = {
+                problem = null
+                save(account.copy(token = null, sessionKey = null, user = null))
+            },
+        ) { Text("Sign out") }
+    }
+    problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = row) }
+}
+
+/** Opens Last.fm's approval page. Returns why it couldn't, or null. */
+private suspend fun requestApproval(
+    context: Context,
+    account: LastFmAccount,
+    save: (LastFmAccount) -> Unit,
+): String? {
+    val api = LastFmApi(account.api)
+    val reply = withContext(Dispatchers.IO) { api.token() }
+    val token = (reply as? Reply.Ok)?.let { valueOf(it.body, "token") } ?: return problemOf(reply)
+    save(account.copy(token = token))
+    browse(context, api.approvalPage(token))
+    return null
+}
+
+/** Swaps the approved token for a session. Returns why it couldn't, or null. */
+private suspend fun finishSignIn(
+    account: LastFmAccount,
+    save: (LastFmAccount) -> Unit,
+): String? {
+    val reply = withContext(Dispatchers.IO) { LastFmApi(account.api).session(account.token.orEmpty()) }
+    val session = (reply as? Reply.Ok)?.let { sessionOf(it.body) } ?: return problemOf(reply)
+    save(account.copy(token = null, sessionKey = session.key, user = session.user))
+    return null
 }
 
 @Composable

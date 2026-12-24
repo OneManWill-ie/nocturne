@@ -29,24 +29,48 @@ class ScrobbleQueue(private val store: File) {
     }
 
     private fun line(listen: Listen): String {
-        val fields = listOf(listen.artist, listen.title, listen.album.orEmpty())
-        val clean = fields.joinToString("\t") { it.replace(breaks, " ") }
-        return "$clean\t${listen.durationMs}\t${listen.startedAt}\n"
+        val fields =
+            listOf(
+                listen.artist,
+                listen.title,
+                listen.album.orEmpty(),
+                listen.durationMs.toString(),
+                listen.startedAt.toString(),
+                listen.albumArtist.orEmpty(),
+                listen.mbid.orEmpty(),
+            )
+        return fields.joinToString("\t") { it.replace(breaks, " ") } + "\n"
     }
 
     private fun parse(line: String): Listen? {
         val fields = line.split('\t')
-        val duration = fields.getOrNull(FIELDS - 2)?.toLongOrNull()
-        val started = fields.getOrNull(FIELDS - 1)?.toLongOrNull()
-        return if (fields.size != FIELDS || duration == null || started == null) {
+        if (fields.size != FIELDS && fields.size != FIELDS_BEFORE) return null
+        val duration = fields[DURATION].toLongOrNull()
+        val started = fields[STARTED].toLongOrNull()
+        return if (duration == null || started == null) {
             null
         } else {
-            Listen(fields[0], fields[1], fields[2].ifEmpty { null }, duration, started)
+            Listen(
+                artist = fields[0],
+                title = fields[1],
+                album = fields[2].ifEmpty { null },
+                durationMs = duration,
+                startedAt = started,
+                albumArtist = fields.getOrNull(ALBUM_ARTIST)?.ifEmpty { null },
+                mbid = fields.getOrNull(MBID)?.ifEmpty { null },
+            )
         }
     }
 
     private companion object {
-        const val FIELDS = 5
+        const val FIELDS = 7
+
+        /** As written before the album artist and MusicBrainz id were kept. */
+        const val FIELDS_BEFORE = 5
+        const val DURATION = 3
+        const val STARTED = 4
+        const val ALBUM_ARTIST = 5
+        const val MBID = 6
 
         // Months of listening; past that the oldest go.
         const val KEPT = 5000

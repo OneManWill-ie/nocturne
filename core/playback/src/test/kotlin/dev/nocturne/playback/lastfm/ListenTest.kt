@@ -59,31 +59,64 @@ class ListenTest {
         assertTrue(heard.isEmpty())
     }
 
-    private val tags = SongTags("Title", "Earth, Wind & Fire;K/DA", "Various", "Album")
+    private val tags =
+        completed(
+            mapOf(
+                "TITLE" to listOf("Title"),
+                "ARTIST" to listOf("Earth, Wind & Fire", "K/DA"),
+                "ALBUMARTIST" to listOf("Various"),
+                "ALBUM" to listOf("Album"),
+                "DATE" to listOf("1999-04-01"),
+                "MUSICBRAINZ_TRACKID" to listOf("id-1"),
+                "RATING" to listOf("80"),
+            ),
+            fileName = "03 Title",
+            stars = 4,
+            separators = emptySet(),
+        )
+
+    private fun written(format: String) = formatTags(format) { tags[it].orEmpty() }
 
     @Test
-    fun theFirstOfSeveralArtistsIsSentAndUntaggedSongsAreNot() {
-        assertEquals(Listen("Earth, Wind & Fire", "Title", "Album", 0, 0), listenOf(tags))
-        assertEquals(null, listenOf(SongTags(title = "Title")))
-        assertEquals(null, listenOf(SongTags(title = "", artist = "Artist")))
+    fun theUsualFormatsSendTheUsualTags() {
+        val listen = Listen("Earth, Wind & Fire", "Title", "Album", 0, 0, "Various", "id-1")
+
+        assertEquals(listen, listenOf(tags))
+        assertEquals(null, listenOf(mapOf("TITLE" to listOf("Title"))))
+        assertEquals("Earth, Wind & Fire, K/DA", listenOf(tags, firstArtistOnly = false)?.artist)
     }
 
     @Test
-    fun anyTagCanBeSentAsAnyField() {
-        val swapped = TagChoice(artist = SongTag.AlbumArtist, title = SongTag.Album, album = SongTag.Title)
-        assertEquals(Listen("Various", "Album", "Title", 0, 0), listenOf(tags, swapped))
+    fun anyTagCanBeWrittenIntoAnyField() {
+        val formats = TagFormats(artist = "%albumartist%", title = "%album% (%year%)", album = "%rating% stars")
+        val listen = listenOf(tags, formats)
 
-        val asAlbum = listenOf(tags, TagChoice(album = SongTag.Artist))
-        assertEquals("Earth, Wind & Fire, K/DA", asAlbum?.album)
-        assertEquals(null, listenOf(tags, TagChoice(album = null))?.album)
+        assertEquals("Various", listen?.artist)
+        assertEquals("Album (1999)", listen?.title)
+        assertEquals("4 stars", listen?.album)
+        assertEquals("Earth, Wind & Fire, K/DA - 03 Title", written("%Artist% - %filename%"))
     }
 
     @Test
-    fun aMissingChosenTagFallsBackForArtistAndTitleOnly() {
-        val bare = SongTags(title = "Title", artist = "Artist")
-        val choice = TagChoice(artist = SongTag.AlbumArtist, title = SongTag.Album, album = SongTag.AlbumArtist)
+    fun aBracketedPartNeedsATagToFillIt() {
+        assertEquals("Title", written("%title%[ (%composer%)]"))
+        assertEquals("Title (Album)", written("%title%[ (%album%)]"))
+        assertEquals("a Various", written("[a [%nothing% ]%albumartist%]"))
+        assertEquals("[Title", written("[%title%"))
+        assertEquals("100% Title %", written("100% %title% %%"))
+    }
 
-        assertEquals(Listen("Artist", "Title", null, 0, 0), listenOf(bare, choice))
+    @Test
+    fun aSongThatTheSkipFormatWritesAnythingForIsNotSent() {
+        assertEquals(null, listenOf(tags, TagFormats(skip = "%rating=4%")))
+        assertEquals("Title", listenOf(tags, TagFormats(skip = "%rating=1%%podcast%"))?.title)
+    }
+
+    @Test
+    fun emptyFieldsAreLeftOutButAnArtistAndTitleAreAlwaysFound() {
+        val formats = TagFormats(artist = "%composer%", title = "", album = "", albumArtist = "", mbid = "")
+
+        assertEquals(Listen("Earth, Wind & Fire", "Title", null, 0, 0), listenOf(tags, formats))
     }
 
     @Test
@@ -97,7 +130,7 @@ class ListenTest {
     @Test
     fun theQueueOutlastsTheApp() {
         val store = File(folder.root, "scrobbles")
-        val first = Listen("A\tB", "One", "Al", 1000, 1)
+        val first = Listen("A\tB", "One", "Al", 1000, 1, "Aa", "id")
         ScrobbleQueue(store).add(first)
         ScrobbleQueue(store).add(first.copy(title = "Two", album = null))
 
@@ -106,5 +139,13 @@ class ListenTest {
         reopened.drop(1)
         assertEquals(listOf("Two"), ScrobbleQueue(store).all().map { it.title })
         assertEquals(null, reopened.all().single().album)
+    }
+
+    @Test
+    fun listensQueuedByAnEarlierVersionAreStillRead() {
+        val store = File(folder.root, "scrobbles")
+        store.writeText("A\tOne\tAl\t1000\t1\n")
+
+        assertEquals(listOf(Listen("A", "One", "Al", 1000, 1)), ScrobbleQueue(store).all())
     }
 }

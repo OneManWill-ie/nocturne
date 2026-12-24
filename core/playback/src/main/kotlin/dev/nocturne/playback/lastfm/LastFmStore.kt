@@ -12,7 +12,10 @@ data class LastFmAccount(
     val sessionKey: String? = null,
     val user: String? = null,
     val enabled: Boolean = true,
-    val tags: TagChoice = TagChoice(),
+    /** Say what is playing as it starts, besides scrobbling it. */
+    val nowPlaying: Boolean = true,
+    val formats: TagFormats = TagFormats(),
+    val firstArtistOnly: Boolean = true,
 ) {
     val api: ApiAccount get() = ApiAccount(apiKey, secret)
     val isConnected: Boolean get() = sessionKey != null
@@ -30,7 +33,9 @@ class LastFmStore(context: Context) {
             sessionKey = preferences.getString(SESSION, null),
             user = preferences.getString(USER, null),
             enabled = preferences.getBoolean(ENABLED, true),
-            tags = loadTags(),
+            nowPlaying = preferences.getBoolean(NOW_PLAYING, true),
+            formats = loadFormats(),
+            firstArtistOnly = preferences.getBoolean(FIRST_ARTIST, true),
         )
 
     fun save(account: LastFmAccount) {
@@ -41,23 +46,44 @@ class LastFmStore(context: Context) {
             .putString(SESSION, account.sessionKey)
             .putString(USER, account.user)
             .putBoolean(ENABLED, account.enabled)
-            .putString(ARTIST_TAG, account.tags.artist.name)
-            .putString(TITLE_TAG, account.tags.title.name)
-            .putString(ALBUM_TAG, account.tags.album?.name ?: NO_TAG)
+            .putBoolean(NOW_PLAYING, account.nowPlaying)
+            .putBoolean(FIRST_ARTIST, account.firstArtistOnly)
+            .putString(ARTIST_FORMAT, account.formats.artist)
+            .putString(ALBUM_ARTIST_FORMAT, account.formats.albumArtist)
+            .putString(ALBUM_FORMAT, account.formats.album)
+            .putString(TITLE_FORMAT, account.formats.title)
+            .putString(MBID_FORMAT, account.formats.mbid)
+            .putString(SKIP_FORMAT, account.formats.skip)
             .apply()
     }
 
-    private fun loadTags(): TagChoice {
-        val usual = TagChoice()
-        val album = preferences.getString(ALBUM_TAG, null)
-        return TagChoice(
-            artist = tag(preferences.getString(ARTIST_TAG, null)) ?: usual.artist,
-            title = tag(preferences.getString(TITLE_TAG, null)) ?: usual.title,
-            album = if (album == NO_TAG) null else tag(album) ?: usual.album,
+    private fun loadFormats(): TagFormats {
+        val usual = TagFormats()
+
+        fun saved(
+            key: String,
+            otherwise: String,
+        ) = preferences.getString(key, null) ?: otherwise
+        return TagFormats(
+            artist = saved(ARTIST_FORMAT, chosenBefore(OLD_ARTIST) ?: usual.artist),
+            albumArtist = saved(ALBUM_ARTIST_FORMAT, usual.albumArtist),
+            album = saved(ALBUM_FORMAT, chosenBefore(OLD_ALBUM) ?: usual.album),
+            title = saved(TITLE_FORMAT, chosenBefore(OLD_TITLE) ?: usual.title),
+            mbid = saved(MBID_FORMAT, usual.mbid),
+            skip = saved(SKIP_FORMAT, usual.skip),
         )
     }
 
-    private fun tag(name: String?): SongTag? = SongTag.entries.firstOrNull { it.name == name }
+    /** The tag picked from the list that version 0.1 offered, written as a format. */
+    private fun chosenBefore(key: String): String? =
+        when (preferences.getString(key, null)) {
+            "Title" -> "%title%"
+            "Artist" -> "%artist%"
+            "AlbumArtist" -> "%albumartist%"
+            "Album" -> "%album%"
+            "none" -> ""
+            else -> null
+        }
 
     private companion object {
         const val KEY = "api_key"
@@ -66,9 +92,16 @@ class LastFmStore(context: Context) {
         const val SESSION = "session_key"
         const val USER = "user"
         const val ENABLED = "enabled"
-        const val ARTIST_TAG = "tag_artist"
-        const val TITLE_TAG = "tag_title"
-        const val ALBUM_TAG = "tag_album"
-        const val NO_TAG = "none"
+        const val NOW_PLAYING = "now_playing"
+        const val FIRST_ARTIST = "first_artist"
+        const val ARTIST_FORMAT = "format_artist"
+        const val ALBUM_ARTIST_FORMAT = "format_album_artist"
+        const val ALBUM_FORMAT = "format_album"
+        const val TITLE_FORMAT = "format_title"
+        const val MBID_FORMAT = "format_mbid"
+        const val SKIP_FORMAT = "format_skip"
+        const val OLD_ARTIST = "tag_artist"
+        const val OLD_TITLE = "tag_title"
+        const val OLD_ALBUM = "tag_album"
     }
 }
