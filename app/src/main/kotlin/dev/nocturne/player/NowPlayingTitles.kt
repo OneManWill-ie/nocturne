@@ -4,13 +4,17 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -26,7 +30,7 @@ fun Titles(
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodyMedium.copy(color = quiet)
     Column(modifier = Modifier.fillMaxWidth().padding(top = TopGap)) {
-        Name(nowPlaying.title ?: "Not playing", MaterialTheme.typography.titleLarge)
+        SongTitle(nowPlaying.title)
         val artistLink = Modifier.clickable(onClick = onArtist).padding(vertical = Tap)
         val artist = @Composable { Name(displayArtist(nowPlaying.artist), small, artistLink) }
         val album = nowPlaying.album
@@ -37,6 +41,27 @@ fun Titles(
                 Name(album, small, Modifier.clickable(onClick = onAlbum).padding(vertical = Tap))
             }
         }
+    }
+}
+
+/** The title, with a translated or original one in grey beside it when the tags have one. */
+@Composable
+private fun SongTitle(title: String?) {
+    val large = MaterialTheme.typography.titleLarge
+    if (title == null) {
+        Name("Not playing", large)
+        return
+    }
+    val context = LocalContext.current
+    val choices = remember(context) { TitleStore(context).load() }
+    val path = LocalCover.current.takeIf { choices.shown }
+    val shown = titled(title, rememberFileTags(path).orEmpty(), choices)
+    val aside = shown.aside
+    if (aside == null) {
+        Name(shown.title, large)
+    } else {
+        val grey = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SharedRow({ Name(shown.title, large) }, { Spacer(Modifier.width(AsideGap)) }) { Name(aside, grey) }
     }
 }
 
@@ -107,3 +132,4 @@ fun shareWidth(
 
 private val TopGap = 20.dp
 private val Tap = 8.dp
+private val AsideGap = 10.dp

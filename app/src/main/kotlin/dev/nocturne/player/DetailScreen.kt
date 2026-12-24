@@ -66,17 +66,39 @@ private fun SettingsPageOf(
     when (kind) {
         DetailKind.Tabs -> TabsPage(tabs, back)
         DetailKind.Favorites -> FavoritesPage(state, actions)
-        DetailKind.ReplayGain -> ReplayGainPage(back)
-        DetailKind.Lyrics -> LyricsPage(back)
         DetailKind.LastFm -> LastFmPage(back)
         DetailKind.Artists -> ArtistsPage(back)
         DetailKind.ArtistLayout -> ArtistLayoutPage(back)
         DetailKind.Widgets -> WidgetsPage(back)
+        DetailKind.Appearance -> AppearancePage(back)
+        in PlayerPages -> PlayerPageOf(kind, back)
+        else -> SettingsPage(state, actions)
+    }
+}
+
+private val PlayerPages =
+    setOf(
+        DetailKind.ReplayGain,
+        DetailKind.Lyrics,
+        DetailKind.NowPlayingButtons,
+        DetailKind.ButtonRow,
+        DetailKind.Titles,
+        DetailKind.History,
+    )
+
+/** The settings that are about playing songs. */
+@Composable
+private fun PlayerPageOf(
+    kind: DetailKind,
+    back: () -> Unit,
+) {
+    when (kind) {
+        DetailKind.ReplayGain -> ReplayGainPage(back)
+        DetailKind.Lyrics -> LyricsPage(back)
         DetailKind.NowPlayingButtons -> NowPlayingPage(back)
         DetailKind.ButtonRow -> ButtonRowPage(back)
-        DetailKind.Appearance -> AppearancePage(back)
-        DetailKind.History -> HistoryPage(back)
-        else -> SettingsPage(state, actions)
+        DetailKind.Titles -> TitlesPage(back)
+        else -> HistoryPage(back)
     }
 }
 

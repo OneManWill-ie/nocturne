@@ -63,6 +63,9 @@ fun SettingsPage(
             }
             SwipeBackSwitch()
             SectionTitle("Playback")
+            Setting("Translated titles", "A second title beside the song's, from its tags") {
+                actions.navigator.open(DetailKind.Titles, "")
+            }
             Setting("Stars and buttons", "Star ratings, and the row under the player") {
                 actions.navigator.open(DetailKind.ButtonRow, "")
             }

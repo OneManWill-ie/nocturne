@@ -11,20 +11,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.playback.lastfm.LastFmAccount
-import dev.nocturne.playback.lastfm.SongTagReader
 import dev.nocturne.playback.lastfm.TagFormats
 import dev.nocturne.playback.lastfm.listenOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** What is written into each thing Last.fm is told, as free text with %tags% in it. */
 @Composable
@@ -59,7 +54,7 @@ fun LastFmFields(
 
 /** One format, typed freely or picked from the common ones. */
 @Composable
-private fun FormatField(
+fun FormatField(
     label: String,
     value: String,
     usual: String = "",
@@ -98,13 +93,8 @@ private fun FormatField(
 /** What the formats make of the song that is on, so they can be tried out. */
 @Composable
 private fun Preview(account: LastFmAccount) {
-    val context = LocalContext.current
     val playing = LocalCover.current ?: return
-    var tags by remember(playing) { mutableStateOf<Map<String, List<String>>?>(null) }
-    LaunchedEffect(playing) {
-        tags = withContext(Dispatchers.IO) { SongTagReader(context).read(playing, emptyMap()) }
-    }
-    val read = tags ?: return
+    val read = rememberFileTags(playing) ?: return
     val sent = listenOf(read, account.formats, account.firstArtistOnly)
     val lines =
         if (sent == null) {

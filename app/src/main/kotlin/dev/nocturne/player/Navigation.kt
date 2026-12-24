@@ -29,6 +29,7 @@ enum class DetailKind {
     Widgets,
     NowPlayingButtons,
     ButtonRow,
+    Titles,
     Appearance,
     History,
 }
