@@ -205,6 +205,7 @@ internal fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        TrackLength(track?.durationMs, Modifier.alpha(if (isPlayed) PLAYED_ALPHA else 1f))
         // Keeps its space when hidden, so the row doesn't change shape.
         Box(modifier = (if (canMove) handle else Modifier).size(HandleTarget), contentAlignment = Alignment.Center) {
             if (canMove) {

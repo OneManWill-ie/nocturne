@@ -92,6 +92,7 @@ private fun PickRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        TrackLength(track.durationMs, Modifier.padding(horizontal = RowPadding))
         Checkbox(checked = ticked, onCheckedChange = null)
     }
 }

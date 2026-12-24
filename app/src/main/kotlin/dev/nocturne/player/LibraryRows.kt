@@ -39,6 +39,7 @@ private fun MediaRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     selected: Boolean = false,
+    trailing: @Composable () -> Unit = {},
 ) {
     val thumbnailPx = with(LocalDensity.current) { Thumbnail.roundToPx() }
     Row(
@@ -71,7 +72,24 @@ private fun MediaRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        trailing()
     }
+}
+
+/** A song's length, down the right-hand side of every list of songs. */
+@Composable
+fun TrackLength(
+    ms: Long?,
+    modifier: Modifier = Modifier,
+) {
+    if (ms == null) return
+    Text(
+        text = formatTime(ms),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -93,6 +111,7 @@ fun TrackRow(
         onClick = taps.onClick,
         onLongClick = taps.onLongClick,
         selected = taps.selected,
+        trailing = { TrackLength(track.durationMs) },
     )
 }
 

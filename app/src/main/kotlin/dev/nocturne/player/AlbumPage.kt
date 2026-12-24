@@ -174,7 +174,7 @@ private fun NumberedRow(
                 )
             }
         }
-        track.durationMs?.let { Text(formatTime(it), style = MaterialTheme.typography.labelMedium, color = quiet) }
+        TrackLength(track.durationMs)
     }
 }
 
