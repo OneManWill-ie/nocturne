@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -113,27 +114,66 @@ private fun GenreChips(
     var all by remember { mutableStateOf(false) }
     // The biggest first; a chosen one stays in sight when the rest are folded away.
     val ranked = remember(genres) { genres.sortedByDescending { it.tracks.size } }
-    val few = { at: Int, genre: TrackGroup -> at < GENRES_FIRST || genre.key in filter.genres }
+    val chosen = filter.genres + filter.without
+    val few = { at: Int, genre: TrackGroup -> at < GENRES_FIRST || genre.key in chosen }
     val shown = if (all) ranked else ranked.filterIndexed(few)
     Column {
         Heading("Genre")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             for (genre in shown) {
-                val on = genre.key in filter.genres
-                FilterChip(
-                    selected = on,
-                    onClick = {
-                        val next = if (on) filter.genres - genre.key else filter.genres + genre.key
-                        change(filter.copy(genres = next))
-                    },
-                    label = { Text(genre.name) },
-                    colors = chosenChipColors(),
-                )
+                GenreChip(genre, filter, change)
             }
             if (ranked.size > GENRES_FIRST) {
                 TextButton(onClick = { all = !all }) { Text(if (all) "Fewer" else "All ${ranked.size}") }
             }
         }
+        SettingNote("Tap once to show only these, again to hide them.")
+    }
+}
+
+/** Off, then asked for, then ruled out. */
+@Composable
+private fun GenreChip(
+    genre: TrackGroup,
+    filter: LibraryFilter,
+    change: (LibraryFilter) -> Unit,
+) {
+    val on = genre.key in filter.genres
+    val out = genre.key in filter.without
+    FilterChip(
+        selected = on || out,
+        onClick = {
+            val next =
+                when {
+                    on -> filter.copy(genres = filter.genres - genre.key, without = filter.without + genre.key)
+                    out -> filter.copy(without = filter.without - genre.key)
+                    else -> filter.copy(genres = filter.genres + genre.key)
+                }
+            change(next)
+        },
+        label = { Text(if (out) "Not ${genre.name}" else genre.name) },
+        colors = if (out) ruledOutChipColors() else chosenChipColors(),
+    )
+}
+
+@Composable
+private fun ruledOutChipColors() =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
+    )
+
+/** Whether the bounds below say what to show or what to hide. */
+@Composable
+private fun BoundsHeading(
+    text: String,
+    but: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
+        Box(Modifier.weight(1f)) { Heading(text) }
+        FilterChip(!but, { onChange(false) }, { Text("Only these") }, colors = chosenChipColors())
+        FilterChip(but, { onChange(true) }, { Text("All but these") }, colors = chosenChipColors())
     }
 }
 
@@ -147,7 +187,7 @@ private fun Years(
     // Half a year typed is no year yet.
     val year = { text: String -> text.toIntOrNull()?.takeIf { text.length == YEAR_DIGITS } }
     Column {
-        Heading("Year")
+        BoundsHeading("Year", filter.butYears) { change(filter.copy(butYears = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             Field("From", from, KeyboardType.Number) { typed ->
                 from = typed.filter(Char::isDigit).take(YEAR_DIGITS)
@@ -172,7 +212,7 @@ private fun Lengths(
     val wrong = { text: String -> text.isNotBlank() && parseLength(text) == null }
     val songs = page == LibraryPage.Tracks || page == LibraryPage.Favorites
     Column {
-        Heading("Length")
+        BoundsHeading("Length", filter.butLength) { change(filter.copy(butLength = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             Field("At least", least, KeyboardType.Decimal, wrong(least)) {
                 least = it

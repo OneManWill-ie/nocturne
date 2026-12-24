@@ -59,8 +59,39 @@ class FilteringTest {
     }
 
     @Test
+    fun leavingOutShowsExactlyWhatAskingForHides() {
+        assertEquals("bc", kept(LibraryFilter(without = setOf("pop"))))
+        assertEquals("bc", kept(LibraryFilter(fromYear = 1980, toYear = 1989, butYears = true)))
+        assertEquals("bc", kept(LibraryFilter(maxMs = 210_000L, butLength = true)))
+        // Asked for jazz or pop, but no rock.
+        assertEquals("b", kept(LibraryFilter(genres = setOf("pop", "jazz"), without = setOf("rock"))))
+        // "All but" says nothing until there is a bound.
+        assertFalse(LibraryFilter(butYears = true, butLength = true).isOn)
+    }
+
+    @Test
+    fun oneSongBeingLeftOutLeavesOutItsGroup() {
+        val one = TrackGroup("one", "One", "", listOf(tracks[0]))
+        val two = TrackGroup("two", "Two", "", listOf(tracks[1], tracks[2]))
+        val groups = listOf(one, two)
+
+        assertEquals(listOf(two), filterGroups(groups, LibraryFilter(without = setOf("rock"))))
+        assertEquals(listOf(one), filterGroups(groups, LibraryFilter(without = setOf("jazz"))))
+        assertEquals(listOf(two), filterGroups(groups, LibraryFilter(toYear = 1990, butYears = true)))
+        assertEquals(listOf(one), filterGroups(groups, LibraryFilter(minMs = 300_000L, butLength = true)))
+    }
+
+    @Test
     fun aFilterSurvivesBeingKept() {
-        val filter = LibraryFilter(setOf("rock", "drum & bass"), fromYear = 1980, maxMs = 90_000L)
+        val filter =
+            LibraryFilter(
+                setOf("rock", "drum & bass"),
+                fromYear = 1980,
+                maxMs = 90_000L,
+                without = setOf("jazz"),
+                butYears = true,
+                butLength = true,
+            )
 
         assertEquals(filter, decodeFilter(filter.encode()))
         assertEquals(LibraryFilter(), decodeFilter(null))
