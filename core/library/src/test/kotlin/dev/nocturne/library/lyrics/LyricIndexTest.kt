@@ -57,6 +57,15 @@ class LyricIndexTest {
     }
 
     @Test
+    fun aPatternFindsTheFirstLineItMatches() {
+        val path = song("a.flac", "one lantern\ntwo rivers")
+        val index = LyricIndex(File(folder.root, "index"))
+        index.refresh(listOf(path, song("b.flac", "nothing here")))
+
+        assertEquals("two rivers", index.matching(Regex("^two \\w+s$")).single().line)
+    }
+
+    @Test
     fun stoppingEarlyKeepsWhatWasRead() {
         val paths = listOf(song("a.flac", "thimble one"), song("b.flac", "thimble two"))
         val index = LyricIndex(File(folder.root, "index"))

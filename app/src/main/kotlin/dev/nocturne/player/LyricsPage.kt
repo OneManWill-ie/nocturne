@@ -17,6 +17,9 @@ fun LyricsPage(onBack: () -> Unit) {
     val store = remember(context) { LyricStore(context) }
     val settings = rememberLyricSettings()
     SettingsColumn("Lyrics", onBack) {
+        SettingSwitch("Read lyrics during scans, so they are quick to search", settings.readAhead) {
+            store.save(settings.copy(readAhead = it))
+        }
         SectionTitle("If a song has both, show")
         PageChoices(LyricPreference.entries, settings.preference, ::preferenceLabel) {
             store.save(settings.copy(preference = it))

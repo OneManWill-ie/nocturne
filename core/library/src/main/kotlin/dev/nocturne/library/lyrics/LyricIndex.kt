@@ -66,6 +66,15 @@ class LyricIndex(private val store: File) {
             .map { (path, entry) -> LyricHit(path, bestLine(entry.lines, phrase, words)) }
     }
 
+    /** Songs with a line [pattern] matches, and the first such line. */
+    fun matching(pattern: Regex): List<LyricHit> {
+        val hits =
+            entries.entries.mapNotNull { (path, entry) ->
+                entry.lines.firstOrNull(pattern::containsMatchIn)?.let { LyricHit(path, it) }
+            }
+        return hits.sortedBy { it.path }
+    }
+
     private fun bestLine(
         lines: List<String>,
         phrase: String,

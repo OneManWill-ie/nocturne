@@ -121,6 +121,7 @@ class LibraryKeeper(
                 scan()
             } else {
                 withContext(Dispatchers.IO) { Durations.fill(activity, dao) }
+                LyricReading.readAhead(activity)
             }
         }
     }

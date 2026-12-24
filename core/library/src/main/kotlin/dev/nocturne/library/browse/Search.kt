@@ -29,6 +29,12 @@ data class SearchResults(
     val isEmpty: Boolean get() = artists.isEmpty() && albums.isEmpty() && playlists.isEmpty() && songs.isEmpty()
 }
 
+/** [query] as a regular expression that ignores case, or null while it isn't a valid one. */
+fun searchPattern(query: String): Regex? {
+    if (query.isEmpty()) return null
+    return runCatching { Regex(query, RegexOption.IGNORE_CASE) }.getOrNull()
+}
+
 /** The library folded once, so each keystroke only compares. */
 class SearchIndex(
     tracks: List<TrackEntity>,
@@ -71,6 +77,28 @@ class SearchIndex(
                             else -> 2
                         }
                     }.map { it.item },
+        )
+    }
+
+    /**
+     * The same by regular expression. It is tried on each tag as written, so ^ and
+     * $ mean the start and end of a title or name, and accents count.
+     */
+    fun matching(
+        pattern: Regex,
+        playlists: List<TrackGroup> = emptyList(),
+    ): SearchResults {
+        fun found(text: String?) = text != null && pattern.containsMatchIn(text)
+        return SearchResults(
+            artists = artists.map { it.item }.filter { found(it.name) },
+            albums = albums.map { it.item }.filter { found(it.name) },
+            playlists = playlists.filter { found(it.name) },
+            songs =
+                songs.map { it.item }
+                    .filter { track ->
+                        found(track.title) || found(track.album) || found(track.albumArtist) ||
+                            track.artist?.split(';')?.any(::found) == true
+                    }.sortedBy { !found(it.title) },
         )
     }
 

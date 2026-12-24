@@ -24,6 +24,8 @@ data class LyricSettings(
     /** The same for the word-by-word highlight. */
     val wordDelayMs: Int = 0,
     val tap: LyricTap = LyricTap.Line,
+    /** Lyrics are read after scans, so that searching them needn't wait. */
+    val readAhead: Boolean = true,
 )
 
 class LyricStore(context: Context) {
@@ -37,6 +39,7 @@ class LyricStore(context: Context) {
             lineDelayMs = preferences.getInt(LINE_DELAY, 0),
             wordDelayMs = preferences.getInt(WORD_DELAY, 0),
             tap = if (preferences.getString(TAP, null) == LyricTap.Word.name) LyricTap.Word else LyricTap.Line,
+            readAhead = preferences.getBoolean(READ_AHEAD, true),
         )
     }
 
@@ -47,6 +50,7 @@ class LyricStore(context: Context) {
             .putInt(LINE_DELAY, settings.lineDelayMs)
             .putInt(WORD_DELAY, settings.wordDelayMs)
             .putString(TAP, settings.tap.name)
+            .putBoolean(READ_AHEAD, settings.readAhead)
             .apply()
     }
 
@@ -64,6 +68,7 @@ class LyricStore(context: Context) {
         const val LINE_DELAY = "line_delay_ms"
         const val WORD_DELAY = "word_delay_ms"
         const val TAP = "tap"
+        const val READ_AHEAD = "read_ahead"
     }
 }
 

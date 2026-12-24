@@ -1,6 +1,7 @@
 package dev.nocturne.player
 
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.SearchIndex
 import dev.nocturne.library.browse.SearchResults
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.library.browse.searchPattern
 import dev.nocturne.library.db.TrackEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,37 +56,66 @@ fun SearchPage(
         remember(state.catalog) {
             lazy { SearchIndex(state.catalog.tracks, state.catalog.artists, state.catalog.albums) }
         }
-    var results by remember { mutableStateOf(SearchResults()) }
-    LaunchedEffect(query, index, state.playlists) {
-        results = withContext(Dispatchers.Default) { index.value.find(query, state.allPlaylists) }
-    }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
     var byLyrics by remember { mutableStateOf(preferences.getBoolean(BY_LYRICS_KEY, false)) }
-    val lyrics = rememberLyricMatches(query, byLyrics, state.catalog.tracks)
+    var byPattern by remember { mutableStateOf(preferences.getBoolean(BY_PATTERN_KEY, false)) }
+    var results by remember { mutableStateOf(SearchResults()) }
+    LaunchedEffect(query, byPattern, index, state.playlists) {
+        results =
+            withContext(Dispatchers.Default) {
+                if (!byPattern) return@withContext index.value.find(query, state.allPlaylists)
+                searchPattern(query)?.let { index.value.matching(it, state.allPlaylists) } ?: SearchResults()
+            }
+    }
+    val lyrics = rememberLyricMatches(query, byLyrics, byPattern, state.catalog.tracks)
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, { query = it }, actions.navigator::back)
-        LyricSwitch(byLyrics, lyrics) {
-            byLyrics = it
-            preferences.edit().putBoolean(BY_LYRICS_KEY, it).apply()
+        SearchField(query, { query = it }, actions.navigator::back, asTyped = byPattern)
+        SearchChoices(
+            byLyrics,
+            lyrics,
+            onLyrics = {
+                byLyrics = it
+                preferences.edit().putBoolean(BY_LYRICS_KEY, it).apply()
+            },
+            byPattern,
+            onPattern = {
+                byPattern = it
+                preferences.edit().putBoolean(BY_PATTERN_KEY, it).apply()
+            },
+        )
+        if (query.isNotBlank() && results.isEmpty && lyrics.songs.isEmpty()) {
+            val unfinished = byPattern && searchPattern(query) == null
+            EmptyRow(if (unfinished) "Not a complete pattern yet." else "Nothing matches.")
         }
-        if (query.isNotBlank() && results.isEmpty && lyrics.songs.isEmpty()) EmptyRow("Nothing matches.")
         Results(results, lyrics, state.currentId, actions, menus)
     }
 }
 
-/** Whether lyrics are searched too, and how far reading them has got. */
+/** Whether lyrics are searched too, and whether what is typed is a regular expression. */
 @Composable
-private fun LyricSwitch(
-    on: Boolean,
+private fun SearchChoices(
+    byLyrics: Boolean,
     matches: LyricMatches,
-    onChange: (Boolean) -> Unit,
+    onLyrics: (Boolean) -> Unit,
+    byPattern: Boolean,
+    onPattern: (Boolean) -> Unit,
 ) {
-    Row(Modifier.padding(horizontal = Side), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.padding(horizontal = Side),
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         FilterChip(
-            selected = on,
-            onClick = { onChange(!on) },
+            selected = byLyrics,
+            onClick = { onLyrics(!byLyrics) },
             label = { Text("Search lyrics") },
+            colors = chosenChipColors(),
+        )
+        FilterChip(
+            selected = byPattern,
+            onClick = { onPattern(!byPattern) },
+            label = { Text("Regex") },
             colors = chosenChipColors(),
         )
         if (matches.isReading) {
@@ -92,7 +123,6 @@ private fun LyricSwitch(
                 "Reading lyrics: ${matches.read} of ${matches.total}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = Gap),
             )
         }
     }
@@ -103,6 +133,7 @@ private fun SearchField(
     query: String,
     onChange: (String) -> Unit,
     onBack: () -> Unit,
+    asTyped: Boolean,
 ) {
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
@@ -117,7 +148,8 @@ private fun SearchField(
             onValueChange = onChange,
             singleLine = true,
             placeholder = { Text("Songs, artists, albums") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // A keyboard that "corrects" a pattern breaks it.
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = !asTyped, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -208,6 +240,7 @@ private fun Results(
 
 private const val FIRST_SHOWN = 4
 private const val BY_LYRICS_KEY = "search_lyrics"
+private const val BY_PATTERN_KEY = "search_regex"
 private const val BACK_ROTATION = 90f
 private val Side = 16.dp
 private val Gap = 8.dp

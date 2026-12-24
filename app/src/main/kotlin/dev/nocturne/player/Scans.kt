@@ -98,6 +98,7 @@ object Scans {
                 context.getSharedPreferences("library", Context.MODE_PRIVATE)
                     .edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
                 if (report.filesParsed > 0) Durations.fill(context, database.dao())
+                LyricReading.readAhead(context)
             }
             lastLook = SystemClock.elapsedRealtime()
         }

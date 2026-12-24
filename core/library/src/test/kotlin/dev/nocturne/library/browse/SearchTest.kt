@@ -60,4 +60,23 @@ class SearchTest {
         assertTrue(index.find("beyonce").albums.isEmpty())
         assertEquals(listOf(album), index.find("am beyonce").albums)
     }
+
+    @Test
+    fun aPatternIsTriedOnEachTagAsWritten() {
+        val index = SearchIndex(tracks)
+
+        val titles = { query: String -> index.matching(searchPattern(query)!!).songs.map { it.title } }
+
+        assertEquals(listOf("Halo"), titles("^halo$"))
+        assertEquals(listOf("Crazy in Love"), titles("^jay-z$"))
+        assertEquals(listOf("Thunderstruck"), titles("ac/dc"))
+        // A title that matches goes above a song found by another tag.
+        assertEquals(listOf("Halo", "Crazy in Love"), titles("^ha|^beyonc"))
+    }
+
+    @Test
+    fun anUnfinishedPatternIsNoPattern() {
+        assertEquals(null, searchPattern("(halo"))
+        assertEquals(null, searchPattern(""))
+    }
 }
