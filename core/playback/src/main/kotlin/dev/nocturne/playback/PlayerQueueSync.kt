@@ -3,11 +3,13 @@
 package dev.nocturne.playback
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import dev.nocturne.library.browse.joinArtists
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.queue.PlaybackState
 import dev.nocturne.playback.queue.QueueItem
@@ -158,6 +160,11 @@ class PlayerQueueSync(
     }
 }
 
+private const val ARTIST_TAG = "artist_tag"
+
+/** The artist tag with its names still ';' apart, which [MediaMetadata.artist] no longer has. */
+val MediaMetadata.artistTag: String? get() = extras?.getString(ARTIST_TAG) ?: artist?.toString()
+
 /** Shared MediaItem builder for [TrackEntity]. */
 fun trackToMediaItem(track: TrackEntity): MediaItem =
     MediaItem.Builder()
@@ -167,7 +174,9 @@ fun trackToMediaItem(track: TrackEntity): MediaItem =
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(track.title)
-                .setArtist(track.artist)
+                // The notification and car displays show this one.
+                .setArtist(joinArtists(track.artist))
+                .setExtras(Bundle().apply { putString(ARTIST_TAG, track.artist) })
                 .setAlbumArtist(track.albumArtist)
                 .setAlbumTitle(track.album)
                 .build(),

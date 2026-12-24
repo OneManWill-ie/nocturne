@@ -1,12 +1,16 @@
 package dev.nocturne.player
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
+import dev.nocturne.library.browse.durationsFromFiles
 import dev.nocturne.library.browse.durationsToFill
 import dev.nocturne.library.db.LibraryDao
 
-/** Song lengths, which the tag reader doesn't work out: Android has already measured them. */
+/** Song lengths, which the tag reader doesn't work out: Android has usually measured them already. */
 object Durations {
+    private const val SAVE_EVERY = 100
+
     /** Call off the main thread, with permission to read music. */
     suspend fun fill(
         context: Context,
@@ -16,7 +20,24 @@ object Durations {
         if (tracks.none { it.durationMs == null }) return
         val found = durationsToFill(tracks, measured(context))
         if (found.isNotEmpty()) dao.setDurations(found)
+        // Some phones' indexes leave many files out; those are opened one at a time.
+        val missed = tracks.filter { it.durationMs == null && it.id !in found }
+        for (some in missed.chunked(SAVE_EVERY)) {
+            val read = durationsFromFiles(some, ::lengthOf)
+            if (read.isNotEmpty()) dao.setDurations(read)
+        }
     }
+
+    private fun lengthOf(path: String): Long? =
+        runCatching {
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(path)
+                reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } finally {
+                reader.release()
+            }
+        }.getOrNull()
 
     // DATA is the file's path, which is what the library is keyed by.
     @Suppress("DEPRECATION")

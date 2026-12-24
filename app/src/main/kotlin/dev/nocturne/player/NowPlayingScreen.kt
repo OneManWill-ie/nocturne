@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import dev.nocturne.dsp.LoudnessTags
@@ -96,6 +96,7 @@ fun NowPlayingScreen(
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
             Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
                 LyricsButton(lyrics)
+                IconButton(onClick = onShowQueue) { Icon(Glyphs.Queue, contentDescription = "Queue") }
                 SleepButton()
             }
         }
@@ -124,46 +125,6 @@ private fun Cover(
         val touches = Modifier.fillMaxSize().combinedClickable(onClick = onTap, onLongClick = onHold)
         AlbumArt(path, sidePx, CoverCorner, touches)
     }
-}
-
-@Composable
-private fun Titles(
-    nowPlaying: NowPlaying,
-    onArtist: () -> Unit,
-    onAlbum: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = Edge)) {
-        Text(
-            text = nowPlaying.title ?: "Not playing",
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        // Each name leads to its own page.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Link(displayArtist(nowPlaying.artist), onArtist, Modifier.weight(1f, fill = false))
-            nowPlaying.album?.let {
-                Text(" · ", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Link(it, onAlbum, Modifier.weight(1f, fill = false))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Link(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = InfoGap),
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class) // thumb and track slots; long press
@@ -213,7 +174,7 @@ private fun Utilities(
     actions: TrackActions,
     extra: @Composable () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Edge)) {
+    Row(Modifier.widthIn(max = UtilitiesWidth).fillMaxWidth(), Arrangement.SpaceEvenly) {
         // Shuffle here reorders the whole queue around the current track.
         IconButton(onClick = { player.shuffleQueue(wholeQueue = true) { byId[it.toString()] } }) {
             Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
@@ -271,6 +232,7 @@ private fun appliedGainDb(
 
 private const val BITS_PER_BYTE = 8
 private val Edge = 20.dp
+private val UtilitiesWidth = 380.dp
 private val CoverCorner = 16.dp
 private val InfoGap = 8.dp
 private val Thumb = 14.dp

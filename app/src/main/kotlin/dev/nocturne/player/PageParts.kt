@@ -3,6 +3,9 @@ package dev.nocturne.player
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -77,29 +80,33 @@ fun ShuffleAllRow(
     onClick: () -> Unit,
 ) = ActionRow(Glyphs.Shuffle, "Shuffle all · $songs", onClick)
 
+@OptIn(ExperimentalLayoutApi::class) // FlowRow
 @Composable
 fun PlayButtons(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     onQueue: () -> Unit,
 ) {
-    Row(
+    // With large text or a narrow screen the third button moves down rather than squashing.
+    FlowRow(
         modifier = Modifier.fillMaxWidth().padding(PartPadding),
-        horizontalArrangement = Arrangement.spacedBy(ActionSide, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.CenterHorizontally),
     ) {
-        Button(onClick = onPlay) {
-            Icon(Glyphs.Play, contentDescription = null, modifier = Modifier.size(ButtonIcon))
-            Text("Play", modifier = Modifier.padding(start = PartPadding))
+        Button(onClick = onPlay, contentPadding = ButtonInside) { ButtonLabel(Glyphs.Play, "Play") }
+        FilledTonalButton(onClick = onShuffle, contentPadding = ButtonInside) {
+            ButtonLabel(Glyphs.Shuffle, "Shuffle")
         }
-        FilledTonalButton(onClick = onShuffle) {
-            Icon(Glyphs.Shuffle, contentDescription = null, modifier = Modifier.size(ButtonIcon))
-            Text("Shuffle", modifier = Modifier.padding(start = PartPadding))
-        }
-        OutlinedButton(onClick = onQueue) {
-            Icon(Glyphs.QueueAdd, contentDescription = "Add to queue", modifier = Modifier.size(ButtonIcon))
-            Text("Queue", modifier = Modifier.padding(start = PartPadding))
-        }
+        OutlinedButton(onClick = onQueue, contentPadding = ButtonInside) { ButtonLabel(Glyphs.QueueAdd, "Queue") }
     }
+}
+
+@Composable
+private fun ButtonLabel(
+    icon: ImageVector,
+    label: String,
+) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonIcon))
+    Text(label, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = PartPadding))
 }
 
 @Composable
@@ -127,3 +134,5 @@ private val PartPadding = 8.dp
 private val ActionSide = 16.dp
 private val ActionPadding = 14.dp
 private val ButtonIcon = 18.dp
+private val ButtonGap = 12.dp
+private val ButtonInside = PaddingValues(horizontal = 18.dp, vertical = 8.dp)

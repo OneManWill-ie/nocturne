@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import dev.nocturne.library.browse.artistMark
+import dev.nocturne.library.browse.joinArtists
+import dev.nocturne.playback.artistTag
 import dev.nocturne.playback.queueIds
 import kotlinx.coroutines.delay
 
@@ -32,7 +35,7 @@ private fun Player.nowPlaying(queueVersion: Int) =
     NowPlaying(
         mediaId = currentMediaItem?.mediaId,
         title = currentMediaItem?.mediaMetadata?.title?.toString(),
-        artist = currentMediaItem?.mediaMetadata?.artist?.toString(),
+        artist = currentMediaItem?.mediaMetadata?.artistTag,
         album = currentMediaItem?.mediaMetadata?.albumTitle?.toString(),
         isPlaying = isPlaying,
         hasQueue = mediaItemCount > 0,
@@ -109,11 +112,11 @@ fun formatTime(ms: Long): String {
     return "${totalSeconds / SECONDS_PER_MINUTE}:$seconds"
 }
 
+/** [artistMark], held where Compose notices it change. */
+var shownArtistMark by mutableStateOf(artistMark)
+
 /** Multi-artist tags arrive as "A;B". */
-fun displayArtist(artist: String?): String {
-    val names = artist?.split(';')?.joinToString(", ") { it.trim() }
-    return names?.ifEmpty { null } ?: "Unknown artist"
-}
+fun displayArtist(artist: String?): String = joinArtists(artist, shownArtistMark) ?: "Unknown artist"
 
 private const val MS_PER_SECOND = 1000L
 private const val SECONDS_PER_MINUTE = 60L

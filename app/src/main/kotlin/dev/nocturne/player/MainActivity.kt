@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        shownArtistMark = ArtistSeparators(this).applyMark()
         setContent {
             NocturneTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

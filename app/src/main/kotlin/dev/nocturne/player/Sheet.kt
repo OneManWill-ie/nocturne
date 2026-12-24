@@ -19,8 +19,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -127,6 +132,47 @@ fun Modifier.playerDrag(
             sheet.release(velocity, fling)
         },
     )
+}
+
+/** A list inside [sheet]: pulling down once it is at its top closes the sheet. */
+@Composable
+fun Modifier.sheetScroll(sheet: SheetState): Modifier {
+    val fling = with(LocalDensity.current) { FlingVelocity.toPx() }
+    return nestedScroll(remember(sheet, fling) { SheetScroll(sheet, fling) })
+}
+
+private class SheetScroll(
+    private val sheet: SheetState,
+    private val fling: Float,
+) : NestedScrollConnection {
+    // Once the sheet is moving, it takes an upward drag back before the list does.
+    override fun onPreScroll(
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset =
+        if (source == NestedScrollSource.UserInput && sheet.fraction < 1f && available.y < 0f) {
+            drag(available.y)
+        } else {
+            Offset.Zero
+        }
+
+    // Only the finger moves it: a flick that runs into the top stays in the list.
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = if (source == NestedScrollSource.UserInput && available.y > 0f) drag(available.y) else Offset.Zero
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (sheet.fraction >= 1f) return Velocity.Zero
+        sheet.release(available.y, fling)
+        return available
+    }
+
+    private fun drag(deltaY: Float): Offset {
+        sheet.dragBy(deltaY)
+        return Offset(0f, deltaY)
+    }
 }
 
 /**

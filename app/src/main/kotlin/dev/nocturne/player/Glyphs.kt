@@ -45,6 +45,7 @@ object Glyphs {
                 "L5.7,15.9 L4.8,13.7 L2.5,13.3 L2.5,10.7 L4.8,10.3 L5.7,8.1 L4.3,6.2 L6.2,4.3 " +
                 "L8.1,5.7 Z M12,8.8 a3.2,3.2 0 1,0 0.01,0 Z",
         )
+    val Queue = glyph("M4,6 H16 V8 H4 Z M4,11 H16 V13 H4 Z M4,16 H11 V18 H4 Z M14.5,14 L21,17.5 L14.5,21 Z")
     val QueueAdd =
         glyph(
             "M3,6 H15 V8 H3 Z M3,11 H15 V13 H3 Z M3,16 H11 V18 H3 Z " +

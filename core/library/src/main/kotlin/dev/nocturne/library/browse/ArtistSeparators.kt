@@ -16,6 +16,17 @@ class ArtistSeparators(context: Context) {
         preferences.edit().putStringSet(KEY, separators).apply()
     }
 
+    /** Puts the chosen mark between artists into use, and says what it is. */
+    fun applyMark(): String {
+        preferences.getString(MARK, null)?.let { artistMark = it }
+        return artistMark
+    }
+
+    fun saveMark(mark: String) {
+        preferences.edit().putString(MARK, mark).apply()
+        artistMark = mark
+    }
+
     /** What is chosen now, and again after every change. */
     fun changes(): Flow<Set<String>> =
         callbackFlow {
@@ -27,5 +38,6 @@ class ArtistSeparators(context: Context) {
 
     private companion object {
         const val KEY = "separators"
+        const val MARK = "mark"
     }
 }

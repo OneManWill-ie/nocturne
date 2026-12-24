@@ -9,6 +9,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import dev.nocturne.library.browse.ArtistSeparators
+import dev.nocturne.library.browse.withSplitArtists
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.playback.history.PlayRecorder
 import dev.nocturne.playback.lastfm.Scrobbler
@@ -52,13 +54,16 @@ class PlaybackService : MediaSessionService() {
                 .build()
         mediaSession = MediaSession.Builder(this, player).setCallback(NoSystemQueue).build()
 
+        val artists = ArtistSeparators(this).also { it.applyMark() }
         val dao = LibraryDatabase.getInstance(this).dao()
         libraryScope.launch { dao.observeAllByTitle().collect(loudness::update) }
         queueSync =
             PlayerQueueSync(
                 player = player,
                 repository = QueueRepository(RoomQueueStore(dao)),
-                resolveTracks = { ids -> ids.chunked(SQL_CHUNK).flatMap { dao.byIds(it) } },
+                resolveTracks = { ids ->
+                    withSplitArtists(ids.chunked(SQL_CHUNK).flatMap { dao.byIds(it) }, artists.load())
+                },
                 scope = queueScope,
             )
         // Its sends outlive the service, so the last song of a session still goes.

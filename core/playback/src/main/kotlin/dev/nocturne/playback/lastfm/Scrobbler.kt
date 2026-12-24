@@ -6,6 +6,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import dev.nocturne.library.browse.ArtistSeparators
 import dev.nocturne.library.browse.splitArtists
+import dev.nocturne.playback.artistTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,7 +108,7 @@ class Scrobbler(
 private fun MediaMetadata.songTags(separators: Set<String>): SongTags =
     SongTags(
         title = title?.toString(),
-        artist = splitArtists(artist?.toString(), separators),
+        artist = splitArtists(artistTag, separators),
         albumArtist = splitArtists(albumArtist?.toString(), separators),
         album = albumTitle?.toString(),
     )

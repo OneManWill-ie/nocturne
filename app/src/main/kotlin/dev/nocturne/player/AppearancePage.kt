@@ -47,6 +47,10 @@ fun AppearancePage(onBack: () -> Unit) {
             store.save(appearance.copy(cover = (it * STEPS).roundToInt() / STEPS))
         }
         SettingNote("For pure black, choose Black and turn this off.", Modifier.padding(SettingSide, 0.dp))
+        SectionTitle("Now Playing")
+        SettingSwitch("Scroll names too long to fit", appearance.scrollNames) {
+            store.save(appearance.copy(scrollNames = it))
+        }
     }
 }
 

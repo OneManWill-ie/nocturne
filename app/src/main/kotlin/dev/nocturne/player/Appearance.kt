@@ -34,6 +34,8 @@ data class Appearance(
     val accent: Accent = Accent.Grey,
     /** Takes the accent from the playing song's cover, when it has a colour. */
     val fromCover: Boolean = false,
+    /** On Now Playing, names too long to fit scroll past rather than being cut short. */
+    val scrollNames: Boolean = true,
     /** Pure black, which OLED screens leave unlit. */
     val black: Boolean = false,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
@@ -51,6 +53,7 @@ class AppearanceStore(context: Context) {
         return Appearance(
             accent = Accent.entries.firstOrNull { it.name == accent } ?: usual.accent,
             fromCover = preferences.getBoolean(FROM_COVER, usual.fromCover),
+            scrollNames = preferences.getBoolean(SCROLL_NAMES, usual.scrollNames),
             black = preferences.getBoolean(BLACK, usual.black),
             cover = preferences.getFloat(COVER, usual.cover),
         )
@@ -60,6 +63,7 @@ class AppearanceStore(context: Context) {
         preferences.edit()
             .putString(ACCENT, appearance.accent.name)
             .putBoolean(FROM_COVER, appearance.fromCover)
+            .putBoolean(SCROLL_NAMES, appearance.scrollNames)
             .putBoolean(BLACK, appearance.black)
             .putFloat(COVER, appearance.cover)
             .apply()
@@ -75,6 +79,7 @@ class AppearanceStore(context: Context) {
     private companion object {
         const val ACCENT = "accent"
         const val FROM_COVER = "from_cover"
+        const val SCROLL_NAMES = "scroll_names"
         const val BLACK = "black"
         const val COVER = "cover"
     }

@@ -23,6 +23,7 @@ import dev.nocturne.library.browse.ArtistSeparators
 import dev.nocturne.library.browse.FEATURING
 
 private val Usual = listOf("/", ",", "&", FEATURING)
+private val Marks = listOf(", ", " & ", " / ", "; ")
 
 /** What, besides ';', comes between two names in one artist tag. */
 @Composable
@@ -45,6 +46,15 @@ fun ArtistsPage(onBack: () -> Unit) {
             MarkRow(mark, mark in chosen) { on -> save(if (on) chosen + mark else chosen - mark) }
         }
         OwnMark { save(chosen + it) }
+        SectionTitle("Show several artists as")
+        PageChoices(Marks, shownArtistMark, { "Ed${it}Sam" }) {
+            store.saveMark(it)
+            shownArtistMark = it
+        }
+        SettingNote(
+            "In the notification this shows from the next song you queue.",
+            Modifier.padding(SettingSide, Space),
+        )
     }
 }
 

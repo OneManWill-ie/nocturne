@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 /** How many already-played rows stay visible above the current one on opening. */
 private const val ROWS_ABOVE_CURRENT = 2
 
-/** The queue (spec-ui §4). Drag the header down, or press Back, to close. */
+/** The queue (spec-ui §4). Drag down from the header or the top of the list, or press Back, to close. */
 @Composable
 fun QueueScreen(
     player: Player,
@@ -51,7 +51,7 @@ fun QueueScreen(
     LaunchedEffect(Unit) { list.scrollToItem((nowPlaying.index - ROWS_ABOVE_CURRENT).coerceAtLeast(0)) }
     Box(Modifier.fillMaxSize()) {
         Backdrop()
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().sheetScroll(sheet)) {
             Row(
                 modifier = Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = Gap, vertical = Gap),
                 verticalAlignment = Alignment.CenterVertically,

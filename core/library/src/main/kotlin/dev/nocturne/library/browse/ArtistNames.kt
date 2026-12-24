@@ -2,6 +2,16 @@ package dev.nocturne.library.browse
 
 import dev.nocturne.library.db.TrackEntity
 
+/** What goes between several artists where they are shown; [ArtistSeparators] keeps the choice. */
+@Volatile
+var artistMark: String = ", "
+
+/** A ';'-joined artist tag as it reads on screen and in the notification. */
+fun joinArtists(
+    joined: String?,
+    mark: String = artistMark,
+): String? = joined?.split(';')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString(mark)?.ifEmpty { null }
+
 /** Stands for "feat.", "ft." and "featuring" among the separators. */
 const val FEATURING = "feat."
 
