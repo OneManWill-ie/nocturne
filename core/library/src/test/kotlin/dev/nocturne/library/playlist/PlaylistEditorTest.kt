@@ -96,4 +96,28 @@ class PlaylistEditorTest {
         assertNull(PlaylistEditor.create(folder, "roadtrip", emptyList()))
         assertNull(PlaylistEditor.create(folder, "..", emptyList()))
     }
+
+    @Test
+    fun renamingKeepsTheExtensionAndNeverReplacesAnother() {
+        val folder = temp.root.toPath()
+        val file = PlaylistEditor.create(folder, "one", listOf("a.mp3"))!!
+        PlaylistEditor.create(folder, "two", emptyList())
+
+        assertNull(PlaylistEditor.rename(file, "two"))
+        assertNull(PlaylistEditor.rename(file, "?"))
+        val renamed = PlaylistEditor.rename(file, "Three")!!
+        assertEquals("Three.m3u8", renamed.fileName.toString())
+        assertEquals("#EXTM3U\na.mp3\n", text(renamed))
+        val recased = PlaylistEditor.rename(renamed, "three")!!
+        assertEquals("three.m3u8", recased.toRealPath().fileName.toString())
+    }
+
+    @Test
+    fun deletingRemovesTheFileOnce() {
+        val file = PlaylistEditor.create(temp.root.toPath(), "gone", emptyList())!!
+
+        assertTrue(PlaylistEditor.delete(file))
+        assertFalse(Files.exists(file))
+        assertFalse(PlaylistEditor.delete(file))
+    }
 }

@@ -180,7 +180,7 @@ private fun PlayerSheets(
     }
     // The empty pointerInput stops touches reaching Now Playing underneath.
     Sheet(queueSheet, Modifier.pointerInput(Unit) {}) {
-        QueueScreen(player, nowPlaying, byId, queueSheet)
+        QueueScreen(player, nowPlaying, byId, queueSheet, actions.playlists)
     }
 }
 

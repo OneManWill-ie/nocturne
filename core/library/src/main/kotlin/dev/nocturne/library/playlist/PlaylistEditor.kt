@@ -57,8 +57,7 @@ object PlaylistEditor {
         name: String,
         paths: List<String>,
     ): Path? {
-        val clean = name.replace(illegalInNames, "").trim().trimStart('.')
-        if (clean.isEmpty()) return null
+        val clean = fileName(name) ?: return null
         val file = folder.resolve("$clean.m3u8")
         val text = (listOf(M3u.HEADER) + paths).joinToString("\n", postfix = "\n")
         return try {
@@ -71,6 +70,48 @@ object PlaylistEditor {
         } catch (ignored: IOException) {
             null
         }
+    }
+
+    /**
+     * The same file under [name], keeping its extension. Null if the name is
+     * unusable or another file has it, or it can't be moved.
+     */
+    fun rename(
+        file: Path,
+        name: String,
+    ): Path? {
+        val clean = fileName(name) ?: return null
+        val target = file.resolveSibling("$clean.${file.fileName.toString().substringAfterLast('.')}")
+        // Phone storage ignores case, so a change of case goes by way of a third name.
+        val onlyCase = target.toString().equals(file.toString(), ignoreCase = true)
+        return try {
+            when {
+                // As text: some systems call paths equal that differ in case.
+                target.toString() == file.toString() -> file
+                onlyCase -> {
+                    val between = file.resolveSibling(file.fileName.toString() + TEMP_SUFFIX)
+                    Files.move(Files.move(file, between), target)
+                }
+                Files.exists(target) -> null
+                else -> Files.move(file, target)
+            }
+        } catch (ignored: IOException) {
+            null
+        }
+    }
+
+    /** Removes the file itself; the songs it lists are not touched. */
+    fun delete(file: Path): Boolean =
+        try {
+            Files.deleteIfExists(file)
+        } catch (ignored: IOException) {
+            false
+        }
+
+    /** [name] as a file can be called, or null if nothing is left of it. */
+    private fun fileName(name: String): String? {
+        val clean = name.replace(illegalInNames, "").trim().trimStart('.')
+        return clean.ifEmpty { null }
     }
 
     private fun isUtf8(

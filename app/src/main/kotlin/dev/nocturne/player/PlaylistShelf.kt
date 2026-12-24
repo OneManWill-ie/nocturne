@@ -107,8 +107,8 @@ class PlaylistShelf(
         added: List<TrackEntity>,
     ) {
         val folder = Paths.get(playlist.key).parent ?: return
-        val lines = added.map { PlaylistLine(pathFrom(folder, it), it) }
-        change(playlist, PlaylistChange.Append(lines)) { toast("Added ${added.size} to ${playlist.name}") }
+        val lines = added.map { PlaylistLine(pathFrom(folder, it, musicRoot()), it) }
+        change(playlist, PlaylistChange.Append(lines)) { context.toast("Added ${added.size} to ${playlist.name}") }
     }
 
     /** A new file beside the other playlists, or in _playlists if there are none. */
@@ -125,11 +125,49 @@ class PlaylistShelf(
                     .maxByOrNull { it.value }
                     ?.key
                     ?: musicRoot().resolve("_playlists")
-            val paths = added.map { pathFrom(folder, it) }
+            val paths = added.map { pathFrom(folder, it, musicRoot()) }
             save(
                 work = { PlaylistEditor.create(folder, name, paths) },
                 failed = "Couldn't create it. There may already be a playlist of that name.",
-                onSaved = { toast("Saved ${it.fileName}") },
+                onSaved = { context.toast("Saved ${it.fileName}") },
+            )
+        }
+    }
+
+    /** [onRenamed] gets the playlist's new key, with the list already showing it. */
+    fun rename(
+        playlist: TrackGroup,
+        name: String,
+        onRenamed: (String) -> Unit,
+    ) {
+        allowed {
+            save(
+                work = { PlaylistEditor.rename(Paths.get(playlist.key), name) },
+                failed = "Couldn't rename it. There may already be a playlist of that name.",
+                onSaved = { file ->
+                    val key = file.toString()
+                    val shown = file.fileName.toString().substringBeforeLast('.')
+                    playlists = playlists?.map { if (it.key == playlist.key) it.copy(key = key, name = shown) else it }
+                    if (favoritesKey == playlist.key) favoritesKey = key
+                    onRenamed(key)
+                },
+            )
+        }
+    }
+
+    fun delete(
+        playlist: TrackGroup,
+        onDeleted: () -> Unit,
+    ) {
+        allowed {
+            save(
+                work = { if (PlaylistEditor.delete(Paths.get(playlist.key))) playlist else null },
+                failed = "Couldn't delete it.",
+                onSaved = {
+                    playlists = playlists?.filterNot { it.key == playlist.key }
+                    if (favoritesKey == playlist.key) favoritesKey = null
+                    onDeleted()
+                },
             )
         }
     }
@@ -142,11 +180,6 @@ class PlaylistShelf(
         )
     }
 
-    private fun pathFrom(
-        folder: Path,
-        track: TrackEntity,
-    ): String = M3u.entryPathFor(Paths.get(track.path), folder, musicRoot())
-
     private fun <T : Any> save(
         work: () -> T?,
         failed: String,
@@ -156,7 +189,7 @@ class PlaylistShelf(
         scope.launch {
             val result = withContext(files) { work() }
             unsaved--
-            if (result == null) toast(failed) else onSaved(result)
+            if (result == null) context.toast(failed) else onSaved(result)
             if (unsaved == 0) reload()
         }
     }
@@ -167,10 +200,16 @@ class PlaylistShelf(
             if (granted) proceed() else revision++
         }
     }
+}
 
-    private fun toast(message: String) {
-        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
-    }
+private fun pathFrom(
+    folder: Path,
+    track: TrackEntity,
+    root: Path,
+): String = M3u.entryPathFor(Paths.get(track.path), folder, root)
+
+private fun Context.toast(message: String) {
+    Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 }
 
 private const val FAVORITES_KEY = "favorites_playlist"

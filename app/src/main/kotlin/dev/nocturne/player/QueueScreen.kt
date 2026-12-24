@@ -43,8 +43,11 @@ fun QueueScreen(
     nowPlaying: NowPlaying,
     byId: Map<String, TrackEntity>,
     sheet: SheetState,
+    playlists: PlaylistShelf,
 ) {
     val list = rememberLazyListState()
+    var saving by remember { mutableStateOf<List<TrackEntity>?>(null) }
+    saving?.let { SaveQueueDialog(it, playlists) { saving = null } }
     LaunchedEffect(Unit) { list.scrollToItem((nowPlaying.index - ROWS_ABOVE_CURRENT).coerceAtLeast(0)) }
     Box(Modifier.fillMaxSize()) {
         Backdrop()
@@ -67,7 +70,9 @@ fun QueueScreen(
                 IconButton(onClick = { player.shuffleQueue(wholeQueue = false) { byId[it.toString()] } }) {
                     Icon(Glyphs.Shuffle, contentDescription = "Shuffle upcoming")
                 }
-                QueueMenu(player, byId, list)
+                QueueMenu(player, byId, list) {
+                    saving = (0 until player.mediaItemCount).mapNotNull { byId[player.getMediaItemAt(it).mediaId] }
+                }
             }
             QueueList(player, nowPlaying, byId, list)
         }
@@ -79,6 +84,7 @@ private fun QueueMenu(
     player: Player,
     byId: Map<String, TrackEntity>,
     list: LazyListState,
+    onSave: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -105,6 +111,7 @@ private fun QueueMenu(
                     list.animateScrollToItem((player.currentMediaItemIndex - ROWS_ABOVE_CURRENT).coerceAtLeast(0))
                 }
             }
+            item("Save as playlist", player.mediaItemCount > 0, onSave)
             item("Clear upcoming") { player.clearUpcoming() }
             item("Clear queue") { player.clearQueue() }
             item("Restore previous queue", QueueUndo.isAvailable) { QueueUndo.restore(player, byId) }

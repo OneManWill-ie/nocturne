@@ -10,6 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
 
@@ -22,9 +27,9 @@ fun AddToPlaylistDialog(
     onDismiss: () -> Unit,
 ) {
     var naming by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shelf.reload() }
+    ReadPlaylists(shelf)
     if (naming) {
-        NewPlaylistDialog(onCreate = { shelf.create(it, tracks) }, onDismiss = onDismiss)
+        NameDialog("New playlist", "Create", "", onDismiss) { shelf.create(it, tracks) }
     } else if (playlists != null) {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -44,26 +49,45 @@ fun AddToPlaylistDialog(
     }
 }
 
+/** Reads the playlist files as whatever shows them opens. */
 @Composable
-fun NewPlaylistDialog(
-    onCreate: (String) -> Unit,
+fun ReadPlaylists(shelf: PlaylistShelf) {
+    LaunchedEffect(Unit) { shelf.reload() }
+}
+
+/** Asks for a playlist's name. */
+@Composable
+fun NameDialog(
+    title: String,
+    confirm: String,
+    initial: String,
     onDismiss: () -> Unit,
+    onName: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
+    // An old name starts selected, so typing replaces it.
+    var name by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New playlist") },
+        title = { Text(title) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") })
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text("Name") },
+                modifier = Modifier.focusRequester(focus),
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank(),
+                enabled = name.text.isNotBlank(),
                 onClick = {
-                    onCreate(name)
+                    onName(name.text)
                     onDismiss()
                 },
-            ) { Text("Create") }
+            ) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

@@ -70,6 +70,7 @@ fun PlaylistPage(
                 IconButton(onClick = { actions.play(playlist.tracks) }) {
                     Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
                 }
+                PlaylistMenu(playlist, actions)
             }
             ActionRow(Glyphs.Plus, "Add songs") { picking = true }
             PlaylistLines(playlist, state.currentId, actions, menus, remove)

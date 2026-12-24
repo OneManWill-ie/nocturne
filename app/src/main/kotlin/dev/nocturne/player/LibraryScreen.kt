@@ -191,7 +191,7 @@ private fun PlaylistList(
         ActionRow(Glyphs.Plus, "New playlist") { naming = true }
     }
     if (naming) {
-        NewPlaylistDialog(onCreate = { actions.playlists.create(it, emptyList()) }, onDismiss = { naming = false })
+        NameDialog("New playlist", "Create", "", { naming = false }) { actions.playlists.create(it, emptyList()) }
     }
 }
 
