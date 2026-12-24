@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,8 +9,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.browse.TrackGroup
 
 /** Whatever is open over the library: a page of one thing, search or settings. */
@@ -22,8 +25,16 @@ fun DetailScreen(
     menus: Menus,
     tabs: TabChoices,
 ) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    // Pages of things only: on the settings ones a sideways drag may be moving a slider.
+    val swipes =
+        remember(destination) { preferences.getBoolean(SWIPE_BACK, false) } && destination.kind in ThingPages
+    val back: () -> Unit = actions.navigator::back
+    val selecting = LocalSelection.current.isActive
     // The empty pointerInput stops touches reaching the pages underneath.
-    Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
+    val swiped = Modifier.swipeBack(back.takeIf { swipes && !selecting }).holdSideways()
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}.then(swiped)) {
         when (destination.kind) {
             DetailKind.Search -> SearchPage(state, actions, menus)
             DetailKind.Artist, DetailKind.AlbumArtist, DetailKind.Album -> GroupPage(destination, state, actions, menus)
@@ -32,6 +43,16 @@ fun DetailScreen(
         }
     }
 }
+
+private val ThingPages =
+    setOf(
+        DetailKind.Artist,
+        DetailKind.AlbumArtist,
+        DetailKind.Album,
+        DetailKind.Genre,
+        DetailKind.Folder,
+        DetailKind.Playlist,
+    )
 
 /** The list of settings, or the page of one of them. */
 @Composable

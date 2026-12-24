@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,7 @@ fun SettingsPage(
             Setting("Widgets", "How the home-screen cover widget looks") {
                 actions.navigator.open(DetailKind.Widgets, "")
             }
+            SwipeBackSwitch()
             SectionTitle("Playback")
             Setting("Now Playing buttons", "What holding Play, Previous and Next does") {
                 actions.navigator.open(DetailKind.NowPlayingButtons, "")
@@ -74,6 +76,17 @@ fun SettingsPage(
             val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
             Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
         }
+    }
+}
+
+@Composable
+private fun SwipeBackSwitch() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+    var on by remember { mutableStateOf(preferences.getBoolean(SWIPE_BACK, false)) }
+    SettingSwitch("Swipe right to go back from a page", on) {
+        on = it
+        preferences.edit().putBoolean(SWIPE_BACK, it).apply()
     }
 }
 
