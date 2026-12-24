@@ -26,6 +26,8 @@ data class LyricSettings(
     val tap: LyricTap = LyricTap.Line,
     /** Lyrics are read after scans, so that searching them needn't wait. */
     val readAhead: Boolean = true,
+    /** An instrumental is labelled on its cover even while lyrics are off. */
+    val labelInstrumentals: Boolean = false,
 )
 
 class LyricStore(context: Context) {
@@ -40,6 +42,7 @@ class LyricStore(context: Context) {
             wordDelayMs = preferences.getInt(WORD_DELAY, 0),
             tap = if (preferences.getString(TAP, null) == LyricTap.Word.name) LyricTap.Word else LyricTap.Line,
             readAhead = preferences.getBoolean(READ_AHEAD, true),
+            labelInstrumentals = preferences.getBoolean(LABEL_INSTRUMENTALS, false),
         )
     }
 
@@ -51,6 +54,7 @@ class LyricStore(context: Context) {
             .putInt(WORD_DELAY, settings.wordDelayMs)
             .putString(TAP, settings.tap.name)
             .putBoolean(READ_AHEAD, settings.readAhead)
+            .putBoolean(LABEL_INSTRUMENTALS, settings.labelInstrumentals)
             .apply()
     }
 
@@ -69,6 +73,7 @@ class LyricStore(context: Context) {
         const val WORD_DELAY = "word_delay_ms"
         const val TAP = "tap"
         const val READ_AHEAD = "read_ahead"
+        const val LABEL_INSTRUMENTALS = "label_instrumentals"
     }
 }
 

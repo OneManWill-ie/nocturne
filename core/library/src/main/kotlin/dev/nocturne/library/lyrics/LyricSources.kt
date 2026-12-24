@@ -14,16 +14,22 @@ import java.nio.file.Path
 /** Which to show when a song has lyrics both in its tags and in a file beside it. */
 enum class LyricPreference { MostDetailed, EmbeddedFirst, FileFirst }
 
+/** Words to sing count for more than a mark saying there are none, then the finer timing. */
+private val byDetail = compareBy<Lyrics>({ !it.instrumental }, { it.sync })
+
 /** [MostDetailed] is word by word over line by line over plain, the file winning a tie. */
 fun chooseLyrics(
     embedded: Lyrics?,
     file: Lyrics?,
     preference: LyricPreference,
 ): Lyrics? =
-    when (preference) {
-        LyricPreference.EmbeddedFirst -> embedded ?: file
-        LyricPreference.FileFirst -> file ?: embedded
-        LyricPreference.MostDetailed -> listOfNotNull(file, embedded).maxByOrNull { it.sync }
+    when {
+        // Whichever is preferred, one with words beats one saying there are none.
+        embedded?.instrumental == true && file != null -> file
+        file?.instrumental == true && embedded != null -> embedded
+        preference == LyricPreference.EmbeddedFirst -> embedded ?: file
+        preference == LyricPreference.FileFirst -> file ?: embedded
+        else -> listOfNotNull(file, embedded).maxWithOrNull(byDetail)
     }
 
 /** The .elrc and .lrc files named like [track] in its folder, readable or not. */
@@ -37,7 +43,7 @@ fun readLyrics(
     preference: LyricPreference,
 ): Lyrics? {
     // Of two files the more detailed counts, the .elrc on a tie.
-    val file = lyricFiles(track).mapNotNull(::readFile).maxByOrNull { it.sync }
+    val file = lyricFiles(track).mapNotNull(::readFile).maxWithOrNull(byDetail)
     return chooseLyrics(readEmbedded(track), file, preference)
 }
 
@@ -61,7 +67,7 @@ private fun readFile(path: Path): Lyrics? =
 
 private fun readEmbedded(track: Path): Lyrics? =
     try {
-        FileTagSource(track).use(LyricsExtractor::extract).mapNotNull(::parseLyrics).maxByOrNull { it.sync }
+        FileTagSource(track).use(LyricsExtractor::extract).mapNotNull(::parseLyrics).maxWithOrNull(byDetail)
     } catch (_: IOException) {
         null
     } catch (_: RuntimeException) {

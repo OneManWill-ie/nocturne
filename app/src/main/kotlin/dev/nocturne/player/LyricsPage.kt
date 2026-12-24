@@ -20,6 +20,9 @@ fun LyricsPage(onBack: () -> Unit) {
         SettingSwitch("Read lyrics during scans, so they are quick to search", settings.readAhead) {
             store.save(settings.copy(readAhead = it))
         }
+        SettingSwitch("Label instrumentals even when lyrics are off", settings.labelInstrumentals) {
+            store.save(settings.copy(labelInstrumentals = it))
+        }
         SectionTitle("If a song has both, show")
         PageChoices(LyricPreference.entries, settings.preference, ::preferenceLabel) {
             store.save(settings.copy(preference = it))

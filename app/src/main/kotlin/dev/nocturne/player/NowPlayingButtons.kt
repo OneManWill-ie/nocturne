@@ -4,6 +4,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
@@ -29,9 +31,16 @@ fun FavoriteButton(
 
 /** Puts the lyrics over the cover, or takes them away. */
 @Composable
-fun LyricsButton(settings: LyricSettings) {
+fun LyricsButton(
+    settings: LyricSettings,
+    instrumental: Boolean = false,
+) {
     val context = LocalContext.current
-    IconButton(onClick = { LyricStore(context).save(settings.copy(shown = !settings.shown)) }) {
+    // Faded for a song with nothing to show, though it still sets what the next one does.
+    IconButton(
+        onClick = { LyricStore(context).save(settings.copy(shown = !settings.shown)) },
+        modifier = Modifier.alpha(if (instrumental) FADED else 1f),
+    ) {
         Icon(
             Glyphs.Lyrics,
             contentDescription = if (settings.shown) "Hide lyrics" else "Show lyrics",
@@ -63,6 +72,8 @@ fun RepeatButton(
         )
     }
 }
+
+private const val FADED = 0.35f
 
 private fun nextRepeat(mode: Int): Int =
     when (mode) {

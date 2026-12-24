@@ -1,6 +1,5 @@
 package dev.nocturne.player
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,13 +80,12 @@ fun NowPlayingScreen(
             TrackPager(player, nowPlaying, Modifier.weight(1f).bleed(Edge), { pose(coverPose(it)) }) { mediaId ->
                 CoverSquare { square ->
                     val path = byId[mediaId]?.path
-                    Crossfade(targetState = lyrics.shown, modifier = square, label = "lyrics") { shown ->
-                        if (shown) {
-                            LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
-                        } else {
-                            Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) }
-                        }
-                    }
+                    CoverOrLyrics(
+                        path,
+                        lyrics,
+                        square,
+                        cover = { Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) } },
+                    ) { LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize()) }
                 }
             }
             Titles(
@@ -99,7 +97,7 @@ fun NowPlayingScreen(
             Transport(player, nowPlaying.isPlaying, byId, albums)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
             Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
-                LyricsButton(lyrics)
+                LyricsButton(lyrics, rememberInstrumental(track?.path, lyrics))
                 IconButton(onClick = onShowQueue) { Icon(Glyphs.Queue, contentDescription = "Queue") }
                 SleepButton()
             }

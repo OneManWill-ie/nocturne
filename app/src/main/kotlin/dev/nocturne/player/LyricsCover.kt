@@ -91,6 +91,8 @@ fun LyricsCover(
                     Text("No lyrics found", color = Color.White)
                     ElrcAccess { access = it }
                 }
+            // Nothing to read out: the cover is about to be shown clear.
+            lyrics.instrumental -> Unit
             lyrics.sync == LyricSync.None -> PlainLyrics(lyrics)
             else -> SyncedLyrics(lyrics, player, isCurrent, settings)
         }

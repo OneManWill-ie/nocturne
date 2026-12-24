@@ -12,7 +12,12 @@ data class LyricLine(
     val words: List<LyricWord> = emptyList(),
 )
 
-data class Lyrics(val lines: List<LyricLine>, val sync: LyricSync) {
+data class Lyrics(
+    val lines: List<LyricLine>,
+    val sync: LyricSync,
+    /** The lyrics only say there are none to sing, so there are no lines. */
+    val instrumental: Boolean = false,
+) {
     /** The line being sung at [positionMs], or -1 before the first. */
     fun lineAt(positionMs: Long): Int = lines.indexOfLast { it.timeMs != null && it.timeMs <= positionMs }
 }
@@ -63,12 +68,40 @@ private fun millis(tag: MatchResult): Long {
     return minutes.toLong() * MS_PER_MINUTE + seconds.toLong() * MS_PER_SECOND + part
 }
 
+private val anyLineTag = Regex("""\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?]""")
+private const val INSTRUMENTAL = "instrumental"
+
+/**
+ * Whether all that is written is "instrumental", however it is dressed up, or
+ * the `[au: instrumental]` mark with nothing sung. The word among real lyrics
+ * does not count.
+ */
+private fun saysInstrumental(rows: List<String>): Boolean {
+    var marked = false
+    val said = mutableListOf<String>()
+    for (row in rows) {
+        val tag = infoTag.find(row)
+        if (tag == null) {
+            said += row.replace(anyLineTag, "").replace(wordTag, "").filter(Char::isLetter).lowercase()
+        } else if (tag.groupValues[1].equals("au", ignoreCase = true)) {
+            marked = marked || tag.groupValues[2].trim().equals(INSTRUMENTAL, ignoreCase = true)
+        }
+    }
+    val words = said.filter { it.isNotEmpty() }
+    return words.all { it == INSTRUMENTAL } && (marked || words.isNotEmpty())
+}
+
 /**
  * Reads LRC, enhanced LRC (a `<time>` before each word) or plain text, from a
  * file or a tag. Returns null when there are no words in it at all.
  */
 fun parseLyrics(source: String): Lyrics? {
     val rows = source.removePrefix("\uFEFF").lines()
+    return if (saysInstrumental(rows)) Lyrics(emptyList(), LyricSync.None, instrumental = true) else sung(rows)
+}
+
+/** The words themselves, timed if the rows are stamped. */
+private fun sung(rows: List<String>): Lyrics? {
     // [offset:] is in milliseconds; positive shows the lyrics sooner.
     val offset =
         rows.firstNotNullOfOrNull { row ->
