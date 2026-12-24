@@ -1,18 +1,23 @@
 package dev.nocturne.player
 
 import android.content.Context
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 /** Which parts an artist's page has, and how many albums sit side by side. */
 data class ArtistLayout(
     val albums: Boolean = true,
     val songs: Boolean = true,
     val perRow: Int = 3,
+    /** A cover behind the name; without it the logo or name stands alone. */
+    val picture: Boolean = true,
 ) {
     /** With no albums to show, the songs are the page whatever was chosen. */
     fun songsShown(albumCount: Int): Boolean = songs || albumCount == 0
@@ -27,6 +32,7 @@ class ArtistLayoutStore(context: Context) {
             albums = preferences.getBoolean(ALBUMS, usual.albums),
             songs = preferences.getBoolean(SONGS, usual.songs),
             perRow = preferences.getInt(PER_ROW, usual.perRow),
+            picture = preferences.getBoolean(PICTURE, usual.picture),
         )
     }
 
@@ -35,6 +41,7 @@ class ArtistLayoutStore(context: Context) {
             .putBoolean(ALBUMS, layout.albums)
             .putBoolean(SONGS, layout.songs)
             .putInt(PER_ROW, layout.perRow)
+            .putBoolean(PICTURE, layout.picture)
             .apply()
     }
 
@@ -42,6 +49,7 @@ class ArtistLayoutStore(context: Context) {
         const val ALBUMS = "artist_show_albums"
         const val SONGS = "artist_show_songs"
         const val PER_ROW = "artist_albums_per_row"
+        const val PICTURE = "artist_header_picture"
     }
 }
 
@@ -58,6 +66,11 @@ fun ArtistLayoutPage(onBack: () -> Unit) {
         store.save(next)
     }
     SettingsColumn("Artist page", onBack) {
+        SettingSwitch("Cover picture at the top", layout.picture) { save(layout.copy(picture = it)) }
+        SettingNote(
+            "Off, the band's logo, or their name, stands big and centred on its own.",
+            Modifier.padding(SettingSide, 0.dp),
+        )
         SettingSwitch("Albums", layout.albums) { save(layout.copy(albums = it)) }
         SettingSwitch("All songs", layout.songs) { save(layout.copy(songs = it)) }
         SectionTitle("Albums in a row")

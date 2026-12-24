@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
@@ -43,7 +45,7 @@ import dev.nocturne.library.browse.orderAlbums
 import dev.nocturne.library.browse.songsInAlbumOrder
 import dev.nocturne.library.db.TrackEntity
 
-/** A picture and name, the artist's albums in a grid, then every song. */
+/** A name, over a picture or not, the artist's albums in a grid, then every song. */
 @Composable
 fun ArtistPage(
     artist: TrackGroup,
@@ -75,7 +77,14 @@ fun ArtistPage(
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back)
         LazyColumn(Modifier.fillMaxSize()) {
-            item { Banner(artist, picture, albums.size, state.musicRoot) { menus.group(DetailKind.Artist, artist) } }
+            item {
+                val hold = { menus.group(DetailKind.Artist, artist) }
+                if (layout.picture) {
+                    Banner(artist, picture, albums.size, state.musicRoot, hold)
+                } else {
+                    PlainHeader(artist, albums.size, state.musicRoot, hold)
+                }
+            }
             item {
                 PlayButtons(
                     onPlay = { actions.play(songs) },
@@ -215,14 +224,49 @@ private fun Banner(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White,
-            )
+            Text(totals(artist, albumCount), style = MaterialTheme.typography.bodyMedium, color = Color.White)
         }
     }
 }
+
+/** The logo, or the name where there is none, big and centred with no picture. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlainHeader(
+    artist: TrackGroup,
+    albumCount: Int,
+    musicRoot: String,
+    onHold: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(Side),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // One height for both, so nothing shifts when the logo arrives.
+        Box(Modifier.fillMaxWidth().height(PlainLogoHeight), Alignment.Center) {
+            ArtistTitle(artist, musicRoot, PlainLogoHeight, Alignment.Center) {
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.displaySmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(
+            totals(artist, albumCount),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Side),
+        )
+    }
+}
+
+private fun totals(
+    artist: TrackGroup,
+    albumCount: Int,
+): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
 
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
@@ -231,4 +275,5 @@ private const val BANNER_SHAPE = 1.6f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
 private val LogoHeight = 72.dp
+private val PlainLogoHeight = 128.dp
 private val GridPadding = 10.dp
