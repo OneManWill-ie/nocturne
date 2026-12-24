@@ -43,7 +43,10 @@ fun MiniPlayer(
                 modifier = Modifier.fillMaxWidth().padding(end = Gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackPager(player, nowPlaying, Modifier.weight(1f)) { mediaId -> Page(byId[mediaId]) }
+                TrackPager(player, nowPlaying, Modifier.weight(1f)) { mediaId ->
+                    // The player's own names stand in for a song the library has since lost.
+                    Page(byId[mediaId], nowPlaying.takeIf { it.mediaId == mediaId })
+                }
                 IconButton(onClick = { if (nowPlaying.isPlaying) player.pause() else player.play() }) {
                     Icon(
                         if (nowPlaying.isPlaying) Glyphs.Pause else Glyphs.Play,
@@ -61,7 +64,10 @@ fun MiniPlayer(
 }
 
 @Composable
-private fun Page(track: TrackEntity?) {
+private fun Page(
+    track: TrackEntity?,
+    playing: NowPlaying?,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(Gap),
         verticalAlignment = Alignment.CenterVertically,
@@ -71,13 +77,13 @@ private fun Page(track: TrackEntity?) {
         AlbumArt(path = track?.path, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(Art))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = track?.title ?: "",
+                text = track?.title ?: playing?.title.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = displayArtist(track?.artist),
+                text = displayArtist(track?.artist ?: playing?.artist),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

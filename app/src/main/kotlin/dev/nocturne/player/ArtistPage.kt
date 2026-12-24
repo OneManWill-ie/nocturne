@@ -87,7 +87,11 @@ fun ArtistPage(
                     track = track,
                     isCurrent = state.currentId == track.id.toString(),
                     onClick = { actions.play(songs, index) },
-                    onLongClick = { menus.track(track) { selection.start(picks(songs), track.id.toString()) } },
+                    onLongClick = {
+                        menus.track(track, rest = songs.drop(index)) {
+                            selection.start(picks(songs), track.id.toString())
+                        }
+                    },
                 )
             }
         }

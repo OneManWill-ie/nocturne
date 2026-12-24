@@ -133,7 +133,10 @@ private fun PlaylistLines(
                         if (track != null) actions.play(playlist.tracks, at)
                     },
                     onLongClick = {
-                        if (track != null) menus.track(track, remove) { startPicking(row.key) }
+                        if (track != null) {
+                            val below = rows.drop(rows.indexOf(row)).mapNotNull { it.line.track }
+                            menus.track(track, remove, below) { startPicking(row.key) }
+                        }
                     },
                 )
             Box(placement) {

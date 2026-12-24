@@ -46,7 +46,11 @@ fun TrackPage(
                     track = track,
                     isCurrent = currentId == track.id.toString(),
                     onClick = { actions.play(tracks, index) },
-                    onLongClick = { menus.track(track) { selection.start(picks(tracks), track.id.toString()) } },
+                    onLongClick = {
+                        menus.track(track, rest = tracks.drop(index)) {
+                            selection.start(picks(tracks), track.id.toString())
+                        }
+                    },
                 )
             }
         }
