@@ -7,17 +7,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
-/** What holding the buttons on Now Playing does. */
+/** How the buttons on Now Playing look, and what holding them does. */
 @Composable
 fun NowPlayingPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    val store = remember(context) { HoldStore(context) }
+    val store = remember(context) { TransportStore(context) }
     var choices by remember { mutableStateOf(store.load()) }
-    val save = { next: HoldChoices ->
+    val save = { next: TransportChoices ->
         choices = next
         store.save(next)
     }
     SettingsColumn("Now Playing buttons", onBack) {
+        SectionTitle("Look")
+        SettingSwitch("Previous and next album buttons", choices.albumButtons) {
+            save(choices.copy(albumButtons = it))
+        }
+        SettingSwitch("Black circles behind the buttons", choices.circles) {
+            save(choices.copy(circles = it))
+        }
         SectionTitle("Holding a button")
         SettingSwitch("Hold Play to stop and go back to the start", choices.playStops) {
             save(choices.copy(playStops = it))

@@ -63,7 +63,7 @@ fun SettingsPage(
             }
             SwipeBackSwitch()
             SectionTitle("Playback")
-            Setting("Now Playing buttons", "What holding Play, Previous and Next does") {
+            Setting("Now Playing buttons", "How they look, and what holding them does") {
                 actions.navigator.open(DetailKind.NowPlayingButtons, "")
             }
             Setting("ReplayGain", "Loudness levelling and preamp") {

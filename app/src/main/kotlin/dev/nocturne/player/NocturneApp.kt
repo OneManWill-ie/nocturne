@@ -90,7 +90,7 @@ fun NocturneApp(
                     if (player != null) MiniPlayer(player, nowPlaying, byId, playerSheet)
                 }
                 if (player != null) {
-                    PlayerSheets(player, nowPlaying, byId, actions, menus, playerSheet, queueSheet)
+                    PlayerSheets(player, nowPlaying, byId, catalog, actions, menus, playerSheet, queueSheet)
                 }
             }
             if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
@@ -179,6 +179,7 @@ private fun PlayerSheets(
     player: MediaController,
     nowPlaying: NowPlaying,
     byId: Map<String, TrackEntity>,
+    catalog: Catalog?,
     actions: LibraryActions,
     menus: Menus,
     playerSheet: SheetState,
@@ -198,6 +199,7 @@ private fun PlayerSheets(
                 uncover(playerSheet, queueSheet)
             },
             onMenu = { menus.track(it) },
+            albums = catalog?.albums.orEmpty(),
         )
     }
     // The empty pointerInput stops touches reaching Now Playing underneath.

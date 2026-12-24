@@ -44,6 +44,7 @@ import dev.nocturne.dsp.LoudnessTags
 import dev.nocturne.dsp.ReplayGainMode
 import dev.nocturne.dsp.gainToDb
 import dev.nocturne.dsp.replayGain
+import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.playback.shuffleQueue
@@ -61,6 +62,8 @@ fun NowPlayingScreen(
     onArtist: (TrackEntity) -> Unit,
     onAlbum: (TrackEntity) -> Unit,
     onMenu: (TrackEntity) -> Unit,
+    /** The library's albums, for the album buttons to move through. */
+    albums: List<TrackGroup>,
 ) {
     val track = byId[nowPlaying.mediaId]
     Box(modifier = Modifier.fillMaxSize()) {
@@ -92,7 +95,7 @@ fun NowPlayingScreen(
                 onAlbum = { track?.let(onAlbum) },
             )
             SeekBar(player)
-            Transport(player, nowPlaying.isPlaying, byId)
+            Transport(player, nowPlaying.isPlaying, byId, albums)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
             Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
                 LyricsButton(lyrics)
