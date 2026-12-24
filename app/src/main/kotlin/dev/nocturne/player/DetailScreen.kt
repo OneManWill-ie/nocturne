@@ -69,6 +69,7 @@ private fun SettingsPageOf(
         DetailKind.LastFm -> LastFmPage(back)
         DetailKind.Artists -> ArtistsPage(back)
         DetailKind.ArtistLayout -> ArtistLayoutPage(back)
+        DetailKind.Logos -> LogoPage(back)
         DetailKind.Widgets -> WidgetsPage(back)
         DetailKind.Appearance -> AppearancePage(back)
         in PlayerPages -> PlayerPageOf(kind, back)

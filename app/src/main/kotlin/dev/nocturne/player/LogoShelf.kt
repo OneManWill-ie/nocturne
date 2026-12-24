@@ -89,9 +89,11 @@ class LogoMisses(context: Context) {
 
     fun forget(artist: String) = until(artist, 0L)
 
-    /** Forgets every miss, for when the sources asked have changed. */
-    fun clear() {
-        preferences.edit().clear().apply()
+    /** Lets those that weren't found be asked about again; a "no" from the user stands. */
+    fun retry() {
+        val edit = preferences.edit()
+        preferences.all.filterValues { it != Long.MAX_VALUE }.keys.forEach { edit.remove(it) }
+        edit.apply()
     }
 
     private fun until(

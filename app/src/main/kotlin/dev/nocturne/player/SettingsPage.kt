@@ -48,20 +48,7 @@ fun SettingsPage(
             Setting("Multiple artists", "What separates names in an artist tag") {
                 actions.navigator.open(DetailKind.Artists, "")
             }
-            SectionTitle("Layout")
-            Setting("Appearance", "Accent colour, black background, cover art, menus") {
-                actions.navigator.open(DetailKind.Appearance, "")
-            }
-            Setting("Library tabs", "Which show, and in what order") {
-                actions.navigator.open(DetailKind.Tabs, "")
-            }
-            Setting("Artist page", "Albums, songs, and how many covers in a row") {
-                actions.navigator.open(DetailKind.ArtistLayout, "")
-            }
-            Setting("Widgets", "How the home-screen cover widget looks") {
-                actions.navigator.open(DetailKind.Widgets, "")
-            }
-            SwipeBackSwitch()
+            LayoutSettings(actions)
             SectionTitle("Playback")
             Setting("Translated titles", "A second title beside the song's, from its tags") {
                 actions.navigator.open(DetailKind.Titles, "")
@@ -83,6 +70,28 @@ fun SettingsPage(
             Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
         }
     }
+}
+
+/** Where things are and how they look. */
+@Composable
+private fun LayoutSettings(actions: LibraryActions) {
+    SectionTitle("Layout")
+    Setting("Appearance", "Accent colour, black background, cover art, menus") {
+        actions.navigator.open(DetailKind.Appearance, "")
+    }
+    Setting("Library tabs", "Which show, and in what order") {
+        actions.navigator.open(DetailKind.Tabs, "")
+    }
+    Setting("Artist page", "Albums, songs, and how many covers in a row") {
+        actions.navigator.open(DetailKind.ArtistLayout, "")
+    }
+    Setting("Band logos", "A logo in place of an artist's name, where there is one") {
+        actions.navigator.open(DetailKind.Logos, "")
+    }
+    Setting("Widgets", "How the home-screen cover widget looks") {
+        actions.navigator.open(DetailKind.Widgets, "")
+    }
+    SwipeBackSwitch()
 }
 
 @Composable

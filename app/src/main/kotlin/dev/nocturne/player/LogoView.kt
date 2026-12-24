@@ -69,7 +69,13 @@ private fun rememberLogo(
     val choices = remember(context) { LogoStore(context).load() }
     var logo by remember(artist.key) { mutableStateOf<Logo?>(null) }
     LaunchedEffect(artist.key, LogoShelf.version, musicRoot) {
-        logo = if (choices.show) withContext(Dispatchers.IO) { load(context, artist, musicRoot, choices) } else null
+        if (!choices.show) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            if (choices.save) keepWithMusic(context, artist, musicRoot)
+            logo = load(context, artist, musicRoot, choices)
+            // Looked for online only when there is nothing here.
+            if (logo == null && choices.fetch && fetchLogo(context, artist, choices)) LogoShelf.changed()
+        }
     }
     return logo
 }
