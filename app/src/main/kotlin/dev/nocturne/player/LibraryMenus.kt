@@ -102,6 +102,18 @@ class MenuChoice(
     val run: () -> Unit,
 )
 
+/** The heart, worded for what tapping it will do. */
+fun favoriteChoice(
+    isFavorite: Boolean,
+    run: () -> Unit,
+) = MenuChoice(
+    if (isFavorite) Glyphs.Heart else Glyphs.HeartOutline,
+    if (isFavorite) "Remove from favorites" else "Add to favorites",
+    if (isFavorite) "Unfavorite" else "Favorite",
+    lit = isFavorite,
+    run = run,
+)
+
 class MenuSection(val title: String, val rows: List<MenuChoice>)
 
 class MenuAction(val label: String, val run: () -> Unit)
@@ -187,12 +199,7 @@ private fun TrackMenu(
             MenuChoice(Glyphs.Next, "Play next", "Next") { actions.playNext(listOf(track)) },
             MenuChoice(Glyphs.QueueAdd, "Add to queue", "Queue") { actions.addToQueue(listOf(track)) },
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = listOf(track) },
-            MenuChoice(
-                if (isFavorite) Glyphs.Heart else Glyphs.HeartOutline,
-                if (isFavorite) "Remove from favorites" else "Add to favorites",
-                "Favorite",
-                lit = isFavorite,
-            ) { actions.track.setFavorite(listOf(track), !isFavorite) },
+            favoriteChoice(isFavorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
         )
     val rows =
         listOfNotNull(

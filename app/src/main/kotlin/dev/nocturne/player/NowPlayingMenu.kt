@@ -22,12 +22,7 @@ fun NowPlayingMenu(
     val buttons =
         listOf(
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = listOf(track) },
-            MenuChoice(
-                if (isFavorite) Glyphs.Heart else Glyphs.HeartOutline,
-                if (isFavorite) "Remove from favorites" else "Add to favorites",
-                "Favorite",
-                lit = isFavorite,
-            ) { actions.track.setFavorite(listOf(track), !isFavorite) },
+            favoriteChoice(isFavorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
         )
     val detail = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · ")
     MenuSheet(
