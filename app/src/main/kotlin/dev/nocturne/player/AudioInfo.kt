@@ -26,11 +26,13 @@ fun AudioInfoDialog(
     onDismiss: () -> Unit,
 ) {
     val durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: track.durationMs ?: 0L
+    val resolution = rememberResolution(track)
     val rows =
         listOfNotNull(
             "File" to track.path.substringAfterLast('/'),
             "Folder" to track.folder.removePrefix("/storage/emulated/0/"),
             "Format" to describedFormat(track, audioFormat(player)),
+            resolution?.let { "Bit depth" to "${it.bits}-bit" },
             "Size" to String.format(Locale.getDefault(), "%.1f MB", track.sizeBytes / BYTES_PER_MB),
             if (durationMs > 0) "Average bitrate" to "${track.sizeBytes * BITS / durationMs} kbps" else null,
             "Track gain" to gainAndPeak(track.rgTrackGain, track.rgTrackPeak),

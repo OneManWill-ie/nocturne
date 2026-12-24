@@ -47,6 +47,7 @@ import dev.nocturne.dsp.replayGain
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.tags.Resolution
 import dev.nocturne.playback.shuffleQueue
 
 /** Single artwork-led screen (spec-ui §2). Its vertical drags belong to the sheet. */
@@ -190,8 +191,11 @@ private fun Utilities(
     var asking by remember { mutableStateOf(false) }
     val applied = appliedGainDb(player, byId)
     if (asking && track != null) AudioInfoDialog(track, player, applied) { asking = false }
+    val resolution = rememberResolution(track)
+    val flacLine = LocalAppearance.current.flacLine
+    val length = rememberProgress(player).durationMs
     Text(
-        text = sleepNote() ?: formatInfo(track, rememberProgress(player).durationMs, applied),
+        text = sleepNote() ?: formatInfo(track, length, applied, resolution, flacLine),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -199,17 +203,28 @@ private fun Utilities(
     )
 }
 
-/** "OPUS · 192 kbps · −6.2 dB": the bitrate is the file average, art and tags included. */
-private fun formatInfo(
+/**
+ * "OPUS · 192 kbps · −6.2 dB", or for FLAC "FLAC · 24-bit / 96 kHz". The
+ * bitrate is the file's average, art and tags included.
+ */
+internal fun formatInfo(
     track: TrackEntity?,
     durationMs: Long,
     gainDb: Double?,
+    resolution: Resolution? = null,
+    flacLine: FlacLine = FlacLine.Resolution,
 ): String {
     if (track == null) return ""
     val format = track.path.substringAfterLast('.').uppercase()
-    val bitrate = if (durationMs > 0L) " · ${track.sizeBytes * BITS_PER_BYTE / durationMs} kbps" else ""
-    val gain = if (gainDb != null) " · ${formatDb(gainDb)}" else ""
-    return format + bitrate + gain
+    val bitrate = "${track.sizeBytes * BITS_PER_BYTE / durationMs.coerceAtLeast(1)} kbps".takeIf { durationMs > 0 }
+    val detail =
+        when {
+            resolution == null -> listOf(bitrate)
+            flacLine == FlacLine.Resolution -> listOf(resolution.label)
+            flacLine == FlacLine.Bitrate -> listOf(bitrate)
+            else -> listOf(resolution.label, bitrate)
+        }
+    return (listOf(format) + detail + gainDb?.let(::formatDb)).filterNotNull().joinToString(" · ")
 }
 
 /** What the player is applying to the current song, or null when ReplayGain is off. */
