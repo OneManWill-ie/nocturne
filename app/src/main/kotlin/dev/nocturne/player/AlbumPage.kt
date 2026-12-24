@@ -181,13 +181,16 @@ private fun NumberedRow(
             Text(track.trackNumber?.toString() ?: "-", color = quiet, modifier = Modifier.width(NumberWidth))
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                track.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            MarkedTitle(track.path, track.title) {
+                Text(
+                    track.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = it,
+                )
+            }
             // Only worth a line when it isn't simply the album's artist.
             val artist = displayArtist(track.artist)
             if (artist != albumArtist) {

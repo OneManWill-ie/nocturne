@@ -56,14 +56,15 @@ private fun SongTitle(title: String?) {
     }
     val context = LocalContext.current
     val choices = remember(context) { TitleStore(context).load() }
-    val path = LocalCover.current.takeIf { choices.shown }
-    val shown = titled(title, rememberTitleTags(path, title, choices), choices)
+    val playing = LocalCover.current
+    val shown = titled(title, rememberTitleTags(playing.takeIf { choices.shown }, title, choices), choices)
     val aside = shown.aside
+    val name = @Composable { MarkedTitle(playing, title) { Name(shown.title, large, it) } }
     if (aside == null) {
-        Name(shown.title, large)
+        name()
     } else {
         val grey = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SharedRow({ Name(shown.title, large) }, { Spacer(Modifier.width(AsideGap)) }) { Name(aside, grey) }
+        SharedRow(name, { Spacer(Modifier.width(AsideGap)) }) { Name(aside, grey) }
     }
 }
 

@@ -190,13 +190,16 @@ internal fun SongRow(
             if (selected) PickedMark(Modifier.size(Thumbnail), Corner)
         }
         Column(modifier = Modifier.weight(1f).padding(vertical = Gap).alpha(if (isPlayed) PLAYED_ALPHA else 1f)) {
-            Text(
-                text = track?.title ?: missing,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            MarkedTitle(track?.path, track?.title.orEmpty()) {
+                Text(
+                    text = track?.title ?: missing,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = it,
+                )
+            }
             Text(
                 text = if (track == null) "Not in the library" else displayArtist(track.artist),
                 style = MaterialTheme.typography.bodySmall,

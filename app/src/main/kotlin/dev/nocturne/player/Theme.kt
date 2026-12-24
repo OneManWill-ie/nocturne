@@ -41,7 +41,7 @@ fun CoverAccent(
 @Composable
 fun NocturneTheme(content: @Composable () -> Unit) {
     val appearance = rememberAppearance()
-    CompositionLocalProvider(LocalAppearance provides appearance) {
+    CompositionLocalProvider(LocalAppearance provides appearance, LocalMarks provides rememberMarkChoices()) {
         MaterialTheme(colorScheme = colorsFor(appearance), typography = NocturneType, content = content)
     }
 }

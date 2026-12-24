@@ -39,6 +39,8 @@ private fun MediaRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     selected: Boolean = false,
+    /** The title is a song's, so carries its marks. */
+    song: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     val thumbnailPx = with(LocalDensity.current) { Thumbnail.roundToPx() }
@@ -57,13 +59,16 @@ private fun MediaRow(
             if (selected) PickedMark(Modifier.size(Thumbnail), corner)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            MarkedTitle(artPath.takeIf { song }, title) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = it,
+                )
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -111,6 +116,7 @@ fun TrackRow(
         onClick = taps.onClick,
         onLongClick = taps.onLongClick,
         selected = taps.selected,
+        song = true,
         trailing = { TrackLength(track.durationMs) },
     )
 }

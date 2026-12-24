@@ -53,6 +53,7 @@ fun SettingsPage(
             Setting("Translated titles", "A second title beside the song's, from its tags") {
                 actions.navigator.open(DetailKind.Titles, "")
             }
+            Setting("Title marks", "E, C and I after song titles") { actions.navigator.open(DetailKind.Marks, "") }
             Setting("Stars and buttons", "Star ratings, and the row under the player") {
                 actions.navigator.open(DetailKind.ButtonRow, "")
             }

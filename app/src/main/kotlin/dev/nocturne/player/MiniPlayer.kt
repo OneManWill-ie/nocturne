@@ -78,12 +78,16 @@ private fun Page(
         val artPx = with(LocalDensity.current) { art.roundToPx() }
         AlbumArt(path = track?.path, sizePx = artPx, corner = ArtCorner, modifier = Modifier.size(art))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = track?.title ?: playing?.title.orEmpty(),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val title = track?.title ?: playing?.title.orEmpty()
+            MarkedTitle(track?.path, title) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = it,
+                )
+            }
             Text(
                 text = displayArtist(track?.artist ?: playing?.artist),
                 style = MaterialTheme.typography.bodySmall,
