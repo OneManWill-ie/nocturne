@@ -75,7 +75,10 @@ fun NowPlayingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             TopRow(onClose) { track?.let(onMore) }
-            val lyrics = rememberLyricSettings()
+            val buttons = rememberRowButtons()
+            val saved = rememberLyricSettings()
+            // Without its button there would be no way to put lyrics away.
+            val lyrics = if (NowButton.Lyrics in buttons) saved else saved.copy(shown = false)
             // Edge to edge, so a tilted cover isn't cut off at the page's margins.
             TrackPager(player, nowPlaying, Modifier.weight(1f).bleed(Edge), { pose(coverPose(it)) }) { mediaId ->
                 CoverSquare { square ->
@@ -95,12 +98,12 @@ fun NowPlayingScreen(
             )
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying, byId, albums)
-            if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
-            Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
-                LyricsButton(lyrics, rememberInstrumental(track?.path, lyrics))
-                IconButton(onClick = onShowQueue) { Icon(Glyphs.Queue, contentDescription = "Queue") }
-                SleepButton()
+            if (track != null && LocalAppearance.current.stars) {
+                StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
             }
+            val mode = nowPlaying.repeatMode
+            ButtonRow(buttons) { RowButton(it, player, mode, track, byId, actions, saved, onShowQueue) }
+            InfoLine(player, track, byId)
         }
     }
 }
@@ -177,27 +180,52 @@ private fun SeekBar(player: Player) {
     }
 }
 
-/** Shuffle and repeat, plus the format readout. */
-@Suppress("LongParameterList")
+/** The chosen buttons, spread across. */
 @Composable
-private fun Utilities(
+private fun ButtonRow(
+    buttons: List<NowButton>,
+    button: @Composable (NowButton) -> Unit,
+) {
+    Row(Modifier.widthIn(max = UtilitiesWidth).fillMaxWidth(), Arrangement.SpaceEvenly) {
+        for (one in buttons) button(one)
+    }
+    Spacer(Modifier.height(InfoGap))
+}
+
+@Suppress("LongParameterList") // what any of the buttons needs
+@Composable
+private fun RowButton(
+    button: NowButton,
     player: Player,
     repeatMode: Int,
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
     actions: TrackActions,
-    extra: @Composable () -> Unit,
+    lyrics: LyricSettings,
+    onShowQueue: () -> Unit,
 ) {
-    Row(Modifier.widthIn(max = UtilitiesWidth).fillMaxWidth(), Arrangement.SpaceEvenly) {
+    when (button) {
         // Shuffle here reorders the whole queue around the current track.
-        IconButton(onClick = { player.shuffleQueue(wholeQueue = true) { byId[it.toString()] } }) {
-            Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
-        }
-        RepeatButton(player, repeatMode)
-        if (track != null) FavoriteButton(track, actions.setFavorite)
-        extra()
+        NowButton.Shuffle ->
+            IconButton(onClick = { player.shuffleQueue(wholeQueue = true) { byId[it.toString()] } }) {
+                Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
+            }
+        NowButton.Repeat -> RepeatButton(player, repeatMode)
+        NowButton.Favorite -> if (track != null) FavoriteButton(track, actions.setFavorite)
+        NowButton.Lyrics -> LyricsButton(lyrics, rememberInstrumental(track?.path, lyrics))
+        NowButton.Queue ->
+            IconButton(onClick = onShowQueue) { Icon(Glyphs.Queue, contentDescription = "Queue") }
+        NowButton.Sleep -> SleepButton()
     }
-    Spacer(Modifier.height(InfoGap))
+}
+
+/** The format readout, or the sleep timer while one runs. Tapping it says everything. */
+@Composable
+private fun InfoLine(
+    player: Player,
+    track: TrackEntity?,
+    byId: Map<String, TrackEntity>,
+) {
     var asking by remember { mutableStateOf(false) }
     val applied = appliedGainDb(player, byId)
     if (asking && track != null) AudioInfoDialog(track, player, applied) { asking = false }

@@ -19,6 +19,8 @@ class Reorder(
     private val list: LazyListState,
     private val swap: (from: Int, to: Int) -> Unit,
     private val drop: (from: Int, to: Int) -> Unit,
+    /** Rows above this one are headings: nothing is dragged in among them. */
+    private val first: Int = 0,
 ) {
     /** Current index of the row being dragged. */
     var index by mutableStateOf<Int?>(null)
@@ -49,7 +51,8 @@ class Reorder(
         val centre = dragged.offset + offset + dragged.size / 2
         val target =
             visible.firstOrNull {
-                it.index != dragged.index && centre >= it.offset && centre < it.offset + it.size
+                it.index >= first && it.index != dragged.index &&
+                    centre >= it.offset && centre < it.offset + it.size
             } ?: return
         // Keep the list still when the first visible row is one of the pair.
         list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
@@ -91,8 +94,9 @@ fun rememberReorder(
     list: LazyListState,
     swap: (Int, Int) -> Unit,
     drop: (Int, Int) -> Unit,
+    fixed: Int = 0,
 ): Reorder {
-    val reorder = remember(list, swap, drop) { Reorder(list, swap, drop) }
+    val reorder = remember(list, swap, drop) { Reorder(list, swap, drop, fixed) }
     LaunchedEffect(reorder, reorder.index != null) { reorder.autoScroll() }
     return reorder
 }

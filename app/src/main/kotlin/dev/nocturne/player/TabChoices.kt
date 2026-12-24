@@ -10,24 +10,35 @@ import androidx.compose.runtime.setValue
 data class LibraryTab(val page: LibraryPage, val shown: Boolean)
 
 /**
- * The saved [order] and [hidden] pages, comma-separated names. A page the saved
- * order predates goes in after the one it follows by default, and there is
- * always at least one showing.
+ * The saved [order] and [hidden] pages, comma-separated names. There is always
+ * at least one showing.
  */
 fun arrangeTabs(
     order: String?,
     hidden: String?,
 ): List<LibraryTab> {
-    val saved = order.orEmpty().split(',').mapNotNull { name -> LibraryPage.entries.firstOrNull { it.name == name } }
-    val pages = saved.distinct().toMutableList()
-    for (page in LibraryPage.entries) {
-        if (page in pages) continue
-        val before = LibraryPage.entries.getOrNull(page.ordinal - 1)
-        pages.add(if (before == null) 0 else pages.indexOf(before) + 1, page)
+    val tabs = arrange(LibraryPage.entries, order, hidden).map { (page, shown) -> LibraryTab(page, shown) }
+    return if (tabs.any { it.shown }) tabs else tabs.map { it.copy(shown = true) }
+}
+
+/**
+ * [entries] in the saved [order], each with whether it is shown. One the saved
+ * order predates goes in after the one it follows by default.
+ */
+fun <E : Enum<E>> arrange(
+    entries: List<E>,
+    order: String?,
+    hidden: String?,
+): List<Pair<E, Boolean>> {
+    val saved = order.orEmpty().split(',').mapNotNull { name -> entries.firstOrNull { it.name == name } }
+    val arranged = saved.distinct().toMutableList()
+    for (entry in entries) {
+        if (entry in arranged) continue
+        val before = entries.getOrNull(entry.ordinal - 1)
+        arranged.add(if (before == null) 0 else arranged.indexOf(before) + 1, entry)
     }
     val off = hidden.orEmpty().split(',').toSet()
-    val tabs = pages.map { LibraryTab(it, it.name !in off) }
-    return if (tabs.any { it.shown }) tabs else tabs.map { it.copy(shown = true) }
+    return arranged.map { it to (it.name !in off) }
 }
 
 /** Which library pages have a tab, and in what order. */

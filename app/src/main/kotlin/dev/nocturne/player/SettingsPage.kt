@@ -63,6 +63,9 @@ fun SettingsPage(
             }
             SwipeBackSwitch()
             SectionTitle("Playback")
+            Setting("Stars and buttons", "Star ratings, and the row under the player") {
+                actions.navigator.open(DetailKind.ButtonRow, "")
+            }
             Setting("Now Playing buttons", "How they look, and what holding them does") {
                 actions.navigator.open(DetailKind.NowPlayingButtons, "")
             }

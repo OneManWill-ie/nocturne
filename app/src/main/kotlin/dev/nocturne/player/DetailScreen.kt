@@ -73,6 +73,7 @@ private fun SettingsPageOf(
         DetailKind.ArtistLayout -> ArtistLayoutPage(back)
         DetailKind.Widgets -> WidgetsPage(back)
         DetailKind.NowPlayingButtons -> NowPlayingPage(back)
+        DetailKind.ButtonRow -> ButtonRowPage(back)
         DetailKind.Appearance -> AppearancePage(back)
         DetailKind.History -> HistoryPage(back)
         else -> SettingsPage(state, actions)

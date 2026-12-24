@@ -202,12 +202,15 @@ private fun TrackMenu(
             target.remove?.let { MenuChoice(Glyphs.Remove, "Remove from playlist", run = it) },
         )
     val detail = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · ")
+    val stars = LocalAppearance.current.stars
     val header: @Composable () -> Unit = {
         SheetHeader(track.path, track.title, detail) {
-            StarBar(rating = track.rating, onRate = {
-                actions.track.rate(track, it)
-                dismiss()
-            })
+            if (stars) {
+                StarBar(rating = track.rating, onRate = {
+                    actions.track.rate(track, it)
+                    dismiss()
+                })
+            }
         }
     }
     MenuSheet(dismiss, header, buttons, rows)

@@ -48,7 +48,8 @@ fun TabsPage(
                     } else {
                         Modifier.animateItem()
                     }
-                TabRow(tab, placement, Modifier.reorderHandle(tab.page.name, index, reorder)) {
+                val handle = Modifier.reorderHandle(tab.page.name, index, reorder)
+                TickRow(tab.page.title, tab.shown, placement, handle) {
                     tabs.setShown(tab.page, !tab.shown)
                 }
             }
@@ -56,9 +57,11 @@ fun TabsPage(
     }
 }
 
+/** A thing to tick on or off, with a handle to drag it by. */
 @Composable
-private fun TabRow(
-    tab: LibraryTab,
+fun TickRow(
+    title: String,
+    ticked: Boolean,
     modifier: Modifier,
     handle: Modifier,
     onToggle: () -> Unit,
@@ -67,8 +70,8 @@ private fun TabRow(
         modifier = modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = Side),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = tab.shown, onCheckedChange = null)
-        Text(tab.page.title, modifier = Modifier.weight(1f).padding(start = Side))
+        Checkbox(checked = ticked, onCheckedChange = null)
+        Text(title, modifier = Modifier.weight(1f).padding(start = Side))
         Box(handle.size(HandleTarget), contentAlignment = Alignment.Center) {
             Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -105,7 +105,9 @@ fun SortDialog(
 ) {
     val named = { key: SortKey -> usual?.takeIf { key == SortKey.Name } ?: label(page, key) }
     val order = sorts.of(page)
-    val keys = sortKeys(page)
+    val stars = LocalAppearance.current.stars
+    // Left in while it is the one chosen, so the choice can still be seen.
+    val keys = sortKeys(page).filter { it != SortKey.Rating || stars || it == order.key }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sort ${page.title.lowercase()}") },

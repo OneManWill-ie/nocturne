@@ -107,14 +107,18 @@ private fun rememberCatalog(
 ): Catalog? {
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     val history = rememberPlayHistory()
-    LaunchedEffect(marked, musicRoot, history) {
+    val stars = LocalAppearance.current.stars
+    LaunchedEffect(marked, musicRoot, history, stars) {
         catalog =
             withContext(Dispatchers.Default) {
-                buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder).withPlays(history)
+                val built = buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder)
+                built.copy(smart = built.smart.filter { stars || !it.key.startsWith(RATED) }).withPlays(history)
             }
     }
     return catalog
 }
+
+private const val RATED = "rated:"
 
 /** Whether Now Playing or the queue hides the library, which then leaves Back alone. */
 val LocalCovered = compositionLocalOf { false }

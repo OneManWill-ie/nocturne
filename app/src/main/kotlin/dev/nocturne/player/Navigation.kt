@@ -28,6 +28,7 @@ enum class DetailKind {
     Artists,
     Widgets,
     NowPlayingButtons,
+    ButtonRow,
     Appearance,
     History,
 }

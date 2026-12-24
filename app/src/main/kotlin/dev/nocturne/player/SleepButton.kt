@@ -38,6 +38,18 @@ import dev.nocturne.playback.sleep.SleepTimer
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+/**
+ * The row's buttons as chosen. A running sleep timer brings its button back,
+ * so that it can always be stopped.
+ */
+@Composable
+fun rememberRowButtons(): List<NowButton> {
+    val context = LocalContext.current
+    val chosen = remember(context) { NowButtonChoices(context).shown }
+    val sleep by SleepTimer.running.collectAsState()
+    return if (sleep == null || NowButton.Sleep in chosen) chosen else chosen + NowButton.Sleep
+}
+
 /** The moon on Now Playing; lit, and counting down, while a timer runs. */
 @Composable
 fun SleepButton() {
