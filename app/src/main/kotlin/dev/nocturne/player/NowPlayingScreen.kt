@@ -1,8 +1,10 @@
 package dev.nocturne.player
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -59,6 +60,7 @@ fun NowPlayingScreen(
     onShowQueue: () -> Unit,
     onArtist: (TrackEntity) -> Unit,
     onAlbum: (TrackEntity) -> Unit,
+    onMenu: (TrackEntity) -> Unit,
 ) {
     val track = byId[nowPlaying.mediaId]
     Box(modifier = Modifier.fillMaxSize()) {
@@ -79,7 +81,7 @@ fun NowPlayingScreen(
                         if (shown) {
                             LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
                         } else {
-                            Cover(path, onShowQueue)
+                            Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) }
                         }
                     }
                 }
@@ -90,7 +92,7 @@ fun NowPlayingScreen(
                 onAlbum = { track?.let(onAlbum) },
             )
             SeekBar(player)
-            Transport(player, nowPlaying.isPlaying)
+            Transport(player, nowPlaying.isPlaying, byId)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
             Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
                 LyricsButton(lyrics)
@@ -109,15 +111,18 @@ private fun CoverSquare(content: @Composable (Modifier) -> Unit) {
     }
 }
 
-/** The picture itself; tapping it opens the queue. */
+/** The picture itself; tapping it opens the queue, holding it the song's menu. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Cover(
     path: String?,
     onTap: () -> Unit,
+    onHold: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sidePx = with(LocalDensity.current) { maxWidth.roundToPx() }
-        AlbumArt(path, sidePx, CoverCorner, Modifier.fillMaxSize().clickable(onClick = onTap))
+        val touches = Modifier.fillMaxSize().combinedClickable(onClick = onTap, onLongClick = onHold)
+        AlbumArt(path, sidePx, CoverCorner, touches)
     }
 }
 
@@ -161,7 +166,7 @@ private fun Link(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class) // thumb and track slots
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class) // thumb and track slots; long press
 @Composable
 private fun SeekBar(player: Player) {
     val progress = rememberProgress(player)
@@ -187,38 +192,13 @@ private fun SeekBar(player: Player) {
     )
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val shown = (fraction * progress.durationMs).toLong()
-        Text(formatTime(shown), style = MaterialTheme.typography.labelMedium)
+        // Held, the time gone by takes the song back to its start.
+        Text(
+            formatTime(shown),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { player.seekTo(0) }),
+        )
         Text(formatTime(progress.durationMs), style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable
-private fun Transport(
-    player: Player,
-    isPlaying: Boolean,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Edge),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { player.seekToPrevious() }, modifier = Modifier.size(SkipButton)) {
-            Icon(Glyphs.Previous, contentDescription = "Previous", modifier = Modifier.size(SkipIcon))
-        }
-        FilledIconButton(
-            onClick = { if (isPlaying) player.pause() else player.play() },
-            shape = CircleShape,
-            modifier = Modifier.size(PlayButton),
-        ) {
-            Icon(
-                if (isPlaying) Glyphs.Pause else Glyphs.Play,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                modifier = Modifier.size(SkipIcon),
-            )
-        }
-        IconButton(onClick = { player.seekToNextMediaItem() }, modifier = Modifier.size(SkipButton)) {
-            Icon(Glyphs.Next, contentDescription = "Next", modifier = Modifier.size(SkipIcon))
-        }
     }
 }
 
@@ -243,12 +223,15 @@ private fun Utilities(
         extra()
     }
     Spacer(Modifier.height(InfoGap))
+    var asking by remember { mutableStateOf(false) }
+    val applied = appliedGainDb(player, byId)
+    if (asking && track != null) AudioInfoDialog(track, player, applied) { asking = false }
     Text(
-        text = sleepNote() ?: formatInfo(track, rememberProgress(player).durationMs, appliedGainDb(player, byId)),
+        text = sleepNote() ?: formatInfo(track, rememberProgress(player).durationMs, applied),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(bottom = InfoGap),
+        modifier = Modifier.clickable { asking = true }.padding(bottom = InfoGap),
     )
 }
 
@@ -289,9 +272,6 @@ private fun appliedGainDb(
 private const val BITS_PER_BYTE = 8
 private val Edge = 20.dp
 private val CoverCorner = 16.dp
-private val PlayButton = 72.dp
-private val SkipButton = 56.dp
-private val SkipIcon = 32.dp
 private val InfoGap = 8.dp
 private val Thumb = 14.dp
 private val TrackLine = 4.dp

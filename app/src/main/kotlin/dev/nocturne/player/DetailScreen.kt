@@ -34,6 +34,7 @@ fun DetailScreen(
             DetailKind.LastFm -> LastFmPage(actions.navigator::back)
             DetailKind.Artists -> ArtistsPage(actions.navigator::back)
             DetailKind.Widgets -> WidgetsPage(actions.navigator::back)
+            DetailKind.NowPlayingButtons -> NowPlayingPage(actions.navigator::back)
             else -> GroupPage(destination, state, actions, menus)
         }
     }

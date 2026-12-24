@@ -55,6 +55,9 @@ fun SettingsPage(
                 actions.navigator.open(DetailKind.Widgets, "")
             }
             SectionTitle("Playback")
+            Setting("Now Playing buttons", "What holding Play, Previous and Next does") {
+                actions.navigator.open(DetailKind.NowPlayingButtons, "")
+            }
             Setting("ReplayGain", "Loudness levelling and preamp") {
                 actions.navigator.open(DetailKind.ReplayGain, "")
             }

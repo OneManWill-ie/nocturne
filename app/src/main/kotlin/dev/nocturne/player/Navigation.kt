@@ -23,6 +23,7 @@ enum class DetailKind {
     LastFm,
     Artists,
     Widgets,
+    NowPlayingButtons,
 }
 
 /** A page of its own, held by key so it follows rescans. */

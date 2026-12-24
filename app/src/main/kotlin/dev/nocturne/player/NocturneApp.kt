@@ -176,6 +176,7 @@ private fun PlayerSheets(
                 actions.openAlbum(it)
                 uncover(playerSheet, queueSheet)
             },
+            onMenu = { menus.track(it) },
         )
     }
     // The empty pointerInput stops touches reaching Now Playing underneath.
