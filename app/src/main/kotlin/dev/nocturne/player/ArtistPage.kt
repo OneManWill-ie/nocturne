@@ -242,12 +242,26 @@ private fun PlainHeader(
     onHold: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(Side),
+        modifier =
+            Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(bottom = Side),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val context = LocalContext.current
+        val shade = remember(context) { LogoStore(context).load().shade }
+        val logo = rememberLogo(artist, musicRoot)
+        val wash = logo?.light?.takeIf { shade }?.let { if (it) DarkWash else LightWash }
+        val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
+        val edge = if (isWide()) WideWashEdge else WashEdge
         // One height for both, so nothing shifts when the logo arrives.
-        Box(Modifier.fillMaxWidth().height(PlainLogoHeight), Alignment.Center) {
-            ArtistTitle(artist, musicRoot, PlainLogoHeight, Alignment.Center) {
+        Box(
+            // Right across the screen; only the logo keeps the margins.
+            Modifier.fillMaxWidth().background(washBehind(wash)).padding(Side, edge).height(tall),
+            Alignment.Center,
+        ) {
+            if (logo != null) {
+                // Over its own wash a dark logo needs no whitening.
+                LogoImage(logo, artist.name, Modifier.height(tall), Alignment.Center, plain = wash != null)
+            } else {
                 Text(
                     artist.name,
                     style = MaterialTheme.typography.displaySmall,
@@ -261,9 +275,15 @@ private fun PlainHeader(
             totals(artist, albumCount),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Side),
         )
     }
+}
+
+/** Fades in from above and out below, so it has no edges. */
+private fun washBehind(wash: Color?): Brush {
+    val clear = (wash ?: Color.Black).copy(alpha = 0f)
+    val solid = wash ?: clear
+    return Brush.verticalGradient(0f to clear, WASH_FULL to solid, 1f - WASH_FULL to solid, 1f to clear)
 }
 
 private fun totals(
@@ -271,6 +291,12 @@ private fun totals(
     albumCount: Int,
 ): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
 
+private const val WASH_FULL = 0.22f
+private val WashEdge = 24.dp
+private val WideLogoHeight = 80.dp
+private val WideWashEdge = 8.dp
+private val DarkWash = Color.Black.copy(alpha = 0.6f)
+private val LightWash = Color.White.copy(alpha = 0.7f)
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080

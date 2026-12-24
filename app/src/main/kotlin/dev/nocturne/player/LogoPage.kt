@@ -39,6 +39,12 @@ fun LogoPage(onBack: () -> Unit) {
         )
         if (choices.show) {
             SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
+            SettingSwitch("Shade behind the logo", choices.shade) { save(choices.copy(shade = it)) }
+            SettingNote(
+                "On an artist page without the cover picture: dark behind a light logo, light behind a dark " +
+                    "one, which then keeps its own colour.",
+                Modifier.padding(SettingSide, 0.dp),
+            )
             LogoOnline(choices, save)
         }
     }

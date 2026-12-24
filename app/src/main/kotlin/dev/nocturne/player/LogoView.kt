@@ -31,8 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** A logo ready to draw; [whiten] if it is too dark to see as it is. */
-class Logo(val image: ImageBitmap, val whiten: Boolean)
+/**
+ * A logo ready to draw; [whiten] if it is too dark to see as it is. [light]
+ * says which way its drawing leans, null for a picture with its own background.
+ */
+class Logo(val image: ImageBitmap, val whiten: Boolean, val light: Boolean?)
 
 /**
  * The artist's logo where there is one and logos are on, and otherwise [name],
@@ -50,19 +53,31 @@ fun ArtistTitle(
     if (logo == null) {
         name()
     } else {
-        Image(
-            bitmap = logo.image,
-            contentDescription = artist.name,
-            contentScale = ContentScale.Fit,
-            alignment = alignment,
-            colorFilter = if (logo.whiten) ColorFilter.tint(Color.White) else null,
-            modifier = Modifier.height(height).fillMaxWidth(),
-        )
+        LogoImage(logo, artist.name, Modifier.height(height), alignment)
     }
 }
 
+/** [plain] draws it in its own colours, however dark. */
 @Composable
-private fun rememberLogo(
+fun LogoImage(
+    logo: Logo,
+    artist: String,
+    modifier: Modifier,
+    alignment: Alignment,
+    plain: Boolean = false,
+) {
+    Image(
+        bitmap = logo.image,
+        contentDescription = artist,
+        contentScale = ContentScale.Fit,
+        alignment = alignment,
+        colorFilter = if (logo.whiten && !plain) ColorFilter.tint(Color.White) else null,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+fun rememberLogo(
     artist: TrackGroup,
     musicRoot: String,
 ): Logo? {
@@ -89,7 +104,8 @@ private fun load(
 ): Logo? {
     val file = LogoShelf.find(context, artist.name, artist.tracks.map { it.path }, musicRoot)
     val bitmap = file?.let(::decoded) ?: return null
-    return Logo(bitmap.asImageBitmap(), choices.lighten && darkOnClear(samples(bitmap)))
+    val pixels = samples(bitmap)
+    return Logo(bitmap.asImageBitmap(), choices.lighten && darkOnClear(pixels), lightOnClear(pixels))
 }
 
 /** No larger than a screen is wide. */
@@ -108,24 +124,6 @@ private fun samples(bitmap: Bitmap): IntArray =
         val y = (it / SAMPLES) * bitmap.height / SAMPLES
         bitmap.getPixel(x, y)
     }
-
-/**
- * Whether the pixels (ARGB) are a dark drawing on a clear background. A picture
- * with its own background is left alone, however dark.
- */
-fun darkOnClear(pixels: IntArray): Boolean {
-    val solid = pixels.filter { (it ushr ALPHA) > HALF }
-    if (solid.isEmpty() || solid.size > pixels.size * MOSTLY_SOLID) return false
-    val light = solid.sumOf(::brightness)
-    return light / solid.size < DARK
-}
-
-/** How light a colour looks, out of 255. */
-private fun brightness(argb: Int): Double {
-    val red = (argb shr RED_AT) and BYTE
-    val green = (argb shr GREEN_AT) and BYTE
-    return RED * red + GREEN * green + BLUE * (argb and BYTE)
-}
 
 /** Fetches the chosen picture whenever a menu asks for one. */
 @Composable
@@ -146,13 +144,3 @@ fun LogoPicker(menus: Menus) {
 
 private const val WIDEST = 1000
 private const val SAMPLES = 48
-private const val ALPHA = 24
-private const val RED_AT = 16
-private const val GREEN_AT = 8
-private const val BYTE = 0xff
-private const val HALF = 0x80
-private const val MOSTLY_SOLID = 0.9
-private const val RED = 0.299
-private const val GREEN = 0.587
-private const val BLUE = 0.114
-private const val DARK = 70.0

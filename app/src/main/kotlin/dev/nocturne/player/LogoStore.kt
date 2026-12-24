@@ -8,6 +8,8 @@ data class LogoChoices(
     val show: Boolean = true,
     /** A black logo is drawn white, so it can be seen on the dark background. */
     val lighten: Boolean = true,
+    /** On an artist page with no cover picture, a light or dark wash behind the logo to set it off. */
+    val shade: Boolean = true,
     val fetch: Boolean = false,
     /** Keep a copy of a fetched logo among the music. */
     val save: Boolean = false,
@@ -23,6 +25,7 @@ class LogoStore(private val preferences: SharedPreferences) {
         return LogoChoices(
             show = preferences.getBoolean(SHOW, usual.show),
             lighten = preferences.getBoolean(LIGHTEN, usual.lighten),
+            shade = preferences.getBoolean(SHADE, usual.shade),
             fetch = preferences.getBoolean(FETCH, usual.fetch),
             save = preferences.getBoolean(SAVE, usual.save),
             audioDbKey = preferences.getString(KEY, null) ?: usual.audioDbKey,
@@ -33,6 +36,7 @@ class LogoStore(private val preferences: SharedPreferences) {
         preferences.edit()
             .putBoolean(SHOW, choices.show)
             .putBoolean(LIGHTEN, choices.lighten)
+            .putBoolean(SHADE, choices.shade)
             .putBoolean(FETCH, choices.fetch)
             .putBoolean(SAVE, choices.save)
             .putString(KEY, choices.audioDbKey.trim())
@@ -42,6 +46,7 @@ class LogoStore(private val preferences: SharedPreferences) {
     private companion object {
         const val SHOW = "show"
         const val LIGHTEN = "lighten"
+        const val SHADE = "shade"
         const val FETCH = "fetch"
         const val SAVE = "save"
         const val KEY = "audiodb_key"

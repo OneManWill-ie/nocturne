@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,5 +28,15 @@ class LogoColourTest {
     fun aPictureWithItsOwnBackgroundIsLeftAlone() {
         assertFalse(darkOnClear(IntArray(100) { black }))
         assertFalse(darkOnClear(IntArray(100) { clear }))
+    }
+
+    @Test
+    fun aDrawingIsShadedAgainstWhicheverWayItLeans() {
+        assertEquals(false, lightOnClear(mostlyClear(black)))
+        assertEquals(true, lightOnClear(mostlyClear(white)))
+        assertEquals(false, lightOnClear(mostlyClear(red)))
+        // A picture with its own background needs nothing behind it.
+        assertEquals(null, lightOnClear(IntArray(100) { black }))
+        assertEquals(null, lightOnClear(IntArray(100) { clear }))
     }
 }
