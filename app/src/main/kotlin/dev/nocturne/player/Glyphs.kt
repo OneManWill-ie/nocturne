@@ -52,6 +52,7 @@ object Glyphs {
         )
     val Lyrics =
         glyph("M3,5 H21 V7 H3 Z M3,9.5 H15 V11.5 H3 Z M3,14 H21 V16 H3 Z M3,18.5 H12 V20.5 H3 Z")
+    val Moon = glyph("M12,3 C7,3.5 3.5,7.5 3.5,12 C3.5,17 7.5,21 12.5,21 C16.5,21 19.5,18.5 20.8,15 C13,17 8,11 12,3 Z")
     val Plus = glyph("M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z")
     val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
     val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")

@@ -92,7 +92,10 @@ fun NowPlayingScreen(
             SeekBar(player)
             Transport(player, nowPlaying.isPlaying)
             if (track != null) StarBar(rating = track.rating, onRate = { actions.rate(track, it) })
-            Utilities(player, nowPlaying.repeatMode, track, byId, actions) { LyricsButton(lyrics) }
+            Utilities(player, nowPlaying.repeatMode, track, byId, actions) {
+                LyricsButton(lyrics)
+                SleepButton()
+            }
         }
     }
 }
@@ -241,7 +244,7 @@ private fun Utilities(
     }
     Spacer(Modifier.height(InfoGap))
     Text(
-        text = formatInfo(track, rememberProgress(player).durationMs, appliedGainDb(player, byId)),
+        text = sleepNote() ?: formatInfo(track, rememberProgress(player).durationMs, appliedGainDb(player, byId)),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
