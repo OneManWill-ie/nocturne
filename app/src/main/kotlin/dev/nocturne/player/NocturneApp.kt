@@ -119,7 +119,7 @@ private fun rememberCatalog(
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     val history = rememberPlayHistory()
     val stars = LocalAppearance.current.stars
-    LaunchedEffect(marked, musicRoot, history, stars) {
+    LaunchedEffect(marked, musicRoot, history, stars, SortWords.ignored) {
         catalog =
             withContext(Dispatchers.Default) {
                 val built = buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder)

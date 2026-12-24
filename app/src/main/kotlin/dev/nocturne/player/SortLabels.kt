@@ -54,7 +54,11 @@ fun groupLabel(
  * Folders run by their whole path, so one inside another is marked by the outer
  * one's letter, which its detail ("Artist · 12 songs") starts with.
  */
-fun folderLabel(group: TrackGroup): String = sectionLetter(if (" · " in group.detail) group.detail else group.name)
+fun folderLabel(group: TrackGroup): String {
+    val path = if (" · " in group.detail) group.detail else group.name
+    val first = path.firstOrNull { !it.isWhitespace() } ?: return "#"
+    return if (first.isLetter()) first.uppercase() else "#"
+}
 
 /** When the newest of a group's songs arrived. */
 fun addedLabel(group: TrackGroup): String = monthOf(group.tracks.maxOfOrNull { it.lastModifiedMs } ?: 0L)

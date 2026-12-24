@@ -2,6 +2,7 @@ package dev.nocturne.player
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -34,6 +35,7 @@ class ScanNotifier(private val context: Context) {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(log))
                 .setOnlyAlertOnce(true)
                 .setOngoing(status.running)
+                .setContentIntent(opening())
         if (status.running) {
             builder.setContentText("${status.done} of ${status.total}")
             builder.setProgress(status.total, status.done, status.total == 0)
@@ -43,8 +45,15 @@ class ScanNotifier(private val context: Context) {
         manager.notify(ID, builder.build())
     }
 
+    /** Back to the app as it was left. A request code of its own keeps it apart from the player's. */
+    private fun opening(): PendingIntent? {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        return PendingIntent.getActivity(context, OPEN_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE)
+    }
+
     private companion object {
         const val CHANNEL = "scan"
         const val ID = 7001
+        const val OPEN_REQUEST = 1
     }
 }

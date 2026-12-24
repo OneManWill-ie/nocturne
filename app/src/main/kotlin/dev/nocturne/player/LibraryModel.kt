@@ -4,6 +4,7 @@ package dev.nocturne.player
 
 import androidx.media3.session.MediaController
 import dev.nocturne.library.browse.Catalog
+import dev.nocturne.library.browse.NameOrder
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.browse.count
@@ -128,6 +129,6 @@ class TrackActions(
 
 /** The fast-scroll bubble: the first letter, or '#' for anything else. */
 fun sectionLetter(title: String): String {
-    val first = title.firstOrNull { !it.isWhitespace() } ?: return "#"
+    val first = NameOrder.filed(title).firstOrNull { !it.isWhitespace() } ?: return "#"
     return if (first.isLetter()) first.uppercase() else "#"
 }

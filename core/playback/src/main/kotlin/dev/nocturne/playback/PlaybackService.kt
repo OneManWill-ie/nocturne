@@ -19,6 +19,7 @@ import dev.nocturne.playback.queue.QueueRepository
 import dev.nocturne.playback.queue.RoomQueueStore
 import dev.nocturne.playback.sleep.SleepDriver
 import dev.nocturne.playback.widget.WidgetUpdater
+import dev.nocturne.playback.widget.openApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +55,10 @@ class PlaybackService : MediaLibraryService() {
                 .setHandleAudioBecomingNoisy(true)
                 .build()
         val callback = LibraryCallback(this, libraryScope, CarLibraries.create?.invoke(applicationContext))
-        mediaSession = MediaLibrarySession.Builder(this, player, callback).build()
+        val session = MediaLibrarySession.Builder(this, player, callback)
+        // Without this a tap on the player's notification does nothing.
+        openApp(this)?.let(session::setSessionActivity)
+        mediaSession = session.build()
 
         val artists = ArtistSeparators(this).also { it.applyMark() }
         val dao = LibraryDatabase.getInstance(this).dao()

@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import dev.nocturne.library.browse.NameOrder
 import dev.nocturne.library.browse.SortKey
 import dev.nocturne.library.browse.SortOrder
 import dev.nocturne.library.browse.sortTracks
@@ -48,7 +49,7 @@ fun pageSorted(
 ): List<TrackEntity> {
     val key = sort.key ?: return if (sort.reversed) tracks.asReversed() else tracks
     // Sorting expects titles in order, which is also how level songs then fall.
-    return sortTracks(tracks.sortedBy { it.title.lowercase() }, SortOrder(key, sort.reversed))
+    return sortTracks(tracks.sortedBy { NameOrder.filed(it.title).lowercase() }, SortOrder(key, sort.reversed))
 }
 
 /** What the scroll bubble says for [track]; nothing where the order has no letters or numbers to it. */

@@ -7,6 +7,7 @@ import dev.nocturne.playback.car.CarLibraries
 class NocturneApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        SortWords.load(this)
         CarLibraries.create = ::AppCarLibrary
     }
 }

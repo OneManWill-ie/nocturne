@@ -20,7 +20,7 @@ fun orderAlbums(
     byName: Boolean,
     descending: Boolean,
 ): List<TrackGroup> {
-    val named = albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    val named = albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { NameOrder.filed(it.name) })
     if (byName) return if (descending) named.reversed() else named
     val years: Comparator<Int> = if (descending) reverseOrder() else naturalOrder()
     return named.sortedWith(compareBy(nullsLast(years), ::albumYear))

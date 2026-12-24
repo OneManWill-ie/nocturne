@@ -3,7 +3,7 @@ package dev.nocturne.library.browse
 import dev.nocturne.library.db.TrackEntity
 
 private val byYearThenAlbum =
-    compareBy<TrackEntity>({ it.year }, { it.album?.lowercase() })
+    compareBy<TrackEntity>({ it.year }, { it.album?.let { name -> NameOrder.filed(name).lowercase() } })
         .thenBy { it.discNumber ?: 1 }
         .thenBy { it.trackNumber ?: Int.MAX_VALUE }
 

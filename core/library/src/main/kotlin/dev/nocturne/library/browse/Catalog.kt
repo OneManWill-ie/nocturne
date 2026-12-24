@@ -35,7 +35,8 @@ data class Catalog(
     }
 }
 
-private val byName = String.CASE_INSENSITIVE_ORDER
+private val byName =
+    Comparator<String> { a, b -> String.CASE_INSENSITIVE_ORDER.compare(NameOrder.filed(a), NameOrder.filed(b)) }
 private val albumOrder =
     compareBy<TrackEntity>({ it.discNumber ?: 1 }, { it.trackNumber ?: Int.MAX_VALUE })
         .thenBy(byName) { it.title }
@@ -50,23 +51,25 @@ fun buildCatalog(
     musicRoot: String,
     favoriteOrder: List<TrackEntity>? = null,
 ): Catalog {
-    val albums = albumsOf(tracks)
+    // Title order comes from the database, which knows nothing of passing over words.
+    val songs = if (NameOrder.skipped.isNotEmpty()) tracks.sortedWith(compareBy(byName) { it.title }) else tracks
+    val albums = albumsOf(songs)
     val albumLabels = albums.associate { it.key to it.detail }
     return Catalog(
-        tracks = tracks,
-        favorites = favorites(tracks, favoriteOrder),
+        tracks = songs,
+        favorites = favorites(songs, favoriteOrder),
         albums = albums,
         recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
-        artists = tagGroups(tracks) { tagValues(it.artist) },
-        genres = tagGroups(tracks) { tagValues(it.genre) },
-        albumArtists = tagGroups(tracks) { albumArtistsOf(it, albumLabels) },
-        folders = foldersOf(tracks, musicRoot),
-        years = yearGroups(tracks),
-        decades = decadeGroups(tracks),
+        artists = tagGroups(songs) { tagValues(it.artist) },
+        genres = tagGroups(songs) { tagValues(it.genre) },
+        albumArtists = tagGroups(songs) { albumArtistsOf(it, albumLabels) },
+        folders = foldersOf(songs, musicRoot),
+        years = yearGroups(songs),
+        decades = decadeGroups(songs),
         smart =
             listOfNotNull(
-                ratedGroup("Top rated", tracks.filter { it.rating >= 2 }.sortedByDescending { it.rating }),
-                ratedGroup("Low rated", tracks.filter { it.rating == 1 }),
+                ratedGroup("Top rated", songs.filter { it.rating >= 2 }.sortedByDescending { it.rating }),
+                ratedGroup("Low rated", songs.filter { it.rating == 1 }),
             ),
     )
 }

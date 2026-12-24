@@ -114,7 +114,9 @@ class MainActivity : ComponentActivity() {
             asked = intent.getStringExtra(SearchManager.QUERY).orEmpty()
             controllerState.value?.let(playAsked)
         }
-        if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) playerRequests.intValue++
+        val preferences = getSharedPreferences("library", MODE_PRIVATE)
+        val toPlayer = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
+        if (toPlayer && preferences.getBoolean(TAP_OPENS_PLAYER, true)) playerRequests.intValue++
     }
 
     override fun onResume() {

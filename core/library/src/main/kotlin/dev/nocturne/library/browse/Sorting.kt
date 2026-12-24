@@ -58,7 +58,7 @@ private val descendingFirst = setOf(SortKey.Added, SortKey.Rating, SortKey.Songs
 private val inAlbum =
     compareBy<TrackEntity>({ it.discNumber ?: 1 }, { it.trackNumber ?: Int.MAX_VALUE })
 
-private fun albumOf(track: TrackEntity): String? = track.album?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
+private fun albumOf(track: TrackEntity): String? = track.album?.trim()?.takeIf(String::isNotEmpty)?.let(NameOrder::key)
 
 /** [tracks] arrive in title order; equal songs stay in it. */
 fun sortTracks(
@@ -86,8 +86,8 @@ private fun trackComparator(
 ): Comparator<TrackEntity> {
     val down = descends(key, reversed)
     return when (key) {
-        SortKey.Name, SortKey.Songs -> comparing(down) { it.title.lowercase() }
-        SortKey.Artist -> comparing(down) { tagValues(it.artist).firstOrNull()?.lowercase() }
+        SortKey.Name, SortKey.Songs -> comparing(down) { NameOrder.key(it.title) }
+        SortKey.Artist -> comparing(down) { tagValues(it.artist).firstOrNull()?.let(NameOrder::key) }
         SortKey.Album -> comparing(down, ::albumOf)
         SortKey.Added -> comparing(down) { it.lastModifiedMs }
         SortKey.Year -> comparing(down) { it.year }
@@ -114,12 +114,12 @@ private fun groupComparator(
 ): Comparator<TrackGroup> {
     val down = descends(key, reversed)
     return when (key) {
-        SortKey.Artist -> comparing(down) { it.detail.lowercase() }
+        SortKey.Artist -> comparing(down) { NameOrder.key(it.detail) }
         SortKey.Added -> comparing(down) { group -> group.tracks.maxOfOrNull { it.lastModifiedMs } }
         SortKey.Year -> comparing(down) { albumYear(it) }
         SortKey.Songs -> comparing(down) { it.tracks.size }
         SortKey.Length -> comparing(down, ::groupLength)
-        else -> comparing(down) { it.name.lowercase() }
+        else -> comparing(down) { NameOrder.key(it.name) }
     }
 }
 

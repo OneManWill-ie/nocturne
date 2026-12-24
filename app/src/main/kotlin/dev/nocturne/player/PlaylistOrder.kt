@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import dev.nocturne.library.browse.NameOrder
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
 
@@ -14,7 +15,7 @@ fun ordered(
     playlists: List<TrackGroup>,
     order: PlaylistOrder,
 ): List<TrackGroup> {
-    val byName = playlists.sortedBy { it.name.lowercase() }
+    val byName = playlists.sortedBy { NameOrder.filed(it.name).lowercase() }
     return when (order) {
         PlaylistOrder.Name -> byName
         PlaylistOrder.NameReversed -> byName.asReversed()

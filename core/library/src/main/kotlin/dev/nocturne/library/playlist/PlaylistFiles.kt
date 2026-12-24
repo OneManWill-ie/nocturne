@@ -1,5 +1,6 @@
 package dev.nocturne.library.playlist
 
+import dev.nocturne.library.browse.NameOrder
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -31,7 +32,7 @@ object PlaylistFiles {
             }
         }
         if (found.isEmpty()) walk(root, found)
-        return found.sortedBy { it.fileName.toString().lowercase() }
+        return found.sortedBy { NameOrder.filed(it.fileName.toString()).lowercase() }
     }
 
     private fun childrenOf(dir: Path): List<Path> =
