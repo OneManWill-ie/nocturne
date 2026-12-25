@@ -80,6 +80,7 @@ private fun SettingsPageOf(
         DetailKind.Widgets -> WidgetsPage(back)
         DetailKind.Appearance -> AppearancePage(back)
         DetailKind.Backup -> BackupPage(state.musicRoot, back)
+        DetailKind.Opening -> LandingPage(back)
         in PlayerPages -> PlayerPageOf(kind, back)
         else -> SettingsPage(state, actions)
     }

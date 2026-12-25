@@ -15,7 +15,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -31,7 +30,6 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.scan.isInside
 import dev.nocturne.playback.PlaybackService
 import dev.nocturne.playback.keepInQueue
-import dev.nocturne.playback.widget.EXTRA_OPEN_PLAYER
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -51,13 +49,13 @@ class MainActivity : ComponentActivity() {
     private val playAsked: (MediaController) -> Unit = { player ->
         asked?.let {
             player.playSpoken(it)
-            playerRequests.intValue++
+            openRequest.value = openRequest.value.next(Landing.NowPlaying)
         }
         asked = null
     }
 
-    // Goes up each time a widget opens the app, to bring up Now Playing.
-    private val playerRequests = mutableIntStateOf(0)
+    // Changes when something outside asks for a page.
+    private val openRequest = mutableStateOf(OpenRequest())
     private val dao get() = LibraryDatabase.getInstance(applicationContext).dao()
     private val preferences get() = getSharedPreferences("library", MODE_PRIVATE)
     private val keeper: LibraryKeeper = LibraryKeeper(this, ::onFolderChanged)
@@ -74,7 +72,7 @@ class MainActivity : ComponentActivity() {
                     // Null until the database has answered, so "no music" never flashes up.
                     val tracks = tracksState.value ?: return@Surface
                     NocturneApp(
-                        openPlayer = playerRequests.intValue,
+                        opening = openRequest.value,
                         controller = controllerState.value,
                         tracks = tracks,
                         library =
@@ -114,9 +112,7 @@ class MainActivity : ComponentActivity() {
             asked = intent.getStringExtra(SearchManager.QUERY).orEmpty()
             controllerState.value?.let(playAsked)
         }
-        val preferences = getSharedPreferences("library", MODE_PRIVATE)
-        val toPlayer = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
-        if (toPlayer && preferences.getBoolean(TAP_OPENS_PLAYER, true)) playerRequests.intValue++
+        LandingStore(this).asked(intent)?.let { openRequest.value = openRequest.value.next(it) }
     }
 
     override fun onResume() {

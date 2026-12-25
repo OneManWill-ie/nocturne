@@ -110,7 +110,9 @@ private fun LayoutSettings(actions: LibraryActions) {
             actions.playlists.reload()
         }
     }
-    PreferenceSwitch("Open Now Playing from the notification and widget", TAP_OPENS_PLAYER, usual = true)
+    Setting("Notification and widgets", "Where tapping them takes you") {
+        actions.navigator.open(DetailKind.Opening, "")
+    }
     PreferenceSwitch("Swipe right to go back from a page", SWIPE_BACK)
     PreferenceSwitch("Swipe a song sideways to remove it from a playlist", SWIPE_REMOVE)
 }
@@ -119,19 +121,15 @@ private fun LayoutSettings(actions: LibraryActions) {
 private fun PreferenceSwitch(
     title: String,
     key: String,
-    usual: Boolean = false,
 ) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    var on by remember { mutableStateOf(preferences.getBoolean(key, usual)) }
+    var on by remember { mutableStateOf(preferences.getBoolean(key, false)) }
     SettingSwitch(title, on) {
         on = it
         preferences.edit().putBoolean(key, it).apply()
     }
 }
-
-/** Whether coming in from the notification or the widget brings Now Playing up. */
-const val TAP_OPENS_PLAYER = "tap_opens_player"
 
 /** The path without the part every phone shares. */
 private fun folderName(path: String): String = path.removePrefix("/storage/emulated/0").trim('/').ifEmpty { "All" }

@@ -48,6 +48,8 @@ class ScanNotifier(private val context: Context) {
     /** Back to the app as it was left. A request code of its own keeps it apart from the player's. */
     private fun opening(): PendingIntent? {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        // As a launcher would, so the app comes forward just as it was left.
+        intent.setPackage(null)
         return PendingIntent.getActivity(context, OPEN_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 

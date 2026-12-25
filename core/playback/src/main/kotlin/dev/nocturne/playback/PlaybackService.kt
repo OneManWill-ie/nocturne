@@ -21,6 +21,7 @@ import dev.nocturne.playback.lastfm.Scrobbler
 import dev.nocturne.playback.queue.QueueRepository
 import dev.nocturne.playback.queue.RoomQueueStore
 import dev.nocturne.playback.sleep.SleepDriver
+import dev.nocturne.playback.widget.FROM_NOTIFICATION
 import dev.nocturne.playback.widget.WidgetUpdater
 import dev.nocturne.playback.widget.openApp
 import kotlinx.coroutines.CoroutineScope
@@ -70,7 +71,7 @@ class PlaybackService : MediaLibraryService() {
         val callback = LibraryCallback(this, libraryScope, car, button)
         val session = MediaLibrarySession.Builder(this, outward, callback)
         // Without this a tap on the player's notification does nothing.
-        openApp(this)?.let(session::setSessionActivity)
+        openApp(this, FROM_NOTIFICATION)?.let(session::setSessionActivity)
         session.setBitmapLoader(SessionArt(this).also { art = it })
         mediaSession = session.build()
 

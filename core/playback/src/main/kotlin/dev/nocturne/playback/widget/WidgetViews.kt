@@ -68,7 +68,7 @@ private fun artViews(
             setImageViewResource(id, playIcon(state))
             setOnClickPendingIntent(id, control(context, WidgetControls.PLAY_PAUSE))
         }
-        openApp(context)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
+        openApp(context, FROM_WIDGET)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
     }
 
 private fun playIcon(state: WidgetState): Int = if (state.playing) R.drawable.widget_pause else R.drawable.widget_play
@@ -133,5 +133,5 @@ private fun common(
         setOnClickPendingIntent(R.id.widget_previous, control(context, WidgetControls.PREVIOUS))
         setOnClickPendingIntent(R.id.widget_play, control(context, WidgetControls.PLAY_PAUSE))
         setOnClickPendingIntent(R.id.widget_next, control(context, WidgetControls.NEXT))
-        openApp(context)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
+        openApp(context, FROM_WIDGET)?.let { setOnClickPendingIntent(R.id.widget_root, it) }
     }

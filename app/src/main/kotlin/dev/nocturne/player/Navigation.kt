@@ -31,6 +31,7 @@ enum class DetailKind {
     ButtonRow,
     SleepFade,
     Playback,
+    Opening,
     Backup,
     Titles,
     Marks,
@@ -71,6 +72,11 @@ class Navigator(opened: List<Destination> = emptyList()) {
 
     fun back() {
         stack.removeLastOrNull()
+    }
+
+    /** Back to the library itself, with every page closed. */
+    fun home() {
+        stack.clear()
     }
 }
 

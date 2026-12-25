@@ -37,14 +37,14 @@ fun NocturneApp(
     controller: MediaController?,
     tracks: List<TrackEntity>,
     library: AppLibrary,
-    openPlayer: Int,
+    opening: OpenRequest,
 ) {
     val nowPlaying = rememberNowPlaying(controller)
     val playerSheet = rememberSheetState()
     val queueSheet = rememberSheetState()
-    ShowPlayerOnRequest(openPlayer, playerSheet, queueSheet)
     val player = controller?.takeIf { nowPlaying.hasQueue }
     val navigator = rememberNavigator()
+    ShowPageOnRequest(opening, navigator, playerSheet, queueSheet)
     val context = LocalContext.current.applicationContext
     val menus = remember { Menus() }
     val selection = remember { Selection() }
@@ -233,17 +233,30 @@ private fun uncover(
     queueSheet.show(false)
 }
 
-/** A widget was tapped: bring up what's playing, over whatever was there. */
+/** The notification or a widget was tapped, and a page is set for it: go there. */
 @Composable
-private fun ShowPlayerOnRequest(
-    request: Int,
+private fun ShowPageOnRequest(
+    request: OpenRequest,
+    navigator: Navigator,
     player: SheetState,
     queue: SheetState,
 ) {
     LaunchedEffect(request) {
-        if (request > 0) {
-            queue.show(false)
-            player.show(true)
+        if (request.number == 0) return@LaunchedEffect
+        when (request.page) {
+            Landing.LeftOff -> Unit
+            Landing.NowPlaying -> {
+                queue.show(false)
+                player.show(true)
+            }
+            Landing.Queue -> {
+                player.show(true)
+                queue.show(true)
+            }
+            Landing.Library -> {
+                navigator.home()
+                uncover(player, queue)
+            }
         }
     }
 }
