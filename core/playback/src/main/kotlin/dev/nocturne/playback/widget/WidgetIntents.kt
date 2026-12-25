@@ -13,6 +13,8 @@ internal fun control(
     action: String,
 ): PendingIntent {
     val intent = Intent(context, WidgetControls::class.java).setAction(action)
+    // Someone is waiting on it: not to be queued behind background broadcasts.
+    intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
 }
 

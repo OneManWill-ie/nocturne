@@ -6,19 +6,18 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /** Keeps the widgets in step with [player]: pushed on each change, never polled. */
 class WidgetUpdater(
     context: Context,
     private val player: Player,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) : Player.Listener {
     private val context = context.applicationContext
     private val store = WidgetStore(context)
 
-    // One drawing at a time, in order, so a quick skip can't leave the older song up.
-    private val drawing = Dispatchers.IO.limitedParallelism(1)
+    // One drawing at a time, and only of the newest state, so quick skips don't queue up.
+    private val drawing = Latest<WidgetState>(CoroutineScope(scope.coroutineContext + Dispatchers.IO), ::draw)
 
     private var coverPath: String? = null
     private var cover: Bitmap? = null
@@ -35,13 +34,14 @@ class WidgetUpdater(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_TIMELINE_CHANGED,
             )
-        if (relevant) push(current())
+        if (relevant) drawing.offer(current())
     }
 
     /** The player is going: what it was on stays, shown as stopped. */
     fun stop() {
         player.removeListener(this)
-        if (player.mediaItemCount > 0) push(current().copy(playing = false))
+        if (player.mediaItemCount > 0) drawing.offer(current().copy(playing = false))
+        drawing.close()
     }
 
     private fun current(): WidgetState {
@@ -55,17 +55,14 @@ class WidgetUpdater(
         )
     }
 
-    private fun push(state: WidgetState) {
-        scope.launch(drawing) {
-            store.save(state)
-            if (hasWidgets(context)) {
-                // Play and pause redraw often; the cover is only read when the song changes.
-                if (state.path != coverPath) {
-                    cover = widgetCover(state.path)
-                    coverPath = state.path
-                }
-                showOnWidgets(context, state, cover)
-            }
+    private fun draw(state: WidgetState) {
+        store.save(state)
+        if (!hasWidgets(context)) return
+        // Play and pause redraw often; the cover is only read when the song changes.
+        if (state.path != coverPath) {
+            cover = widgetCover(state.path)
+            coverPath = state.path
         }
+        showOnWidgets(context, state, cover)
     }
 }
