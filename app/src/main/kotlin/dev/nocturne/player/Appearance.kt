@@ -61,6 +61,8 @@ data class Appearance(
     val queueBars: Boolean = true,
     /** The queue's row for that song fills as it plays. */
     val queueFill: Boolean = true,
+    /** That fill runs from the top of the row down, not from left to right. */
+    val queueFillDown: Boolean = false,
     /** Whether songs can be given stars at all. */
     val stars: Boolean = true,
     /** A song with no picture of its own shows the one in its folder. */
@@ -91,6 +93,7 @@ class AppearanceStore(context: Context) {
             menuWords = preferences.getBoolean(MENU_WORDS, usual.menuWords),
             queueBars = preferences.getBoolean(QUEUE_BARS, usual.queueBars),
             queueFill = preferences.getBoolean(QUEUE_FILL, usual.queueFill),
+            queueFillDown = preferences.getBoolean(QUEUE_FILL_DOWN, usual.queueFillDown),
             stars = preferences.getBoolean(STARS, usual.stars),
             folderArt = preferences.getBoolean(FOLDER_ART, usual.folderArt),
             cover = preferences.getFloat(COVER, usual.cover),
@@ -109,6 +112,7 @@ class AppearanceStore(context: Context) {
             .putBoolean(MENU_WORDS, appearance.menuWords)
             .putBoolean(QUEUE_BARS, appearance.queueBars)
             .putBoolean(QUEUE_FILL, appearance.queueFill)
+            .putBoolean(QUEUE_FILL_DOWN, appearance.queueFillDown)
             .putBoolean(STARS, appearance.stars)
             .putBoolean(FOLDER_ART, appearance.folderArt)
             .putFloat(COVER, appearance.cover)
@@ -133,6 +137,7 @@ class AppearanceStore(context: Context) {
         const val MENU_WORDS = "menu_words"
         const val QUEUE_BARS = "queue_bars"
         const val QUEUE_FILL = "queue_fill"
+        const val QUEUE_FILL_DOWN = "queue_fill_down"
         const val STARS = "stars"
         const val FOLDER_ART = "folder_art"
         const val COVER = "cover"

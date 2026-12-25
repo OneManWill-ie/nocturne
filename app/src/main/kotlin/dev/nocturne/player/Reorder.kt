@@ -29,7 +29,10 @@ class Reorder(
     /** How far the dragged row is drawn from its slot. */
     var offset by mutableFloatStateOf(0f)
         private set
-    private var origin = 0
+
+    /** Where the dragged row started. */
+    var origin = 0
+        private set
 
     fun start(at: Int) {
         index = at
@@ -88,6 +91,22 @@ class Reorder(
         }
     }
 }
+
+/**
+ * Where the row that was at [index] sits while the row from [from] is held at
+ * [to]. Anything that belongs to a row, not to a place, has to move with it.
+ */
+fun indexAfterMove(
+    index: Int,
+    from: Int,
+    to: Int,
+): Int =
+    when {
+        index == from -> to
+        index in (from + 1)..to -> index - 1
+        index in to until from -> index + 1
+        else -> index
+    }
 
 @Composable
 fun rememberReorder(

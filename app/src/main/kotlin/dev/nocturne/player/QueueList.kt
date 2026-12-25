@@ -75,7 +75,9 @@ fun QueueList(
     val reorder = rememberReorder(list, swap, drop)
     val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
     val appearance = LocalAppearance.current
-    val playing = PlayingLook(player, nowPlaying.isPlaying, appearance.queueBars, appearance.queueFill)
+    val playing = PlayingLook(player, nowPlaying.isPlaying, appearance)
+    // The player's list only changes on the drop; until then its current song moves with the rows.
+    val current = reorder.index?.let { indexAfterMove(nowPlaying.index, reorder.origin, it) } ?: nowPlaying.index
 
     GrippedColumn(Modifier.fillMaxSize(), list, PaddingValues(end = GripRoom)) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
@@ -94,8 +96,8 @@ fun QueueList(
                 SwipeToRemove(nowPlaying.queueVersion, onRemove = remove) {
                     SongRow(
                         track = row.track,
-                        isCurrent = index == nowPlaying.index,
-                        isPlayed = index < nowPlaying.index,
+                        isCurrent = index == current,
+                        isPlayed = index < current,
                         playing = playing,
                         handle = Modifier.reorderHandle(row.key, index, reorder),
                         onClick = {
@@ -204,7 +206,7 @@ internal fun SongRow(
                         Color.Transparent
                     },
                 )
-                .then(if (progress == null) Modifier else Modifier.playedSoFar(progress, wash, line))
+                .then(if (progress == null) Modifier else Modifier.playedSoFar(progress, wash, line, look.fillDown))
                 .picked(selected)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(start = Edge),

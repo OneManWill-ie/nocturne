@@ -30,9 +30,14 @@ import kotlin.math.sin
 class PlayingLook(
     val player: Player,
     val moving: Boolean,
-    val bars: Boolean,
-    val fill: Boolean,
-)
+    appearance: Appearance,
+) {
+    val bars = appearance.queueBars
+    val fill = appearance.queueFill
+
+    /** The row fills from its top, the way the queue runs, instead of from the left. */
+    val fillDown = appearance.queueFillDown
+}
 
 /** How tall bar [bar] stands, as a share of the most, [turn] of the way through a cycle. */
 fun barHeight(
@@ -74,17 +79,29 @@ private fun turning(): State<Float> =
         label = "turn",
     )
 
-/** Washes the row from the left as far as the song has played, with a line along its foot. */
+/** The part of a row of [size] that has been played, filling rightwards or downwards. */
+fun playedPart(
+    size: Size,
+    fraction: Float,
+    down: Boolean,
+): Size = if (down) Size(size.width, size.height * fraction) else Size(size.width * fraction, size.height)
+
+/** Washes the row as far as the song has played, with a line along the edge it grows on. */
 fun Modifier.playedSoFar(
     progress: State<Progress>,
     wash: Color,
     line: Color,
+    down: Boolean,
 ): Modifier =
     drawBehind {
-        val width = size.width * progress.value.fraction
+        val played = playedPart(size, progress.value.fraction, down)
         val thick = LineThickness.toPx()
-        drawRect(wash, size = Size(width, size.height))
-        drawRect(line, Offset(0f, size.height - thick), Size(width, thick))
+        drawRect(wash, size = played)
+        if (down) {
+            drawRect(line, size = Size(thick, played.height))
+        } else {
+            drawRect(line, Offset(0f, size.height - thick), Size(played.width, thick))
+        }
     }
 
 /** The time gone by and the whole length, in place of the length alone. */
