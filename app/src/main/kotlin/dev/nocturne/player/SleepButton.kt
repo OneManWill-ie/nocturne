@@ -3,16 +3,14 @@ package dev.nocturne.player
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,7 +79,7 @@ private fun described(
 ): String {
     val left = sleep.remainingMs(now)
     return when {
-        left == null || left == 0L -> "Stops after this song"
+        left == 0L -> "Stops after this song"
         else -> "Stops in ${formatTime(left)}"
     }
 }
@@ -96,62 +94,59 @@ private fun SleepDialog(
     var choices by remember { mutableStateOf(store.load()) }
     AlertDialog(
         onDismissRequest = onDone,
-        icon = { Icon(Glyphs.Moon, contentDescription = null) },
-        title = { Text(sleepNote() ?: "Sleep timer: off") },
-        text = { SleepForm(choices, onChange = { choices = it }, onDone = onDone) },
+        title = { SleepTitle(enabled = running != null) },
+        text = { SleepForm(choices) { choices = it } },
+        // All three here, so that Disable can sit apart at the other end.
         confirmButton = {
-            TextButton(onClick = {
-                store.save(choices)
-                SleepTimer.start(choices)
-                onDone()
-            }) { Text("OK") }
-        },
-        dismissButton = {
-            Row {
+            Row(Modifier.fillMaxWidth()) {
                 TextButton(
                     enabled = running != null,
                     onClick = {
                         SleepTimer.cancel()
                         onDone()
                     },
-                ) { Text("Turn off") }
+                ) { Text("Disable") }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDone) { Text("Cancel") }
+                TextButton(onClick = {
+                    store.save(choices)
+                    SleepTimer.start(choices)
+                    onDone()
+                }) { Text("OK") }
             }
         },
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class) // FlowRow
+@Composable
+private fun SleepTitle(enabled: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TitleGap),
+    ) {
+        Icon(Glyphs.Moon, contentDescription = null)
+        val state = if (enabled) "enabled" else "disabled"
+        Text("Sleep timer: $state", style = MaterialTheme.typography.titleLarge)
+    }
+}
+
 @Composable
 private fun SleepForm(
     choices: SleepChoices,
     onChange: (SleepChoices) -> Unit,
-    onDone: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        Text("${choices.minutes} min", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "${choices.minutes} min",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         SleepDial(choices.minutes) { onChange(choices.copy(minutes = it)) }
         TickLine("Play last song to end", choices.finishSong) { onChange(choices.copy(finishSong = it)) }
-        if (!choices.finishSong) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                Text("Fade out", Modifier.align(Alignment.CenterVertically))
-                for (seconds in FADES) {
-                    FilterChip(
-                        selected = choices.fadeSeconds == seconds,
-                        onClick = { onChange(choices.copy(fadeSeconds = seconds)) },
-                        label = { Text(if (seconds == 0) "Off" else "$seconds s") },
-                    )
-                }
-            }
-        }
-        TextButton(onClick = {
-            SleepTimer.atEndOfSong()
-            onDone()
-        }) { Text("Or stop when this song ends") }
     }
 }
 
@@ -171,8 +166,6 @@ private fun TickLine(
     }
 }
 
-@Suppress("MagicNumber")
-private val FADES = listOf(0, 5, 10, 30)
-
 private const val TICK_MS = 500L
 private val Gap = 8.dp
+private val TitleGap = 12.dp

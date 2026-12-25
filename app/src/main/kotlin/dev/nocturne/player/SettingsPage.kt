@@ -61,6 +61,7 @@ fun SettingsPage(
             Setting("Play and skip buttons", "How they look, and what holding them does") {
                 actions.navigator.open(DetailKind.NowPlayingButtons, "")
             }
+            Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
             Setting("ReplayGain", "Loudness levelling and preamp") {
                 actions.navigator.open(DetailKind.ReplayGain, "")
             }

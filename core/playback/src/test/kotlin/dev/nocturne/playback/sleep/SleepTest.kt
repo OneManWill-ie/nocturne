@@ -15,10 +15,8 @@ class SleepTest {
     }
 
     @Test
-    fun canLetTheSongFinishOrStopAtItsEnd() {
+    fun canLetTheSongFinish() {
         assertEquals(SleepStep.StopAfterSong, Sleep(60_000, finishSong = true).step(60_000))
-        assertEquals(SleepStep.StopAfterSong, Sleep(deadline = null).step(0))
-        assertEquals(null, Sleep(deadline = null).remainingMs(0))
     }
 
     @Test
@@ -29,7 +27,6 @@ class SleepTest {
         assertEquals(0.5f, sleep.volume(55_000), 0.001f)
         assertEquals(0f, sleep.volume(60_000), 0f)
         assertEquals(1f, Sleep(60_000, finishSong = true, fadeMs = 10_000).volume(59_000), 0f)
-        assertEquals(1f, Sleep(deadline = null, fadeMs = 10_000).volume(59_000), 0f)
     }
 
     @Test

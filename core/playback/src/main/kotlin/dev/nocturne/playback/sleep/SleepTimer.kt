@@ -26,10 +26,6 @@ object SleepTimer {
         current.value = Sleep(deadline, choices.finishSong, choices.fadeSeconds * SECOND_MS)
     }
 
-    fun atEndOfSong() {
-        current.value = Sleep(deadline = null)
-    }
-
     fun cancel() {
         current.value = null
     }
