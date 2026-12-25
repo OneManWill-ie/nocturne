@@ -51,6 +51,9 @@ fun SettingsPage(
             }
             LayoutSettings(actions)
             SectionTitle("Playback")
+            Setting("Skipping and fades", "Previous, fades and the headset button") {
+                actions.navigator.open(DetailKind.Playback, "")
+            }
             Setting("Translated titles", "A second title beside the song's, from its tags") {
                 actions.navigator.open(DetailKind.Titles, "")
             }

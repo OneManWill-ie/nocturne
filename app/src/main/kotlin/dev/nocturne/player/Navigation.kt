@@ -30,6 +30,7 @@ enum class DetailKind {
     NowPlayingButtons,
     ButtonRow,
     SleepFade,
+    Playback,
     Backup,
     Titles,
     Marks,

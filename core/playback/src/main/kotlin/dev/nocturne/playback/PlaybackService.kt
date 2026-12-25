@@ -57,10 +57,17 @@ class PlaybackService : MediaLibraryService() {
                 // true = ExoPlayer manages audio focus for us
                 .setAudioAttributes(MUSIC_ATTRIBUTES, true)
                 .setHandleAudioBecomingNoisy(true)
+                // A car's or headset's wind buttons move ten seconds either way.
+                .setSeekBackIncrementMs(WIND_MS)
+                .setSeekForwardIncrementMs(WIND_MS)
                 .build()
         player.addListener(PlayFailures(this, player))
-        val callback = LibraryCallback(this, libraryScope, CarLibraries.create?.invoke(applicationContext))
-        val session = MediaLibrarySession.Builder(this, player, callback)
+        val playback = PlaybackStore(this)
+        val outward = SessionPlayer(player, queueScope, playback::load)
+        val button = HeadsetButton(queueScope, outward) { playback.load().headsetPresses }
+        val car = CarLibraries.create?.invoke(applicationContext)
+        val callback = LibraryCallback(this, libraryScope, car, button)
+        val session = MediaLibrarySession.Builder(this, outward, callback)
         // Without this a tap on the player's notification does nothing.
         openApp(this)?.let(session::setSessionActivity)
         mediaSession = session.build()
@@ -79,7 +86,7 @@ class PlaybackService : MediaLibraryService() {
             )
         // Its sends outlive the service, so the last song of a session still goes.
         scrobbler = Scrobbler(this, player, queueScope).also { it.start() }
-        widgets = WidgetUpdater(this, player, queueScope).also(player::addListener)
+        widgets = WidgetUpdater(this, outward, queueScope).also(outward::addListener)
         val plays = LibraryDatabase.getInstance(this).plays()
         history = PlayRecorder(this, player, queueScope, plays).also { it.start() }
         sleeper = SleepDriver(player, queueScope)
@@ -113,6 +120,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val SQL_CHUNK = 900
+        const val WIND_MS = 10_000L
 
         /** Process-lifetime, not cancelled with the service: the final queue save must finish. */
         val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

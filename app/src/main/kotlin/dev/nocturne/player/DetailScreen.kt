@@ -92,6 +92,7 @@ private val PlayerPages =
         DetailKind.NowPlayingButtons,
         DetailKind.ButtonRow,
         DetailKind.SleepFade,
+        DetailKind.Playback,
         DetailKind.Titles,
         DetailKind.Marks,
         DetailKind.History,
@@ -109,6 +110,7 @@ private fun PlayerPageOf(
         DetailKind.NowPlayingButtons -> NowPlayingPage(back)
         DetailKind.ButtonRow -> ButtonRowPage(back)
         DetailKind.SleepFade -> SleepFadePage(back)
+        DetailKind.Playback -> PlaybackPage(back)
         DetailKind.Titles -> TitlesPage(back)
         DetailKind.Marks -> MarksPage(back)
         else -> HistoryPage(back)

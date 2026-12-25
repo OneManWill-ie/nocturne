@@ -3,6 +3,7 @@
 package dev.nocturne.playback.car
 
 import android.content.Context
+import android.content.Intent
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -12,6 +13,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
+import dev.nocturne.playback.HeadsetButton
 import dev.nocturne.playback.trackToMediaItem
 import kotlinx.coroutines.CoroutineScope
 
@@ -19,11 +21,18 @@ import kotlinx.coroutines.CoroutineScope
  * What the session answers to: the car's browsing, searching and choosing,
  * and the app's own queue, which is kept out of the platform media session.
  */
-class LibraryCallback(
+internal class LibraryCallback(
     private val context: Context,
     private val scope: CoroutineScope,
     private val library: CarLibrary?,
+    private val button: HeadsetButton,
 ) : MediaLibrarySession.Callback {
+    override fun onMediaButtonEvent(
+        session: MediaSession,
+        controllerInfo: MediaSession.ControllerInfo,
+        intent: Intent,
+    ): Boolean = button.take(intent)
+
     /**
      * Keeps the queue out of the platform media session: publishing thousands of
      * rows to it on every change stalls the main thread. Transport controls stay.
