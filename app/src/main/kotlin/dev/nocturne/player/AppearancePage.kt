@@ -66,9 +66,13 @@ fun AppearancePage(onBack: () -> Unit) {
         SettingSwitch("Scroll names too long to fit", appearance.scrollNames) {
             store.save(appearance.copy(scrollNames = it))
         }
-        SettingNote("Under the player, a FLAC file shows", Modifier.padding(SettingSide, 0.dp))
+        SettingNote("Under the player, a lossless file shows", Modifier.padding(SettingSide, 0.dp))
         PageChoices(FlacLine.entries, appearance.flacLine, FlacLine::label) {
             store.save(appearance.copy(flacLine = it))
+        }
+        SettingNote("A lossy file (Opus, MP3, AAC) shows", Modifier.padding(SettingSide, 0.dp))
+        PageChoices(LossyLine.entries, appearance.lossyLine, LossyLine::label) {
+            store.save(appearance.copy(lossyLine = it))
         }
     }
 }

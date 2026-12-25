@@ -15,6 +15,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.tags.kilohertz
 import java.util.Locale
 
 /** Everything about the file that's playing, and what is being done to its volume. */
@@ -26,15 +27,17 @@ fun AudioInfoDialog(
     onDismiss: () -> Unit,
 ) {
     val durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: track.durationMs ?: 0L
-    val resolution = rememberResolution(track)
+    val file = rememberFileFacts(track)
+    val resolution = file?.resolution
+    val stream = streamFacts(player)
     val rows =
         listOfNotNull(
             "File" to track.path.substringAfterLast('/'),
             "Folder" to track.folder.removePrefix("/storage/emulated/0/"),
-            "Format" to describedFormat(track, audioFormat(player)),
+            "Format" to describedFormat(codecName(track.path, stream.mimeType, file), audioFormat(player)),
             resolution?.let { "Bit depth" to "${it.bits}-bit" },
             "Size" to String.format(Locale.getDefault(), "%.1f MB", track.sizeBytes / BYTES_PER_MB),
-            if (durationMs > 0) "Average bitrate" to "${track.sizeBytes * BITS / durationMs} kbps" else null,
+            averageKbps(file?.audioBytes ?: track.sizeBytes, durationMs)?.let { "Average bitrate" to it },
             "Track gain" to gainAndPeak(track.rgTrackGain, track.rgTrackPeak),
             "Album gain" to gainAndPeak(track.rgAlbumGain, track.rgAlbumPeak),
             "Applied now" to (appliedDb?.let(::formatDb) ?: "Nothing (ReplayGain is off)"),
@@ -62,6 +65,11 @@ private fun InfoRow(
     }
 }
 
+internal fun streamFacts(player: Player): StreamFacts {
+    val format = audioFormat(player) ?: return StreamFacts()
+    return StreamFacts(format.sampleMimeType, format.sampleRate.takeIf { it > 0 })
+}
+
 /** The stream being decoded, once the player knows it. */
 private fun audioFormat(player: Player): Format? =
     player.currentTracks.groups
@@ -69,12 +77,12 @@ private fun audioFormat(player: Player): Format? =
         ?.getTrackFormat(0)
 
 private fun describedFormat(
-    track: TrackEntity,
+    codec: String,
     format: Format?,
 ): String {
-    val parts = mutableListOf(track.path.substringAfterLast('.').uppercase())
+    val parts = mutableListOf(codec)
     val rate = format?.sampleRate ?: Format.NO_VALUE
-    if (rate != Format.NO_VALUE) parts += "${rate / HZ_PER_KHZ} kHz"
+    if (rate != Format.NO_VALUE) parts += kilohertz(rate)
     when (val channels = format?.channelCount ?: Format.NO_VALUE) {
         Format.NO_VALUE -> Unit
         1 -> parts += "mono"
@@ -93,7 +101,5 @@ private fun gainAndPeak(
     return formatDb(gain) + shownPeak
 }
 
-private const val BITS = 8
 private const val BYTES_PER_MB = 1_000_000.0
-private const val HZ_PER_KHZ = 1000.0
 private val Gap = 8.dp

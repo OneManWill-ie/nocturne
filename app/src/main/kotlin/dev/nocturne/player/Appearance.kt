@@ -30,7 +30,14 @@ enum class Accent(val colour: Color) {
     White(Color(0xFFE8E8EC)),
 }
 
-/** What the line under the player says about a FLAC file besides its format. */
+/** What the line under the player says about a lossy file besides its format. */
+enum class LossyLine(val label: String) {
+    Both("Sample rate and bitrate"),
+    Bitrate("Bitrate"),
+    SampleRate("Sample rate"),
+}
+
+/** What the line under the player says about a lossless file besides its format. */
 enum class FlacLine(val label: String) {
     Resolution("Bit depth and sample rate"),
     Bitrate("Bitrate"),
@@ -44,6 +51,7 @@ data class Appearance(
     /** On Now Playing, names too long to fit scroll past rather than being cut short. */
     val scrollNames: Boolean = true,
     val flacLine: FlacLine = FlacLine.Resolution,
+    val lossyLine: LossyLine = LossyLine.Both,
     val pageColours: PageColours = PageColours.Blend,
     /** Pure black, which OLED screens leave unlit. */
     val black: Boolean = false,
@@ -69,11 +77,13 @@ class AppearanceStore(context: Context) {
         val accent = preferences.getString(ACCENT, null)
         val pages = preferences.getString(PAGE_COLOURS, null)
         val flac = preferences.getString(FLAC_LINE, null)
+        val lossy = preferences.getString(LOSSY_LINE, null)
         return Appearance(
             accent = Accent.entries.firstOrNull { it.name == accent } ?: usual.accent,
             fromCover = preferences.getBoolean(FROM_COVER, usual.fromCover),
             scrollNames = preferences.getBoolean(SCROLL_NAMES, usual.scrollNames),
             flacLine = FlacLine.entries.firstOrNull { it.name == flac } ?: usual.flacLine,
+            lossyLine = LossyLine.entries.firstOrNull { it.name == lossy } ?: usual.lossyLine,
             pageColours = PageColours.entries.firstOrNull { it.name == pages } ?: usual.pageColours,
             black = preferences.getBoolean(BLACK, usual.black),
             menuWords = preferences.getBoolean(MENU_WORDS, usual.menuWords),
@@ -90,6 +100,7 @@ class AppearanceStore(context: Context) {
             .putBoolean(FROM_COVER, appearance.fromCover)
             .putBoolean(SCROLL_NAMES, appearance.scrollNames)
             .putString(FLAC_LINE, appearance.flacLine.name)
+            .putString(LOSSY_LINE, appearance.lossyLine.name)
             .putString(PAGE_COLOURS, appearance.pageColours.name)
             .putBoolean(BLACK, appearance.black)
             .putBoolean(MENU_WORDS, appearance.menuWords)
@@ -112,6 +123,7 @@ class AppearanceStore(context: Context) {
         const val FROM_COVER = "from_cover"
         const val SCROLL_NAMES = "scroll_names"
         const val FLAC_LINE = "flac_line"
+        const val LOSSY_LINE = "lossy_line"
         const val PAGE_COLOURS = "page_colours"
         const val BLACK = "black"
         const val MENU_WORDS = "menu_words"

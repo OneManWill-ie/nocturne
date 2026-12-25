@@ -2,7 +2,6 @@ package dev.nocturne.player
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,17 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
-import dev.nocturne.dsp.LoudnessTags
-import dev.nocturne.dsp.ReplayGainMode
-import dev.nocturne.dsp.gainToDb
-import dev.nocturne.dsp.replayGain
 import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.browse.albumKey
 import dev.nocturne.library.db.TrackEntity
-import dev.nocturne.library.tags.Resolution
 import dev.nocturne.playback.shuffleQueue
 
 /** Single artwork-led screen (spec-ui §2). Its vertical drags belong to the sheet. */
@@ -219,74 +211,6 @@ private fun RowButton(
     }
 }
 
-/** The format readout, or the sleep timer while one runs. Tapping it says everything. */
-@Composable
-private fun InfoLine(
-    player: Player,
-    track: TrackEntity?,
-    byId: Map<String, TrackEntity>,
-) {
-    var asking by remember { mutableStateOf(false) }
-    val applied = appliedGainDb(player, byId)
-    if (asking && track != null) AudioInfoDialog(track, player, applied) { asking = false }
-    val resolution = rememberResolution(track)
-    val flacLine = LocalAppearance.current.flacLine
-    val length = rememberProgress(player).durationMs
-    Text(
-        text = sleepNote() ?: formatInfo(track, length, applied, resolution, flacLine),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.clickable { asking = true }.padding(bottom = InfoGap),
-    )
-}
-
-/**
- * "OPUS · 192 kbps · −6.2 dB", or for FLAC "FLAC · 24-bit / 96 kHz". The
- * bitrate is the file's average, art and tags included.
- */
-internal fun formatInfo(
-    track: TrackEntity?,
-    durationMs: Long,
-    gainDb: Double?,
-    resolution: Resolution? = null,
-    flacLine: FlacLine = FlacLine.Resolution,
-): String {
-    if (track == null) return ""
-    val format = track.path.substringAfterLast('.').uppercase()
-    val bitrate = "${track.sizeBytes * BITS_PER_BYTE / durationMs.coerceAtLeast(1)} kbps".takeIf { durationMs > 0 }
-    val detail =
-        when {
-            resolution == null -> listOf(bitrate)
-            flacLine == FlacLine.Resolution -> listOf(resolution.label)
-            flacLine == FlacLine.Bitrate -> listOf(bitrate)
-            else -> listOf(resolution.label, bitrate)
-        }
-    return (listOf(format) + detail + gainDb?.let(::formatDb)).filterNotNull().joinToString(" · ")
-}
-
-/** What the player is applying to the current song, or null when ReplayGain is off. */
-@Composable
-private fun appliedGainDb(
-    player: Player,
-    byId: Map<String, TrackEntity>,
-): Double? {
-    val settings = rememberReplayGainSettings()
-    val index = player.currentMediaItemIndex
-
-    fun track(at: Int) = if (at in 0 until player.mediaItemCount) byId[player.getMediaItemAt(at).mediaId] else null
-
-    val current = track(index)
-    if (current == null || settings.mode == ReplayGainMode.Off) return null
-    val album = albumKey(current)
-    val shares =
-        album != null &&
-            listOf(track(index - 1), track(index + 1)).any { it != null && albumKey(it) == album }
-    val tags = LoudnessTags(current.rgTrackGain, current.rgTrackPeak, current.rgAlbumGain, current.rgAlbumPeak)
-    return gainToDb(replayGain(tags, settings, shares))
-}
-
-private const val BITS_PER_BYTE = 8
 private val Edge = 20.dp
 private val UtilitiesWidth = 380.dp
 private val CoverCorner = 16.dp
