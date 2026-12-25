@@ -11,6 +11,9 @@ class Json private constructor(private val value: Any?) {
     val exists: Boolean get() = value != null
     val string: String? get() = value as? String
     val number: Long? get() = (value as? Double)?.toLong()
+    val decimal: Double? get() = value as? Double
+    val flag: Boolean? get() = value as? Boolean
+    val names: List<String> get() = (value as? Map<*, *>)?.keys?.filterIsInstance<String>().orEmpty()
 
     companion object {
         /** Text that isn't JSON reads as an empty value. */

@@ -1,0 +1,155 @@
+package dev.nocturne.player
+
+import dev.nocturne.library.online.Json
+import dev.nocturne.library.online.jsonText
+
+/** Settings as stored: the keys and values of each file they're kept in. */
+internal typealias StoredSettings = Map<String, Map<String, Any>>
+
+/** The preference files that hold settings, so are exported. */
+internal val SettingsFiles =
+    listOf(
+        "appearance",
+        "artist_colours",
+        "artists",
+        "history",
+        "holds",
+        "lastfm",
+        "library",
+        "logos",
+        "lyrics",
+        "marks",
+        "now_buttons",
+        "replaygain",
+        "sleep",
+        "titles",
+        "widget",
+    )
+
+/** Those that only hold what can be found out again. */
+internal val CacheFiles = setOf("logo_misses", "translations")
+
+/** What belongs to this phone or is just where things were left, and never travels. */
+private val staysHere =
+    mapOf(
+        "library" to setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only"),
+        "lastfm" to setOf("token", "session_key", "user"),
+        "widget" to setOf("title", "artist", "playing", "path", "place"),
+    )
+
+/** The user's own keys for other services; exported only when asked for. */
+private val apiKeys = mapOf("lastfm" to setOf("api_key", "secret"), "logos" to setOf("audiodb_key"))
+
+private const val APP = "Nocturne"
+private const val FORMAT = 1
+
+private fun travels(
+    file: String,
+    key: String,
+): Boolean = file in SettingsFiles && key !in staysHere[file].orEmpty()
+
+private fun isApiKey(
+    file: String,
+    key: String,
+): Boolean = key in apiKeys[file].orEmpty()
+
+/** The file to save: [stored] without what stays on this phone. */
+internal fun writeSettings(
+    stored: StoredSettings,
+    musicDir: String,
+    withKeys: Boolean,
+): String {
+    val settings =
+        stored.filterKeys { it in SettingsFiles }.mapValues { (file, values) ->
+            values
+                .filterKeys { travels(file, it) && (withKeys || !isApiKey(file, it)) }
+                // A key never filled in must not wipe the one on the other phone.
+                .filterNot { (key, value) -> isApiKey(file, key) && value == "" }
+                .mapValues { (key, value) ->
+                    // Favorites is a file among the music, which may be elsewhere on another phone.
+                    typed(if (key == FAVORITES_KEY) value.toString().removePrefix("$musicDir/") else value)
+                }.toSortedMap()
+        }
+    return jsonText(mapOf("app" to APP, "format" to FORMAT, "settings" to settings))
+}
+
+/** Each value says what it is, as a number alone wouldn't. */
+private fun typed(value: Any): Map<String, Any> {
+    val kind =
+        when (value) {
+            is Boolean -> "flag"
+            is Int -> "int"
+            is Long -> "long"
+            is Float -> "float"
+            is Set<*> -> "set"
+            else -> "text"
+        }
+    return mapOf(kind to if (value is Long) value.toString() else value)
+}
+
+/** The settings in a saved file, or null if it isn't one. Only what may travel is read. */
+internal fun readSettings(
+    text: String,
+    musicDir: String,
+): StoredSettings? {
+    val saved = Json.parse(text)
+    if (saved["app"].string != APP || saved["format"].number != FORMAT.toLong()) return null
+    val settings = saved["settings"]
+    return settings.names.filter { it in SettingsFiles }.associateWith { file ->
+        val values = settings[file]
+        values.names
+            .filter { travels(file, it) }
+            .mapNotNull { key -> untyped(values[key])?.let { key to placed(key, it, musicDir) } }
+            .toMap()
+    }
+}
+
+private fun untyped(value: Json): Any? =
+    when (value.names.singleOrNull()) {
+        "flag" -> value["flag"].flag
+        "int" -> value["int"].number?.toInt()
+        "long" -> value["long"].string?.toLongOrNull()
+        "float" -> value["float"].decimal?.toFloat()
+        "text" -> value["text"].string
+        "set" -> value["set"].list.mapNotNull { it.string }.toSet()
+        else -> null
+    }
+
+private fun placed(
+    key: String,
+    value: Any,
+    musicDir: String,
+): Any = if (key == FAVORITES_KEY && value is String && !value.startsWith("/")) "$musicDir/$value" else value
+
+/** What importing does to one file of settings. */
+internal data class SettingsChange(
+    val remove: Set<String>,
+    val put: Map<String, Any>,
+)
+
+/**
+ * Turns what [file] holds [now] into what's [wanted]. A setting the import
+ * doesn't name goes back to usual, except an API key, and Favorites is left
+ * alone if its playlist isn't on this phone.
+ */
+internal fun changeFor(
+    file: String,
+    now: Map<String, Any?>,
+    wanted: Map<String, Any>,
+    exists: (String) -> Boolean,
+): SettingsChange {
+    val missing = (wanted[FAVORITES_KEY] as? String)?.let { !exists(it) } == true
+    val keep = if (missing) setOf(FAVORITES_KEY) else emptySet()
+    val remove =
+        now.keys.filterTo(mutableSetOf()) {
+            travels(file, it) && it !in keep && it !in wanted && !isApiKey(file, it)
+        }
+    // A value of another kind than the one held would crash whatever reads it.
+    val put = wanted.filter { (key, value) -> key !in keep && sameKind(now[key], value) }
+    return SettingsChange(remove, put)
+}
+
+private fun sameKind(
+    held: Any?,
+    value: Any,
+): Boolean = held == null || (held is Set<*> && value is Set<*>) || held::class == value::class

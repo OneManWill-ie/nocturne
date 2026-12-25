@@ -71,6 +71,10 @@ fun SettingsPage(
             val lastFm = remember(context) { LastFmStore(context).load() }
             val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
             Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
+            SectionTitle("Backup")
+            Setting("Export and import", "Your settings, to and from a file") {
+                actions.navigator.open(DetailKind.Backup, "")
+            }
         }
     }
 }
@@ -130,7 +134,7 @@ const val TAP_OPENS_PLAYER = "tap_opens_player"
 private fun folderName(path: String): String = path.removePrefix("/storage/emulated/0").trim('/').ifEmpty { "All" }
 
 @Composable
-private fun Setting(
+internal fun Setting(
     title: String,
     detail: String,
     enabled: Boolean = true,
