@@ -66,6 +66,7 @@ fun NowPlayingScreen(
     albums: List<TrackGroup>,
 ) {
     val track = byId[nowPlaying.mediaId]
+    val pager = rememberTrackPager(nowPlaying)
     val buttons = rememberRowButtons()
     val saved = rememberLyricSettings()
     // Without its button there would be no way to put lyrics away.
@@ -75,7 +76,7 @@ fun NowPlayingScreen(
             onClose = onClose,
             onMore = { track?.let(onMore) },
             cover = { modifier ->
-                TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }) { mediaId ->
+                TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }, pager) { mediaId ->
                     CoverSquare { square ->
                         val path = byId[mediaId]?.path
                         CoverOrLyrics(
@@ -109,7 +110,9 @@ fun NowPlayingScreen(
             },
         )
     Box(modifier = Modifier.fillMaxSize()) {
-        Backdrop()
+        PagedBackdrop(pager) { page ->
+            if (page in 0 until player.mediaItemCount) byId[player.getMediaItemAt(page).mediaId]?.path else null
+        }
         PlayerLayout(parts, Edge)
     }
 }

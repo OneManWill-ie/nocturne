@@ -8,10 +8,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import kotlin.math.floor
 
 /** The file whose cover backs every screen: the current song's. */
 val LocalCover = compositionLocalOf<String?> { null }
@@ -52,6 +55,51 @@ fun Backdrop(behindPages: Boolean = false) {
             Shade(open)
         }
     }
+}
+
+/**
+ * The backdrop behind covers that are paged through: part-way between two songs
+ * it is part-way between their covers.
+ */
+@Composable
+fun PagedBackdrop(
+    pager: PagerState,
+    pathAt: (page: Int) -> String?,
+) {
+    val dimmed = 1f - LocalAppearance.current.cover
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (dimmed >= 1f) return@Box
+        val page by remember(pager) {
+            derivedStateOf { floor(pager.currentPage + pager.currentPageOffsetFraction).toInt() }
+        }
+        val from = rememberBackdrop(pathAt(page))
+        val to = rememberBackdrop(pathAt(page + 1))
+        // Made ready before a swipe can reach them.
+        rememberBackdrop(pathAt(page - 1))
+        rememberBackdrop(pathAt(page + 2))
+        // Read while drawing, so a swipe redraws without recomposing.
+        val along = { (pager.currentPage + pager.currentPageOffsetFraction - page).coerceIn(0f, 1f) }
+        // A song without a cover is the plain background, which the other fades to.
+        from?.let { Picture(it) { if (to == null) 1f - along() else 1f } }
+        to?.let { Picture(it, along) }
+        val dim = Color.Black.copy(alpha = dimmed)
+        val there = {
+            when {
+                from != null && to != null -> 1f
+                from != null -> 1f - along()
+                to != null -> along()
+                else -> 0f
+            }
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = there() }.background(dim))
+    }
+}
+
+@Composable
+private fun rememberBackdrop(path: String?): Bitmap? {
+    var art by remember(path) { mutableStateOf(path?.let(::cachedBackdrop)) }
+    LaunchedEffect(path) { if (art == null && path != null) art = loadBackdrop(path) }
+    return art
 }
 
 /** Strongest at the very top and gone by the bottom of the header it is for. */

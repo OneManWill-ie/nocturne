@@ -29,6 +29,7 @@ import kotlin.math.floor
  * The queue as swipeable pages: the neighbour follows the finger in, and one
  * swipe moves at most one track.
  */
+@Suppress("LongParameterList") // one pager and how its pages look
 @Composable
 fun TrackPager(
     player: Player,
@@ -36,10 +37,10 @@ fun TrackPager(
     modifier: Modifier = Modifier,
     /** Shapes a page [offset] places from the middle while it is swiped. */
     pageLayer: GraphicsLayerScope.(offset: Float) -> Unit = {},
+    /** Passed in where something else moves with the swipe. */
+    pager: PagerState = rememberTrackPager(nowPlaying),
     page: @Composable (mediaId: String) -> Unit,
 ) {
-    val size by rememberUpdatedState(nowPlaying.queueSize)
-    val pager = rememberPagerState(initialPage = nowPlaying.index) { size }
     KeepInStep(pager, player, nowPlaying)
 
     HorizontalPager(state = pager, modifier = modifier, beyondViewportPageCount = 1) { index ->
@@ -53,6 +54,13 @@ fun TrackPager(
             page(mediaId)
         }
     }
+}
+
+/** A page for every queued track, opening on the playing one. */
+@Composable
+fun rememberTrackPager(nowPlaying: NowPlaying): PagerState {
+    val size by rememberUpdatedState(nowPlaying.queueSize)
+    return rememberPagerState(initialPage = nowPlaying.index) { size }
 }
 
 /** What the pager is waiting on: coming to rest, or a new song to show. */
