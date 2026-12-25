@@ -65,6 +65,8 @@ fun plainLetter(name: String): String {
 /** When the newest of a group's songs arrived. */
 fun addedLabel(group: TrackGroup): String = monthOf(group.tracks.maxOfOrNull { it.lastModifiedMs } ?: 0L)
 
+fun addedLabel(track: TrackEntity): String = monthOf(track.lastModifiedMs)
+
 /** "Mar 26": a year alone is no help in a library added within one. */
 private fun monthOf(millis: Long): String = SimpleDateFormat("MMM yy", Locale.getDefault()).format(Date(millis))
 

@@ -39,7 +39,7 @@ data class Catalog(
 
 private val byName =
     Comparator<String> { a, b -> String.CASE_INSENSITIVE_ORDER.compare(NameOrder.filed(a), NameOrder.filed(b)) }
-private val albumOrder =
+internal val albumOrder =
     compareBy<TrackEntity>({ it.discNumber ?: 1 }, { it.trackNumber ?: Int.MAX_VALUE })
         .thenBy(byName) { it.title }
 

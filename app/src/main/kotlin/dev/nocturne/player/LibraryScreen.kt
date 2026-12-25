@@ -199,11 +199,7 @@ private fun PageContent(
         LibraryPage.Tracks -> songs(catalog.tracks, "No songs")
         LibraryPage.Albums ->
             AlbumGrid(viewed(catalog.albums), actions, menus, order, empty("No albums"))
-        // Its order is what it is, so only the filter applies.
-        LibraryPage.Recent -> {
-            val recent = remember(catalog.recentAlbums, filter) { filterGroups(catalog.recentAlbums, filter) }
-            AlbumGrid(recent, actions, menus, emptyText = empty("No albums"), labelOf = ::addedLabel)
-        }
+        LibraryPage.Recent -> RecentPage(state, filter, actions, menus)
         LibraryPage.Playlists -> PlaylistList(view, state, actions, menus)
         LibraryPage.Artists -> groups(catalog.artists, DetailKind.Artist, "No artists")
         LibraryPage.AlbumArtists -> groups(catalog.albumArtists, DetailKind.AlbumArtist, "No album artists")

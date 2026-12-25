@@ -33,6 +33,8 @@ fun TrackPage(
     menus: Menus,
     emptyText: String,
     order: SortOrder = SortOrder(),
+    /** False where the page has its own way to shuffle the lot. */
+    shuffleRow: Boolean = true,
     /** What the scroll bubble says for a song; nothing where the list isn't in an order that has marks. */
     labelOf: (TrackEntity) -> String? = { trackLabel(it, order.key) },
 ) {
@@ -42,7 +44,9 @@ fun TrackPage(
     val selection = LocalSelection.current
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-            item { ShuffleAllRow(tracks.size) { actions.shuffle(tracks) } }
+            if (shuffleRow) {
+                item { ShuffleAllRow(tracks.size, { actions.shuffle(tracks) }) { actions.play(tracks) } }
+            }
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 TrackRow(
                     track = track,
@@ -56,9 +60,10 @@ fun TrackPage(
                 )
             }
         }
-        // The first row of the list is "Shuffle all".
-        val letter = { row: Int -> labelOf(tracks[(row - 1).coerceIn(0, tracks.lastIndex)]) }
-        FastScroll(state, tracks.size + 1, letter, Modifier.align(Alignment.CenterEnd))
+        val above = if (shuffleRow) 1 else 0
+        FastScroll(state, Modifier.align(Alignment.CenterEnd)) { row ->
+            labelOf(tracks[(row - above).coerceIn(0, tracks.lastIndex)])
+        }
     }
 }
 
@@ -93,7 +98,7 @@ fun GroupList(
         }
         val above = if (header == null) 0 else 1
         val label = { row: Int -> groups.getOrNull((row - above).coerceAtLeast(0))?.let(labelOf) }
-        FastScroll(state, groups.size + above, label, Modifier.align(Alignment.CenterEnd))
+        FastScroll(state, Modifier.align(Alignment.CenterEnd), label)
     }
 }
 
@@ -127,7 +132,7 @@ fun AlbumGrid(
             }
         }
         val label = { at: Int -> albums.getOrNull(at)?.let(labelOf) }
-        FastScroll(state, albums.size, label, Modifier.align(Alignment.CenterEnd))
+        FastScroll(state, Modifier.align(Alignment.CenterEnd), label)
     }
 }
 

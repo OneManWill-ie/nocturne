@@ -201,7 +201,10 @@ private fun RowButton(
     when (button) {
         // Shuffle here reorders the whole queue around the current track.
         NowButton.Shuffle ->
-            IconButton(onClick = { player.shuffleQueue(wholeQueue = true) { byId[it.toString()] } }) {
+            IconButton(onClick = {
+                QueueUndo.note(player)
+                player.shuffleQueue(wholeQueue = true) { byId[it.toString()] }
+            }) {
                 Icon(Glyphs.Shuffle, contentDescription = "Shuffle")
             }
         NowButton.Repeat -> RepeatButton(player, repeatMode)

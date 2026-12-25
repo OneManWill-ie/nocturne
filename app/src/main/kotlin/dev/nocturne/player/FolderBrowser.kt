@@ -143,6 +143,6 @@ private fun FolderList(
                 songs.getOrNull(row - folders.size)?.let(songLabel)
             }
         }
-        FastScroll(state, folders.size + songs.size, letter, Modifier.align(Alignment.CenterEnd))
+        FastScroll(state, Modifier.align(Alignment.CenterEnd), letter)
     }
 }

@@ -67,10 +67,19 @@ fun QueueScreen(
                     )
                 }
                 // Queue-screen shuffle leaves what has already played alone.
-                IconButton(onClick = { player.shuffleQueue(wholeQueue = false) { byId[it.toString()] } }) {
+                IconButton(onClick = { QueueUndo.undo(player, byId) }, enabled = QueueUndo.canUndo) {
+                    Icon(Glyphs.Undo, contentDescription = "Undo queue change")
+                }
+                IconButton(onClick = { QueueUndo.redo(player, byId) }, enabled = QueueUndo.canRedo) {
+                    Icon(Glyphs.Redo, contentDescription = "Redo queue change")
+                }
+                IconButton(onClick = {
+                    QueueUndo.note(player)
+                    player.shuffleQueue(wholeQueue = false) { byId[it.toString()] }
+                }) {
                     Icon(Glyphs.Shuffle, contentDescription = "Shuffle upcoming")
                 }
-                QueueMenu(player, byId, list) {
+                QueueMenu(player, list) {
                     saving = (0 until player.mediaItemCount).mapNotNull { byId[player.getMediaItemAt(it).mediaId] }
                 }
             }
@@ -82,7 +91,6 @@ fun QueueScreen(
 @Composable
 private fun QueueMenu(
     player: Player,
-    byId: Map<String, TrackEntity>,
     list: LazyListState,
     onSave: () -> Unit,
 ) {
@@ -112,9 +120,14 @@ private fun QueueMenu(
                 }
             }
             item("Save as playlist", player.mediaItemCount > 0, onSave)
-            item("Clear upcoming") { player.clearUpcoming() }
-            item("Clear queue") { player.clearQueue() }
-            item("Restore previous queue", QueueUndo.isAvailable) { QueueUndo.restore(player, byId) }
+            item("Clear upcoming") {
+                QueueUndo.note(player)
+                player.clearUpcoming()
+            }
+            item("Clear queue") {
+                QueueUndo.note(player)
+                player.clearQueue()
+            }
         }
     }
 }

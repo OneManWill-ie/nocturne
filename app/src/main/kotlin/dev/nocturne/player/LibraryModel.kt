@@ -52,12 +52,14 @@ class LibraryActions(
     fun shuffle(tracks: List<TrackEntity>) = play(tracks.shuffled())
 
     fun playNext(tracks: List<TrackEntity>) {
+        player?.let(QueueUndo::note)
         player?.playNext(tracks)
     }
 
     fun addToQueue(tracks: List<TrackEntity>) {
         val queue = player ?: return
         if (tracks.isEmpty()) return
+        QueueUndo.note(queue)
         queue.addToQueue(tracks)
         announce("Added ${count(tracks.size, "song")} to the queue")
     }

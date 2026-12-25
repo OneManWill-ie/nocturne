@@ -6,8 +6,8 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -127,7 +127,7 @@ private fun PlaylistLines(
     val swipes = rememberSwipeRemove()
     val askAbout = missingSongAsker(rows, onRemove)
 
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+    GrippedColumn(Modifier.fillMaxSize(), list, PaddingValues(end = GripRoom)) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val placement =
                 if (reorder.index == index) {

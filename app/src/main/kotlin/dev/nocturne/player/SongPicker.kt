@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.nocturne.library.browse.SearchIndex
 import dev.nocturne.library.db.TrackEntity
 
@@ -41,7 +39,7 @@ fun SongPicker(
     val picked = remember { mutableStateListOf<TrackEntity>() }
     val index = remember(tracks) { SearchIndex(tracks) }
     val shown = remember(index, query) { if (query.isBlank()) tracks else index.find(query).songs }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = FullScreenDialog) {
         Surface(Modifier.fillMaxSize(), contentColor = MaterialTheme.colorScheme.onBackground) {
             Backdrop()
             Column(Modifier.safeDrawingPadding()) {
@@ -61,7 +59,7 @@ fun SongPicker(
                     label = { Text("Search") },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Side),
                 )
-                LazyColumn(Modifier.fillMaxSize()) {
+                GrippedColumn(Modifier.fillMaxSize()) {
                     items(shown, key = { it.id }) { track ->
                         val ticked = track in picked
                         PickRow(track, ticked) { if (ticked) picked.remove(track) else picked.add(track) }

@@ -1,0 +1,16 @@
+package dev.nocturne.library.browse
+
+import dev.nocturne.library.db.TrackEntity
+
+/**
+ * Songs newest first by the day they arrived, with the songs an album got on one
+ * day kept together in their order.
+ */
+fun newestFirst(tracks: List<TrackEntity>): List<TrackEntity> =
+    tracks
+        .groupBy { (albumKey(it) ?: it.path) to it.lastModifiedMs / MS_PER_DAY }
+        .values
+        .sortedByDescending { arrived -> arrived.maxOf { it.lastModifiedMs } }
+        .flatMap { it.sortedWith(albumOrder) }
+
+private const val MS_PER_DAY = 86_400_000L

@@ -62,6 +62,16 @@ object Glyphs {
         glyph("M3,5 H21 V7 H3 Z M3,9.5 H15 V11.5 H3 Z M3,14 H21 V16 H3 Z M3,18.5 H12 V20.5 H3 Z")
     val Moon = glyph("M12,3 C7,3.5 3.5,7.5 3.5,12 C3.5,17 7.5,21 12.5,21 C16.5,21 19.5,18.5 20.8,15 C13,17 8,11 12,3 Z")
     val Plus = glyph("M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z")
+    val Undo =
+        glyph(
+            "M9,3 L3,9 L9,15 V11 H14 C16.2,11 18,12.8 18,15 C18,17.2 16.2,19 14,19 H11 V21 H14 " +
+                "C17.3,21 20,18.3 20,15 C20,11.7 17.3,9 14,9 H9 Z",
+        )
+    val Redo =
+        glyph(
+            "M15,3 L21,9 L15,15 V11 H10 C7.8,11 6,12.8 6,15 C6,17.2 7.8,19 10,19 H13 V21 H10 " +
+                "C6.7,21 4,18.3 4,15 C4,11.7 6.7,9 10,9 H15 Z",
+        )
     val Handle = glyph("M5,8 H19 V9.8 H5 Z M5,14.2 H19 V16 H5 Z")
     val More = glyph("M10,4 H14 V8 H10 Z M10,10 H14 V14 H10 Z M10,16 H14 V20 H10 Z")
     val Star = glyph(STAR)

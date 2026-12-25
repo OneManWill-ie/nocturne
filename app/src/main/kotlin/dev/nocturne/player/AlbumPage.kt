@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -78,12 +77,12 @@ fun AlbumPage(
                     AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH)
                 }
             }
-            LazyColumn(Modifier.weight(1f - WIDE_HEADER).fillMaxHeight(), content = rows)
+            GrippedColumn(Modifier.weight(1f - WIDE_HEADER).fillMaxHeight(), content = rows)
         }
     } else {
         Column(Modifier.fillMaxSize()) {
             BackRow(actions.navigator::back)
-            LazyColumn(Modifier.fillMaxSize()) {
+            GrippedColumn(Modifier.fillMaxSize()) {
                 item { AlbumHeader(album, actions, menus, COVER_WIDTH) }
                 rows()
             }

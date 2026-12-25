@@ -2,6 +2,7 @@ package dev.nocturne.player
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +19,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,11 +80,20 @@ fun ActionRow(
     }
 }
 
+/** The first row of a list of songs: shuffle the lot, or play it from the top. */
 @Composable
 fun ShuffleAllRow(
     songs: Int,
-    onClick: () -> Unit,
-) = ActionRow(Glyphs.Shuffle, "Shuffle all · $songs", onClick)
+    onShuffle: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { ActionRow(Glyphs.Shuffle, "Shuffle all · $songs", onShuffle) }
+        TextButton(onClick = onPlay, modifier = Modifier.padding(end = PartPadding)) {
+            ButtonLabel(Glyphs.Play, "Play")
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class) // FlowRow
 @Composable

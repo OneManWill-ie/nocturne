@@ -9,12 +9,12 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -65,13 +65,19 @@ fun QueueList(
             queueKeys(ids).mapIndexed { i, key -> QueueRow(key, byId[ids[i]]) }.toMutableStateList()
         }
     val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
-    val drop = remember(player) { { from: Int, to: Int -> player.moveMediaItem(from, to) } }
+    val drop =
+        remember(player) {
+            { from: Int, to: Int ->
+                QueueUndo.note(player)
+                player.moveMediaItem(from, to)
+            }
+        }
     val reorder = rememberReorder(list, swap, drop)
     val lifted = MaterialTheme.colorScheme.surfaceContainerHigh
     val appearance = LocalAppearance.current
     val playing = PlayingLook(player, nowPlaying.isPlaying, appearance.queueBars, appearance.queueFill)
 
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+    GrippedColumn(Modifier.fillMaxSize(), list, PaddingValues(end = GripRoom)) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val dragging = reorder.index == index
             val placement =
@@ -81,7 +87,11 @@ fun QueueList(
                     Modifier.animateItem()
                 }
             Box(modifier = placement) {
-                SwipeToRemove(nowPlaying.queueVersion, onRemove = { player.removeMediaItem(rows.indexOf(row)) }) {
+                val remove = {
+                    QueueUndo.note(player)
+                    player.removeMediaItem(rows.indexOf(row))
+                }
+                SwipeToRemove(nowPlaying.queueVersion, onRemove = remove) {
                     SongRow(
                         track = row.track,
                         isCurrent = index == nowPlaying.index,

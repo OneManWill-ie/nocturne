@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
@@ -80,7 +79,7 @@ fun AddToPlaylistDialog(
             order = it
             preferences.edit().putString(ADD_ORDER, it.name).apply()
         }
-        LazyColumn(Modifier.weight(1f, fill = false)) {
+        GrippedColumn(Modifier.weight(1f, fill = false)) {
             if (playlists == null) item { EmptyRow("Reading playlists...") }
             items(shown, key = { it.key }) { playlist ->
                 TickRow(playlist, tracks, ticks[playlist.key]) { next ->
@@ -126,11 +125,13 @@ private fun BottomPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tallest = (LocalConfiguration.current.screenHeightDp * PANEL_SHARE).dp
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = FullScreenDialog) {
         val outside = remember { MutableInteractionSource() }
         val inside = remember { MutableInteractionSource() }
         Box(
-            Modifier.fillMaxSize().clickable(outside, indication = null, onClick = onDismiss).padding(PanelMargin),
+            Modifier.fillMaxSize().clickable(outside, indication = null, onClick = onDismiss)
+                // Android 15 draws dialogs under the system's own buttons.
+                .safeDrawingPadding().padding(PanelMargin),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Surface(

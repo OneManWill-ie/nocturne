@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -95,7 +94,7 @@ fun ArtistPage(
     DarkStatusIcons(onPale)
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, tint = if (onPale) Color.Black else LocalContentColor.current)
-        LazyColumn(Modifier.fillMaxSize()) {
+        GrippedColumn(Modifier.fillMaxSize()) {
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
                 if (layout.picture) {
