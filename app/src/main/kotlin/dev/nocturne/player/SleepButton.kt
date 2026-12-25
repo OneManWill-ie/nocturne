@@ -11,12 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +35,6 @@ import dev.nocturne.playback.sleep.SleepChoices
 import dev.nocturne.playback.sleep.SleepStore
 import dev.nocturne.playback.sleep.SleepTimer
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /**
  * The row's buttons as chosen. A running sleep timer brings its button back,
@@ -98,20 +96,27 @@ private fun SleepDialog(
     var choices by remember { mutableStateOf(store.load()) }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Sleep timer") },
+        icon = { Icon(Glyphs.Moon, contentDescription = null) },
+        title = { Text(sleepNote() ?: "Sleep timer: off") },
         text = { SleepForm(choices, onChange = { choices = it }, onDone = onDone) },
         confirmButton = {
             TextButton(onClick = {
                 store.save(choices)
                 SleepTimer.start(choices)
                 onDone()
-            }) { Text("Start") }
+            }) { Text("OK") }
         },
         dismissButton = {
-            TextButton(onClick = {
-                if (running != null) SleepTimer.cancel()
-                onDone()
-            }) { Text(if (running == null) "Cancel" else "Turn off") }
+            Row {
+                TextButton(
+                    enabled = running != null,
+                    onClick = {
+                        SleepTimer.cancel()
+                        onDone()
+                    },
+                ) { Text("Turn off") }
+                TextButton(onClick = onDone) { Text("Cancel") }
+            }
         },
     )
 }
@@ -123,27 +128,17 @@ private fun SleepForm(
     onChange: (SleepChoices) -> Unit,
     onDone: () -> Unit,
 ) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Gap)) {
-        val unit = if (choices.minutes == 1) "minute" else "minutes"
-        Text("Stop in ${choices.minutes} $unit", style = MaterialTheme.typography.bodyLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            for (minutes in QUICK_MINUTES) {
-                FilterChip(
-                    selected = choices.minutes == minutes,
-                    onClick = { onChange(choices.copy(minutes = minutes)) },
-                    label = { Text("$minutes") },
-                )
-            }
-        }
-        Slider(
-            value = choices.minutes.toFloat(),
-            onValueChange = { onChange(choices.copy(minutes = it.roundToInt())) },
-            valueRange = 1f..MOST_MINUTES,
-        )
-        ToggleLine("Let the last song finish", choices.finishSong) { onChange(choices.copy(finishSong = it)) }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        Text("${choices.minutes} min", style = MaterialTheme.typography.headlineSmall)
+        SleepDial(choices.minutes) { onChange(choices.copy(minutes = it)) }
+        TickLine("Play last song to end", choices.finishSong) { onChange(choices.copy(finishSong = it)) }
         if (!choices.finishSong) {
-            Text("Fade out", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                Text("Fade out", Modifier.align(Alignment.CenterVertically))
                 for (seconds in FADES) {
                     FilterChip(
                         selected = choices.fadeSeconds == seconds,
@@ -161,7 +156,7 @@ private fun SleepForm(
 }
 
 @Composable
-private fun ToggleLine(
+private fun TickLine(
     text: String,
     on: Boolean,
     onChange: (Boolean) -> Unit,
@@ -171,17 +166,13 @@ private fun ToggleLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = null)
+        Checkbox(checked = on, onCheckedChange = null)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
-
-@Suppress("MagicNumber") // the choices offered
-private val QUICK_MINUTES = listOf(15, 30, 45, 60, 90)
 
 @Suppress("MagicNumber")
 private val FADES = listOf(0, 5, 10, 30)
 
-private const val MOST_MINUTES = 180f
 private const val TICK_MS = 500L
 private val Gap = 8.dp
