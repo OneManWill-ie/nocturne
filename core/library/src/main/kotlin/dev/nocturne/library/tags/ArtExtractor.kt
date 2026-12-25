@@ -15,8 +15,9 @@ object ArtExtractor {
 
     private class Picture(val type: Int, val data: ByteArray)
 
-    fun extract(src: TagSource): ByteArray? {
-        if (src.length < 8L) return null
+    fun extract(source: TagSource): ByteArray? {
+        if (source.length < 8L) return null
+        val src = TagParser.tagsIn(source)
         val head = src.read(0, 8)
         return when {
             String(head, 0, 3, Charsets.ISO_8859_1) == "ID3" -> front(id3(src))

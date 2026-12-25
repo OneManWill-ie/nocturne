@@ -7,16 +7,23 @@ package dev.nocturne.library.tags
  * MusicBrainz Picard writes them), so that a setting can ask for any of them.
  */
 object AllTags {
-    fun extract(src: TagSource): Map<String, List<String>> {
-        if (src.length < 8L) return emptyMap()
+    fun extract(source: TagSource): Map<String, List<String>> {
+        if (source.length < 8L) return emptyMap()
+        val src = TagParser.tagsIn(source)
         val head = src.read(0, 8)
         val found = Found()
         when {
+            Chunked.isWav(src) || Chunked.isAiff(src) -> Unit // only the text chunks, below
             String(head, 0, 3, Charsets.ISO_8859_1) == "ID3" -> id3(src, found)
             String(head, 0, 4, Charsets.ISO_8859_1) == "fLaC" -> comments(FlacParser.commentBlock(src), found)
             String(head, 0, 4, Charsets.ISO_8859_1) == "OggS" -> comments(OggParser.commentBlock(src), found)
             String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp" -> Mp4Parser.forEachText(src, found::add)
             else -> ApeParser.forEachItem(src) { key, value -> found.add(APE_NAMES[tagName(key)] ?: key, value) }
+        }
+        if (Chunked.isWav(source) || Chunked.isAiff(source)) {
+            Chunked.textItems(source)
+                .filterNot { it.first in found.tags }
+                .forEach { found.add(it.first, it.second) }
         }
         return found.tags
     }
@@ -37,6 +44,7 @@ object AllTags {
             frameId == "TXXX" -> Id3v2Parser.described(payload, 1)?.let { found.add(it.first, it.second) }
             frameId == "COMM" -> Id3v2Parser.described(payload, 4)?.let { found.add("COMMENT", it.second) }
             frameId == "UFID" -> identifier(payload)?.let { found.add("MUSICBRAINZ_TRACKID", it) }
+            frameId == "TCON" -> found.add("GENRE", Genres.named(Id3v2Parser.textFrame(payload)))
             frameId.startsWith("T") -> found.add(ID3_NAMES[frameId] ?: frameId, Id3v2Parser.textFrame(payload))
         }
     }

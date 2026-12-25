@@ -41,6 +41,7 @@ object Mp4Parser {
                 "aART" -> builder.apply("ALBUMARTIST", textData(src, item))
                 "\u00A9day" -> builder.apply("DATE", textData(src, item))
                 "\u00A9gen" -> builder.apply("GENRE", textData(src, item))
+                "gnre" -> builder.apply("GENRE", numberedGenre(valueData(src, item)))
                 "trkn" -> builder.apply("TRACKNUMBER", u16At(valueData(src, item), 2))
                 "disk" -> builder.apply("DISCNUMBER", u16At(valueData(src, item), 2))
                 "rtng" -> ratingStars = ratingValue(valueData(src, item))
@@ -98,6 +99,63 @@ object Mp4Parser {
             "\u00A9grp" to "GROUPING",
         )
 
+    /** Whether any track of the file is a picture track: an mp4 that is a video. */
+    fun hasVideo(src: TagSource): Boolean {
+        if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return false
+        val moov = findBox(src, 0, src.length, MOOV) ?: return false
+        var video = false
+        forEachBox(src, moov.childrenStart, moov.end) { box ->
+            if (box.type == "trak" && handler(src, box) == "vide") video = true
+        }
+        return video
+    }
+
+    private fun handler(
+        src: TagSource,
+        trak: Box,
+    ): String? {
+        val mdia = findBox(src, trak.childrenStart, trak.end, "mdia") ?: return null
+        val hdlr = findBox(src, mdia.childrenStart, mdia.end, "hdlr") ?: return null
+        // Version and flags, a zero, then the kind of track.
+        if (hdlr.end - hdlr.childrenStart < HANDLER_END) return null
+        return String(src.read(hdlr.childrenStart + HANDLER_END - 4, 4), Charsets.ISO_8859_1)
+    }
+
+    private const val HANDLER_END = 12L
+
+    /** An Apple Lossless track's decoder configuration, from its sample description. */
+    fun alacConfig(src: TagSource): ByteArray? {
+        if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null
+        val moov = findBox(src, 0, src.length, MOOV) ?: return null
+        var found: ByteArray? = null
+        forEachBox(src, moov.childrenStart, moov.end) { box ->
+            if (box.type == "trak" && found == null) found = alacIn(src, box)
+        }
+        return found
+    }
+
+    private fun alacIn(
+        src: TagSource,
+        trak: Box,
+    ): ByteArray? {
+        val path = listOf("mdia", "minf", "stbl", "stsd")
+        val stsd =
+            path.fold(trak as Box?) { box, name -> box?.let { findBox(src, it.childrenStart, it.end, name) } }
+                ?: return null
+        // Version, flags and a count come before the descriptions.
+        val entry = findBox(src, stsd.childrenStart + 8, stsd.end, "alac") ?: return null
+        if (entry.end - entry.childrenStart < AUDIO_ENTRY) return null
+        // QuickTime's version 1 entry has sixteen bytes more.
+        val version = src.read(entry.childrenStart + 8, 2)[1].toInt()
+        val children = entry.childrenStart + AUDIO_ENTRY + if (version == 1) 16 else 0
+        val config = findBox(src, children, entry.end, "alac") ?: return null
+        val size = config.end - config.childrenStart - 4
+        return if (size >= ALAC_CONFIG) src.read(config.childrenStart + 4, size.toInt()) else null
+    }
+
+    private const val AUDIO_ENTRY = 28L
+    private const val ALAC_CONFIG = 24L
+
     /** The first `covr` image, if any. */
     internal fun cover(src: TagSource): ByteArray? {
         if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null
@@ -108,6 +166,9 @@ object Mp4Parser {
     }
 
     // -- ilst item readers ------------------------------------------------------
+
+    /** The old `gnre` atom: ID3v1's number, plus one. */
+    private fun numberedGenre(value: ByteArray?): String? = u16At(value, 0)?.let { Genres.byNumber(it.toInt() - 1) }
 
     /** Every value of a text item, NULs between them when it has several. */
     private fun textData(

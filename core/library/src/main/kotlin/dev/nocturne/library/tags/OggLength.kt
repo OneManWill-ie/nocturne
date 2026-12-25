@@ -33,7 +33,7 @@ class OggLength(
         }
 
         /** The position recorded on the last page of the stream on which a packet ends. */
-        private fun lastGranule(
+        internal fun lastGranule(
             source: TagSource,
             serial: Int,
         ): Long? {

@@ -50,6 +50,9 @@ object OggParser {
         if (String(magic, Charsets.ISO_8859_1) != PAGE_MAGIC) return null
 
         var pos = 0L
+        // FLAC inside Ogg keeps its comments as a FLAC metadata block.
+        var flac = false
+        var first = true
         val packet = PacketBuffer()
         while (pos + PAGE_HEADER_SIZE <= src.length) {
             val header = src.read(pos, PAGE_HEADER_SIZE)
@@ -68,7 +71,10 @@ object OggParser {
                 packet.append(payload, consumed, segLen)
                 consumed += segLen
                 if (segLen < SEGMENT_TERMINATOR) {
-                    val result = tryCommentPacket(packet.toByteArray())
+                    val bytes = packet.toByteArray()
+                    if (first) flac = isFlac(bytes)
+                    first = false
+                    val result = if (flac) tryFlacComment(bytes) else tryCommentPacket(bytes)
                     if (result != null) return result
                     packet.clear()
                 }
@@ -90,6 +96,13 @@ object OggParser {
         val skip = if (isVorbis) VORBIS_COMMENT_PREFIX else OPUS_TAGS_PREFIX
         return bytes.copyOfRange(skip, bytes.size)
     }
+
+    private fun isFlac(bytes: ByteArray): Boolean =
+        bytes.size > 5 && bytes[0].toInt() == 0x7F && String(bytes, 1, 4, Charsets.ISO_8859_1) == "FLAC"
+
+    /** A metadata block of type 4, after its four-byte header. */
+    private fun tryFlacComment(bytes: ByteArray): ByteArray? =
+        if (bytes.size > 4 && bytes[0].toInt() and 0x7F == 4) bytes.copyOfRange(4, bytes.size) else null
 
     /** Growable byte buffer for multi-page packet reassembly. */
     private class PacketBuffer {

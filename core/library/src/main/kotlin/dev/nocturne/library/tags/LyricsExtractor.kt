@@ -10,8 +10,9 @@ package dev.nocturne.library.tags
 object LyricsExtractor {
     internal val NAMES = setOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCEDLYRICS", "SYNCED LYRICS")
 
-    fun extract(src: TagSource): List<String> {
-        if (src.length < 8L) return emptyList()
+    fun extract(source: TagSource): List<String> {
+        if (source.length < 8L) return emptyList()
+        val src = TagParser.tagsIn(source)
         val head = src.read(0, 8)
         val found =
             when {

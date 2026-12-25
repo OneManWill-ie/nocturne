@@ -1,9 +1,8 @@
 package dev.nocturne.library.tags
 
 /**
- * ID3v2.3 / ID3v2.4 parser: text frames, TXXX (ReplayGain), POPM (ratings).
- * ID3v2.2 is intentionally unsupported (returns empty tags) — pre-2000
- * format, not worth the third frame-id dialect for v1.
+ * ID3v2.2 to v2.4 parser: text frames, TXXX (ReplayGain), POPM (ratings).
+ * v2.2 frames are handed on under their v2.3 names.
  */
 @Suppress(
     "MagicNumber",
@@ -16,6 +15,8 @@ package dev.nocturne.library.tags
 ) // byte-level format code: early returns and offsets are the idiom
 object Id3v2Parser {
     private const val HEADER_SIZE = 10
+    private const val OLD_FRAME_HEADER = 6
+    private const val FORMAT_FLAGS = 9
     private const val MAGIC = "ID3"
     private const val FLAG_UNSYNC = 0x80
     private const val FLAG_EXTENDED = 0x40
@@ -34,7 +35,7 @@ object Id3v2Parser {
                 "TRCK" -> builder.apply("TRACKNUMBER", textFrame(payload))
                 "TPOS" -> builder.apply("DISCNUMBER", textFrame(payload))
                 "TDRC", "TYER" -> builder.apply("DATE", textFrame(payload))
-                "TCON" -> builder.apply("GENRE", textFrame(payload))
+                "TCON" -> builder.apply("GENRE", Genres.named(textFrame(payload)))
                 "TXXX" -> applyTxxx(builder, payload)
                 "POPM" -> {
                     val stars = applyPopm(payload)
@@ -50,7 +51,7 @@ object Id3v2Parser {
         return if (hasPopm) tags.copy(ratingStars = popmBest) else tags
     }
 
-    /** Visits each frame of a leading v2.3/v2.4 tag. */
+    /** Visits each frame of a leading tag, unpacked and under its v2.3/v2.4 name. */
     internal fun forEachFrame(
         src: TagSource,
         visit: (frameId: String, payload: ByteArray) -> Unit,
@@ -59,26 +60,63 @@ object Id3v2Parser {
         val head = src.read(0, HEADER_SIZE)
         if (String(head, 0, 3, Charsets.ISO_8859_1) != MAGIC) return
         val major = head[3].toInt() and 0xFF
-        if (major < 3) return // v2.2 unsupported
+        if (major !in 2..4) return
         val flags = head[5].toInt() and 0xFF
-        val tagSize = syncsafe(head, 6)
+        // A tag cut short still gives up the frames that are there.
+        val tagSize = minOf(syncsafe(head, 6).toLong(), src.length - HEADER_SIZE).toInt()
         val raw = src.read(HEADER_SIZE.toLong(), tagSize)
-        val body = if (flags and FLAG_UNSYNC != 0 && major == 3) deunsync(raw) else raw
+        val unsynced = flags and FLAG_UNSYNC != 0
+        // Up to v2.3 the whole tag is unsynchronised at once; v2.4 does it frame by frame.
+        val body = if (unsynced && major < 4) Id3Frames.deunsync(raw) else raw
 
         var pos = 0
-        if (flags and FLAG_EXTENDED != 0) {
+        if (major > 2 && flags and FLAG_EXTENDED != 0) {
             pos = skipExtendedHeader(body, pos, major)
         }
 
-        while (pos + HEADER_SIZE <= body.size) {
-            val frameId = String(body, pos, 4, Charsets.ISO_8859_1)
-            if (!frameId[0].isLetter()) break // padding reached
-            val frameSize = if (major == 4) syncsafe(body, pos + 4) else u32Be(body, pos + 4)
-            val dataStart = pos + HEADER_SIZE
-            if (frameSize < 0 || dataStart + frameSize > body.size) break
-            visit(frameId, body.copyOfRange(dataStart, dataStart + frameSize))
+        val nameSize = if (major == 2) 3 else 4
+        val headerSize = if (major == 2) OLD_FRAME_HEADER else HEADER_SIZE
+        while (pos + headerSize <= body.size) {
+            val name = String(body, pos, nameSize, Charsets.ISO_8859_1)
+            if (!name[0].isLetter()) break // padding reached
+            val frameSize = frameSize(body, pos, major)
+            val dataStart = pos + headerSize
+            if (frameSize < 0 || frameSize > body.size - dataStart) break
+            val stored = body.copyOfRange(dataStart, dataStart + frameSize)
+            if (major == 2) {
+                visit(Id3Frames.newName(name), if (name == "PIC") Id3Frames.picture(stored) else stored)
+            } else {
+                val format = body[pos + FORMAT_FLAGS].toInt() and 0xFF
+                Id3Frames.unpack(major, format, stored, unsynced)?.let { visit(name, it) }
+            }
             pos = dataStart + frameSize
         }
+    }
+
+    private fun frameSize(
+        body: ByteArray,
+        pos: Int,
+        major: Int,
+    ): Int {
+        if (major == 2) return (u32Be(body, pos + 2) and 0xFFFFFF)
+        if (major == 3) return u32Be(body, pos + 4)
+        val safe = syncsafe(body, pos + 4)
+        val plain = u32Be(body, pos + 4)
+        // Some taggers wrote v2.4 sizes the v2.3 way: believe whichever lands on a frame.
+        if (safe == plain || frameAt(body, pos + HEADER_SIZE + safe)) return safe
+        return if (frameAt(body, pos + HEADER_SIZE + plain)) plain else safe
+    }
+
+    private fun isNameByte(c: Char): Boolean = c in 'A'..'Z' || c in '0'..'9'
+
+    /** Whether a frame, padding or the end of the tag starts at [at]. */
+    private fun frameAt(
+        body: ByteArray,
+        at: Int,
+    ): Boolean {
+        if (at < 0 || at > body.size) return false
+        if (at == body.size || body[at].toInt() == 0) return true
+        return at + 4 <= body.size && (at until at + 4).all { isNameByte(body[it].toInt().toChar()) }
     }
 
     // -- frame payload readers -------------------------------------------------
@@ -212,18 +250,5 @@ object Id3v2Parser {
             ((b[at + 1].toInt() and 0xFF) shl 16) or
             ((b[at + 2].toInt() and 0xFF) shl 8) or
             (b[at + 3].toInt() and 0xFF)
-    }
-
-    /** v2.3 whole-tag unsynchronization: FF 00 -> FF. */
-    private fun deunsync(raw: ByteArray): ByteArray {
-        val out = ByteArray(raw.size)
-        var o = 0
-        var i = 0
-        while (i < raw.size) {
-            out[o++] = raw[i]
-            if (raw[i].toInt() and 0xFF == 0xFF && i + 1 < raw.size && raw[i + 1].toInt() == 0) i++
-            i++
-        }
-        return out.copyOf(o)
     }
 }

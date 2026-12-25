@@ -10,11 +10,13 @@ data class Resolution(
     val sampleRate: Int,
 ) {
     /** "24-bit / 96 kHz". */
-    val label: String
-        get() {
-            val kilohertz = BigDecimal(sampleRate).movePointLeft(KILO_DIGITS).stripTrailingZeros().toPlainString()
-            return "$bits-bit / $kilohertz kHz"
-        }
+    val label: String get() = "$bits-bit / ${kilohertz(sampleRate)}"
+}
+
+/** "44.1 kHz". */
+fun kilohertz(sampleRate: Int): String {
+    val number = BigDecimal(sampleRate).movePointLeft(KILO_DIGITS).stripTrailingZeros()
+    return number.toPlainString() + " kHz"
 }
 
 /** FLAC: "fLaC" magic + metadata blocks; type 4 is the Vorbis comment block. */

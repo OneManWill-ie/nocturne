@@ -6,6 +6,9 @@ import android.provider.MediaStore
 import dev.nocturne.library.browse.durationsFromFiles
 import dev.nocturne.library.browse.durationsToFill
 import dev.nocturne.library.db.LibraryDao
+import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.library.tags.HeaderLength
+import java.io.File
 
 /** Song lengths, which the tag reader doesn't work out: Android has usually measured them already. */
 object Durations {
@@ -28,7 +31,13 @@ object Durations {
         }
     }
 
-    private fun lengthOf(path: String): Long? =
+    private fun lengthOf(path: String): Long? = fromAndroid(path) ?: fromHeader(path)
+
+    private fun fromHeader(path: String): Long? {
+        return runCatching { FileTagSource(File(path).toPath()).use(HeaderLength::millis) }.getOrNull()
+    }
+
+    private fun fromAndroid(path: String): Long? =
         runCatching {
             val reader = MediaMetadataRetriever()
             try {

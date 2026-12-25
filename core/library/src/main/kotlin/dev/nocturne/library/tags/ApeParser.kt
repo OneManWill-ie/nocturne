@@ -21,6 +21,7 @@ object ApeParser {
             "album" to "ALBUM",
             "album artist" to "ALBUMARTIST",
             "albumartist" to "ALBUMARTIST",
+            "album_artist" to "ALBUMARTIST",
             "track" to "TRACKNUMBER",
             "tracknumber" to "TRACKNUMBER",
             "disc" to "DISCNUMBER",

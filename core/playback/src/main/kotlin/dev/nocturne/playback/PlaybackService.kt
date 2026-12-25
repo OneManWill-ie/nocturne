@@ -6,6 +6,9 @@ import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dev.nocturne.library.browse.ArtistSeparators
@@ -50,10 +53,12 @@ class PlaybackService : MediaLibraryService() {
         unwatchSettings = store.watch { loudness.settings = it }
         val player =
             ExoPlayer.Builder(this, GainRenderersFactory(this, loudness))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(this, extractors()))
                 // true = ExoPlayer manages audio focus for us
                 .setAudioAttributes(MUSIC_ATTRIBUTES, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build()
+        player.addListener(PlayFailures(this, player))
         val callback = LibraryCallback(this, libraryScope, CarLibraries.create?.invoke(applicationContext))
         val session = MediaLibrarySession.Builder(this, player, callback)
         // Without this a tap on the player's notification does nothing.
@@ -119,3 +124,10 @@ class PlaybackService : MediaLibraryService() {
                 .build()
     }
 }
+
+/** Media3's readers, and ours for AIFF. */
+private fun extractors(): ExtractorsFactory =
+    ExtractorsFactory {
+        val usual = DefaultExtractorsFactory().createExtractors()
+        Array(usual.size + 1) { if (it == 0) AiffExtractor() else usual[it - 1] }
+    }

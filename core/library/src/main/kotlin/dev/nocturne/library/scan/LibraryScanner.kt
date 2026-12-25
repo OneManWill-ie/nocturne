@@ -3,6 +3,7 @@ package dev.nocturne.library.scan
 import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.library.tags.Mp4Parser
 import dev.nocturne.library.tags.ParsedTags
 import dev.nocturne.library.tags.TagParser
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +118,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                     file: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
-                    if (attrs.isRegularFile && extensionOf(file) in supportedExtensions) {
+                    if (attrs.isRegularFile && extensionOf(file) in supportedExtensions && !isVideo(file)) {
                         files.add(file)
                         if (files.size % FOUND_STEP == 0) onProgress(ScanProgress(files.size, 0, 0, 0))
                     } else if (attrs.isRegularFile) {
@@ -247,6 +248,10 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         }
         return vanished.size
     }
+
+    /** An mp4 may be a film; the other extensions say they are sound. */
+    private fun isVideo(path: Path): Boolean =
+        extensionOf(path) == "mp4" && runCatching { FileTagSource(path).use(Mp4Parser::hasVideo) }.getOrDefault(false)
 
     private val supportedExtensions: Set<String> by lazy {
         LibraryContract.SUPPORTED_EXTENSIONS

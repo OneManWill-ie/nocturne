@@ -188,7 +188,7 @@ private fun mimeTypeFor(path: String): String? =
         "opus", "ogg", "oga" -> MimeTypes.AUDIO_OGG
         "mp3" -> MimeTypes.AUDIO_MPEG
         "flac" -> MimeTypes.AUDIO_FLAC
-        "m4a", "mp4" -> MimeTypes.AUDIO_MP4
+        "m4a", "m4b", "mp4" -> MimeTypes.AUDIO_MP4
         else -> null
     }
 

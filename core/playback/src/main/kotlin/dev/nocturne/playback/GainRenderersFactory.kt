@@ -27,6 +27,23 @@ internal class GainRenderersFactory(
 ) : DefaultRenderersFactory(context) {
     private val streams = LoudnessStreams()
 
+    /** The renderer's own timeline is protected, so it is read from inside a subclass. */
+    private fun alacRenderer(
+        handler: Handler,
+        listener: AudioRendererEventListener,
+        sink: AudioSink,
+    ) = object : AlacRenderer(handler, listener, sink) {
+        override fun onStreamChanged(
+            formats: Array<out Format>,
+            startPositionUs: Long,
+            offsetUs: Long,
+            mediaPeriodId: MediaSource.MediaPeriodId,
+        ) {
+            super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
+            noteStream(timeline, mediaPeriodId, offsetUs)
+        }
+    }
+
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
@@ -46,12 +63,52 @@ internal class GainRenderersFactory(
         eventListener: AudioRendererEventListener,
         out: ArrayList<Renderer>,
     ) {
+        // Ours goes first: the same Apple Lossless decoder on every device.
+        out.add(alacRenderer(eventHandler, eventListener, audioSink))
         out.add(
             GainRenderer(context, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink),
         )
     }
 
     /** Notes where each track starts, which is all the sink can't tell for itself. */
+    private fun noteStream(
+        timeline: Timeline,
+        periodId: MediaSource.MediaPeriodId,
+        offsetUs: Long,
+    ) {
+        streams.add(describe(timeline, periodId.periodUid, offsetUs))
+    }
+
+    private fun describe(
+        timeline: Timeline,
+        periodUid: Any,
+        offsetUs: Long,
+    ): LoudnessStream {
+        if (timeline.getIndexOfPeriod(periodUid) == C.INDEX_UNSET) return LoudnessStream(offsetUs, null, null, null)
+        val index = timeline.getPeriodByUid(periodUid, Timeline.Period()).windowIndex
+
+        val window = Timeline.Window()
+
+        fun item(at: Int): MediaItem? {
+            return if (at in 0 until timeline.windowCount) timeline.getWindow(at, window).mediaItem else null
+        }
+
+        val path = item(index)?.localConfiguration?.uri?.path
+        return LoudnessStream(
+            offsetUs,
+            item(index)?.mediaId,
+            item(index - 1)?.mediaId,
+            item(index + 1)?.mediaId,
+            path?.let(::oggLength),
+        )
+    }
+
+    /** Reads the file's last page: a few milliseconds, well before the track is heard. */
+    private fun oggLength(path: String): OggLength? {
+        return runCatching { FileTagSource(Paths.get(path)).use(OggLength::read) }.getOrNull()
+    }
+
+    /** The platform's decoders, reporting each new track. */
     @Suppress("LongParameterList") // Media3's constructor
     private inner class GainRenderer(
         context: Context,
@@ -68,36 +125,7 @@ internal class GainRenderersFactory(
             mediaPeriodId: MediaSource.MediaPeriodId,
         ) {
             super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
-            streams.add(describe(timeline, mediaPeriodId.periodUid, offsetUs))
-        }
-
-        private fun describe(
-            timeline: Timeline,
-            periodUid: Any,
-            offsetUs: Long,
-        ): LoudnessStream {
-            if (timeline.getIndexOfPeriod(periodUid) == C.INDEX_UNSET) return LoudnessStream(offsetUs, null, null, null)
-            val index = timeline.getPeriodByUid(periodUid, Timeline.Period()).windowIndex
-
-            val window = Timeline.Window()
-
-            fun item(at: Int): MediaItem? {
-                return if (at in 0 until timeline.windowCount) timeline.getWindow(at, window).mediaItem else null
-            }
-
-            val path = item(index)?.localConfiguration?.uri?.path
-            return LoudnessStream(
-                offsetUs,
-                item(index)?.mediaId,
-                item(index - 1)?.mediaId,
-                item(index + 1)?.mediaId,
-                path?.let(::oggLength),
-            )
-        }
-
-        /** Reads the file's last page: a few milliseconds, well before the track is heard. */
-        private fun oggLength(path: String): OggLength? {
-            return runCatching { FileTagSource(Paths.get(path)).use(OggLength::read) }.getOrNull()
+            noteStream(timeline, mediaPeriodId, offsetUs)
         }
     }
 }
