@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import dev.nocturne.library.browse.durationsFromFiles
 import dev.nocturne.library.browse.durationsToFill
+import dev.nocturne.library.browse.firstLength
 import dev.nocturne.library.db.LibraryDao
 import dev.nocturne.library.tags.FileTagSource
 import dev.nocturne.library.tags.HeaderLength
@@ -31,7 +32,7 @@ object Durations {
         }
     }
 
-    private fun lengthOf(path: String): Long? = fromAndroid(path) ?: fromHeader(path)
+    private fun lengthOf(path: String): Long? = firstLength(path, ::fromAndroid, ::fromHeader)
 
     private fun fromHeader(path: String): Long? {
         return runCatching { FileTagSource(File(path).toPath()).use(HeaderLength::millis) }.getOrNull()

@@ -21,3 +21,9 @@ fun durationsFromFiles(
         .filter { it.durationMs == null }
         .mapNotNull { track -> measure(track.path)?.takeIf { it > 0L }?.let { track.id to it } }
         .toMap()
+
+/** The first real length the [measures] give for [path]: 0 is how Android says it couldn't tell. */
+fun firstLength(
+    path: String,
+    vararg measures: (String) -> Long?,
+): Long? = measures.firstNotNullOfOrNull { measure -> measure(path)?.takeIf { it > 0L } }
