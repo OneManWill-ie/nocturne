@@ -29,6 +29,38 @@ fun Modifier.holdSideways(): Modifier {
     return pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }
 }
 
+/** Whether a drag's first movement past [slop] is rightwards, rather than left, up or down. */
+fun headsRight(
+    dx: Float,
+    dy: Float,
+    slop: Float,
+): Boolean = dx > slop && dx > abs(dy)
+
+/**
+ * For a row that only swipes to the left: a drag that sets off rightwards is
+ * taken before the row or anything in it sees it, so it neither moves nor taps.
+ */
+fun Modifier.refuseRightSwipes(): Modifier {
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var ours = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }?.takeIf { it.pressed } ?: break
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                val slop = viewConfiguration.touchSlop
+                // Leftwards, or the list scrolling: not ours.
+                val scrolling = abs(dy) > slop && abs(dy) >= abs(dx)
+                if (!ours && (dx < -slop || scrolling)) return@awaitEachGesture
+                ours = ours || headsRight(dx, dy, slop)
+                if (ours) change.consume()
+            }
+        }
+    }
+}
+
 /** A swipe to the right anywhere calls [onBack]; does nothing when that is null. */
 fun Modifier.swipeBack(onBack: (() -> Unit)?): Modifier =
     if (onBack == null) {

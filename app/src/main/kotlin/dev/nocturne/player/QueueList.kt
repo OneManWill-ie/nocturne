@@ -148,6 +148,7 @@ internal fun SwipeToRemove(
     val swiping by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
     val ground = if (swiping) MaterialTheme.colorScheme.surface else Color.Transparent
     SwipeToDismissBox(
+        modifier = Modifier.refuseRightSwipes(),
         state = state,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
@@ -160,7 +161,15 @@ internal fun SwipeToRemove(
                 }
             }
         },
-    ) { Box(Modifier.background(ground)) { content() } }
+    ) {
+        // Swiped left and flicked back, the row's spring would carry it past its place.
+        val inPlace =
+            Modifier.graphicsLayer {
+                val offset = runCatching { state.requireOffset() }.getOrDefault(0f)
+                translationX = -offset.coerceAtLeast(0f)
+            }
+        Box(inPlace.background(ground)) { content() }
+    }
 }
 
 /** A row of a list that can be rearranged: the queue, or a playlist. */

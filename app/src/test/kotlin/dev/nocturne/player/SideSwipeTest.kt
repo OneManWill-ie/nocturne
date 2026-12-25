@@ -16,4 +16,12 @@ class SideSwipeTest {
         assertFalse(goesBack(dx = 250f, dy = -300f, far = 200f))
         assertFalse(goesBack(dx = -300f, dy = 0f, far = 200f))
     }
+
+    @Test
+    fun onlyADragSettingOffRightwardsIsRefused() {
+        assertTrue(headsRight(dx = 30f, dy = 5f, slop = 20f))
+        assertFalse(headsRight(dx = -30f, dy = 0f, slop = 20f))
+        assertFalse(headsRight(dx = 30f, dy = 40f, slop = 20f))
+        assertFalse(headsRight(dx = 10f, dy = 0f, slop = 20f))
+    }
 }
