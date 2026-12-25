@@ -11,8 +11,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import dev.nocturne.library.tags.ArtExtractor
-import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.library.tags.coverData
 import dev.nocturne.playback.R
 import java.nio.file.Paths
 
@@ -28,7 +27,7 @@ private const val NOTE_PART = 0.3f
 fun widgetCover(path: String?): Bitmap? {
     if (path == null) return null
     // A missing or damaged picture is just "no art".
-    return runCatching { FileTagSource(Paths.get(path)).use(ArtExtractor::extract)?.let(::decoded) }.getOrNull()
+    return runCatching { coverData(Paths.get(path))?.let(::decoded) }.getOrNull()
 }
 
 private fun decoded(data: ByteArray): Bitmap? {

@@ -176,7 +176,12 @@ fun trackToMediaItem(track: TrackEntity): MediaItem =
                 .setTitle(track.title)
                 // The notification and car displays show this one.
                 .setArtist(joinArtists(track.artist))
-                .setExtras(Bundle().apply { putString(ARTIST_TAG, track.artist) })
+                .setExtras(
+                    Bundle().apply {
+                        putString(ARTIST_TAG, track.artist)
+                        putString(FILE_PATH, track.path)
+                    },
+                )
                 .setAlbumArtist(track.albumArtist)
                 .setAlbumTitle(track.album)
                 .build(),

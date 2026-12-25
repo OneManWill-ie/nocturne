@@ -63,6 +63,8 @@ data class Appearance(
     val queueFill: Boolean = true,
     /** Whether songs can be given stars at all. */
     val stars: Boolean = true,
+    /** A song with no picture of its own shows the one in its folder. */
+    val folderArt: Boolean = true,
     /** How much of the blurred cover shows behind the screens; 0 for none. */
     val cover: Float = 0.35f,
 )
@@ -90,6 +92,7 @@ class AppearanceStore(context: Context) {
             queueBars = preferences.getBoolean(QUEUE_BARS, usual.queueBars),
             queueFill = preferences.getBoolean(QUEUE_FILL, usual.queueFill),
             stars = preferences.getBoolean(STARS, usual.stars),
+            folderArt = preferences.getBoolean(FOLDER_ART, usual.folderArt),
             cover = preferences.getFloat(COVER, usual.cover),
         )
     }
@@ -107,6 +110,7 @@ class AppearanceStore(context: Context) {
             .putBoolean(QUEUE_BARS, appearance.queueBars)
             .putBoolean(QUEUE_FILL, appearance.queueFill)
             .putBoolean(STARS, appearance.stars)
+            .putBoolean(FOLDER_ART, appearance.folderArt)
             .putFloat(COVER, appearance.cover)
             .apply()
     }
@@ -130,6 +134,7 @@ class AppearanceStore(context: Context) {
         const val QUEUE_BARS = "queue_bars"
         const val QUEUE_FILL = "queue_fill"
         const val STARS = "stars"
+        const val FOLDER_ART = "folder_art"
         const val COVER = "cover"
     }
 }

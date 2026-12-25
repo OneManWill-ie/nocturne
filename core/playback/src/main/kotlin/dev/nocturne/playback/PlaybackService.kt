@@ -42,6 +42,7 @@ class PlaybackService : MediaLibraryService() {
     private var widgets: WidgetUpdater? = null
     private var sleeper: SleepDriver? = null
     private var history: PlayRecorder? = null
+    private var art: SessionArt? = null
 
     private val loudness = LoudnessBook()
     private val libraryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -70,6 +71,7 @@ class PlaybackService : MediaLibraryService() {
         val session = MediaLibrarySession.Builder(this, outward, callback)
         // Without this a tap on the player's notification does nothing.
         openApp(this)?.let(session::setSessionActivity)
+        session.setBitmapLoader(SessionArt(this).also { art = it })
         mediaSession = session.build()
 
         val artists = ArtistSeparators(this).also { it.applyMark() }
@@ -110,6 +112,7 @@ class PlaybackService : MediaLibraryService() {
         history?.stop()
         unwatchSettings?.invoke()
         libraryScope.cancel()
+        art?.release()
         mediaSession?.run {
             player.release()
             release()

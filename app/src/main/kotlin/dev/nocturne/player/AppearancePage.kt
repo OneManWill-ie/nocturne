@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.tags.FolderArt
 import kotlin.math.roundToInt
 
 /** Accent, background and how much of the cover shows behind it all. */
@@ -39,14 +40,7 @@ fun AppearancePage(onBack: () -> Unit) {
         PageChoices(listOf(false, true), appearance.black, ::backgroundLabel) {
             store.save(appearance.copy(black = it))
         }
-        SectionTitle("Cover art")
-        val percent = (appearance.cover * PERCENT).roundToInt()
-        val shown = if (percent == 0) "Off" else "$percent%"
-        SettingSlider("Behind every screen: $shown", appearance.cover, 0f..MOST_COVER) {
-            // Whole steps of five, so Off is easy to find.
-            store.save(appearance.copy(cover = (it * STEPS).roundToInt() / STEPS))
-        }
-        SettingNote("For pure black, choose Black and turn this off.", Modifier.padding(SettingSide, 0.dp))
+        CoverArtSettings(appearance, store)
         SectionTitle("Artist and album pages take colour from")
         PageChoices(PageColours.entries, appearance.pageColours, PageColours::label) {
             store.save(appearance.copy(pageColours = it))
@@ -75,6 +69,30 @@ fun AppearancePage(onBack: () -> Unit) {
             store.save(appearance.copy(lossyLine = it))
         }
     }
+}
+
+@Composable
+private fun CoverArtSettings(
+    appearance: Appearance,
+    store: AppearanceStore,
+) {
+    SectionTitle("Cover art")
+    SettingSwitch("Use the folder's picture when a song has none", appearance.folderArt) {
+        store.save(appearance.copy(folderArt = it))
+        FolderArt.enabled = it
+        forgetCovers()
+    }
+    SettingNote(
+        "Files named cover, folder, front or AlbumArt. Android 11 and later needs All files access.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
+    val percent = (appearance.cover * PERCENT).roundToInt()
+    val shown = if (percent == 0) "Off" else "$percent%"
+    SettingSlider("Behind every screen: $shown", appearance.cover, 0f..MOST_COVER) {
+        // Whole steps of five, so Off is easy to find.
+        store.save(appearance.copy(cover = (it * STEPS).roundToInt() / STEPS))
+    }
+    SettingNote("For pure black, choose Black and turn this off.", Modifier.padding(SettingSide, 0.dp))
 }
 
 private fun backgroundLabel(black: Boolean): String = if (black) "Black (AMOLED)" else "Dark"

@@ -2,6 +2,7 @@ package dev.nocturne.player
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nocturne.library.tags.FolderArt
 import java.io.File
 
 /** Reads every setting for export, and puts imported ones in place. */
@@ -33,6 +34,8 @@ internal object SettingsBackup {
         // These two are held in memory; the rest is read afresh when the screen restarts.
         SortWords.load(context)
         BrowseFolders.load(context)
+        FolderArt.enabled = AppearanceStore(context).load().folderArt
+        forgetCovers()
     }
 
     private fun SharedPreferences.Editor.put(

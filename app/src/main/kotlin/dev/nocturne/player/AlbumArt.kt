@@ -22,8 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
-import dev.nocturne.library.tags.ArtExtractor
-import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.library.tags.coverData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Paths
@@ -49,6 +48,12 @@ private object ArtCache {
             ): Int = value.byteCount
         }
 
+    /** Forgets every cover, after a change in where they come from. */
+    fun clear() {
+        artless.clear()
+        bitmaps.evictAll()
+    }
+
     fun cached(
         path: String,
         sizePx: Int,
@@ -73,7 +78,7 @@ private object ArtCache {
         path: String,
         sizePx: Int,
     ): Bitmap? {
-        val data = FileTagSource(Paths.get(path)).use(ArtExtractor::extract) ?: return null
+        val data = coverData(Paths.get(path)) ?: return null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, options)
         var sample = 1
@@ -104,6 +109,8 @@ private object ArtCache {
     private const val BACKDROP_PX = 48
     private const val BLUR_RADIUS = 6
 }
+
+fun forgetCovers() = ArtCache.clear()
 
 /** The cover of the file at [path], about [sizePx] across; null if it has none. */
 suspend fun coverBitmap(
