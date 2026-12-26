@@ -9,6 +9,7 @@ import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -29,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import dev.nocturne.library.browse.TrackGroup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -77,11 +80,15 @@ fun ArtistTitle(
     alignment: Alignment = Alignment.CenterStart,
     name: @Composable () -> Unit,
 ) {
-    val logo = rememberLogo(artist, musicRoot)
-    if (logo == null) {
-        name()
-    } else {
+    val look = lookForLogo(artist, musicRoot)
+    val logo = look.logo
+    if (logo != null) {
         LogoImage(logo, artist.name, Modifier.height(height), alignment)
+    } else if (look.coming) {
+        // Its room is held, so the name doesn't show only to be swapped out.
+        Spacer(Modifier.height(height))
+    } else {
+        name()
     }
 }
 
@@ -113,15 +120,27 @@ fun rememberLogo(
     artist: TrackGroup,
     musicRoot: String,
     listed: Boolean = false,
-): Logo? {
+): Logo? = lookForLogo(artist, musicRoot, listed).logo
+
+/** A search for a logo: the [logo] so far, and whether one may still be [coming]. */
+class LogoLook(val logo: Logo?, val coming: Boolean)
+
+@Composable
+fun lookForLogo(
+    artist: TrackGroup,
+    musicRoot: String,
+    listed: Boolean = false,
+): LogoLook {
     val context = LocalContext.current
     val choices = remember(context) { LogoStore(context).load() }
     val key = listOf(artist.name, LogoShelf.version, musicRoot, choices.lighten).joinToString("\u0000")
     var logo by remember(artist.key) { mutableStateOf(LogoCache.get(key).takeIf { choices.show }) }
+    var settled by remember(artist.key) { mutableStateOf(!choices.show || LogoCache.knows(key)) }
     LaunchedEffect(artist.key, key) {
         if (!choices.show) return@LaunchedEffect
         if (listed && LogoCache.knows(key)) {
             logo = LogoCache.get(key)
+            settled = true
             return@LaunchedEffect
         }
         withContext(Dispatchers.IO) {
@@ -129,11 +148,24 @@ fun rememberLogo(
             logo = load(context, artist, musicRoot, choices)
             LogoCache.put(key, logo)
             // Looked for online only when there is nothing here.
-            val wanted = logo == null && choices.fetch && !listed
-            if (wanted && fetchLogo(context, artist, choices)) LogoShelf.changed()
+            val wanted = logo == null && choices.fetch && !listed && !LogoMisses(context).missed(artist.name)
+            if (!wanted) {
+                settled = true
+            } else {
+                // A slow connection shouldn't leave the page with no name on it.
+                val patience =
+                    launch {
+                        delay(LOGO_PATIENCE_MS)
+                        settled = true
+                    }
+                val fetched = fetchLogo(context, artist, choices)
+                patience.cancel()
+                // Found: not settled yet, the next look is the one that reads it.
+                if (fetched) LogoShelf.changed() else settled = true
+            }
         }
     }
-    return logo
+    return LogoLook(logo, coming = logo == null && !settled)
 }
 
 private fun load(
@@ -192,6 +224,7 @@ fun LogoPicker(menus: Menus) {
     }
 }
 
+private const val LOGO_PATIENCE_MS = 2_000L
 private const val WIDEST = 1000
 private const val SAMPLES = 48
 private const val CACHE_BYTES = 24 * 1024 * 1024

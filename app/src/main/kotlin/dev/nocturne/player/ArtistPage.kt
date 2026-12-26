@@ -265,7 +265,8 @@ private fun PlainHeader(
     ) {
         val context = LocalContext.current
         val shade = remember(context) { LogoStore(context).load().shade }
-        val logo = rememberLogo(artist, musicRoot)
+        val look = lookForLogo(artist, musicRoot)
+        val logo = look.logo
         // A page colour that the logo already stands out from needs no shade.
         val onTint = tint != null && colourSuitsLogo(tint, logo?.light)
         val wash = logo?.light?.takeIf { shade && !onTint }?.let { if (it) DarkWash else LightWash }
@@ -292,6 +293,8 @@ private fun PlainHeader(
                 val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
                 // Over its own wash, or a colour that suits it, a dark logo needs no whitening.
                 LogoImage(logo, artist.name, shape, Alignment.Center, plain = wash != null || onTint)
+            } else if (look.coming) {
+                Spacer(Modifier.height(tall))
             } else {
                 Box(Modifier.height(tall), Alignment.Center) {
                     Text(
