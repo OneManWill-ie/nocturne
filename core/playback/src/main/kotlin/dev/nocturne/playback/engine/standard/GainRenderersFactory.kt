@@ -3,6 +3,8 @@
 package dev.nocturne.playback.engine.standard
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaFormat
 import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -119,6 +121,20 @@ internal class GainRenderersFactory(
         listener: AudioRendererEventListener,
         sink: AudioSink,
     ) : MediaCodecAudioRenderer(context, selector, fallback, handler, listener, sink) {
+        /** Media3 asks every decoder for float once it may; only some sources have the depth for it. */
+        override fun getMediaFormat(
+            format: Format,
+            codecMimeType: String,
+            codecMaxInputSize: Int,
+            codecOperatingRate: Float,
+        ): MediaFormat =
+            super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate).also {
+                val asked = it.containsKey(MediaFormat.KEY_PCM_ENCODING)
+                if (asked && !exceeds16Bits(format.sampleMimeType, format.pcmEncoding, format.initializationData)) {
+                    it.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                }
+            }
+
         override fun onStreamChanged(
             formats: Array<out Format>,
             startPositionUs: Long,

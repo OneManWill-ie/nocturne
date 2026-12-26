@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
+import dev.nocturne.playback.PlaybackStore
 import dev.nocturne.playback.engine.LoudnessBook
 import dev.nocturne.playback.engine.PlayerEngine
 
@@ -23,8 +24,13 @@ internal class StandardEngine(
     context: Context,
     loudness: LoudnessBook,
 ) : PlayerEngine {
+    // Float output is what carries more than 16 bits through; see [exceeds16Bits].
+    private val renderers =
+        GainRenderersFactory(context, loudness)
+            .setEnableAudioFloatOutput(PlaybackStore(context).load().fullDepth)
+
     private val exo =
-        ExoPlayer.Builder(context, GainRenderersFactory(context, loudness))
+        ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractors()))
             // true = ExoPlayer manages audio focus for us
             .setAudioAttributes(musicAttributes(), true)

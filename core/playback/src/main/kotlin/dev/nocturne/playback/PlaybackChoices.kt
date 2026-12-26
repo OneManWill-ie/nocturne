@@ -19,6 +19,8 @@ data class PlaybackChoices(
     val softSeek: Boolean = true,
     /** On a headset's one button, two presses are next and three previous. */
     val headsetPresses: Boolean = true,
+    /** Files with more than 16 bits keep them; read when the player is made. */
+    val fullDepth: Boolean = true,
 )
 
 /** The playback settings, shared by the settings page and the player. */
@@ -33,6 +35,7 @@ class PlaybackStore(context: Context) {
             fade = PlayFade.entries.firstOrNull { it.name == fade } ?: defaults.fade,
             softSeek = preferences.getBoolean(SOFT_SEEK, defaults.softSeek),
             headsetPresses = preferences.getBoolean(HEADSET_PRESSES, defaults.headsetPresses),
+            fullDepth = preferences.getBoolean(FULL_DEPTH, defaults.fullDepth),
         )
     }
 
@@ -42,6 +45,7 @@ class PlaybackStore(context: Context) {
             .putString(FADE, choices.fade.name)
             .putBoolean(SOFT_SEEK, choices.softSeek)
             .putBoolean(HEADSET_PRESSES, choices.headsetPresses)
+            .putBoolean(FULL_DEPTH, choices.fullDepth)
             .apply()
     }
 
@@ -50,5 +54,6 @@ class PlaybackStore(context: Context) {
         const val FADE = "fade"
         const val SOFT_SEEK = "soft_seek"
         const val HEADSET_PRESSES = "headset_presses"
+        const val FULL_DEPTH = "full_depth"
     }
 }

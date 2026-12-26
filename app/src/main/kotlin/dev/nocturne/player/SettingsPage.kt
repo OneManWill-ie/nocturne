@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.NameOrder
+import dev.nocturne.playback.PlaybackStore
 import dev.nocturne.playback.lastfm.LastFmStore
 
 private enum class SettingsTab(val title: String) {
@@ -91,11 +92,23 @@ private fun PlaybackSettings(actions: LibraryActions) {
         actions.navigator.open(DetailKind.NowPlayingButtons, "")
     }
     Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
+    FullDepthSwitch()
     Setting("ReplayGain", "Loudness levelling and preamp") {
         actions.navigator.open(DetailKind.ReplayGain, "")
     }
     Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
     Setting("Play history", "Recently and most played") { actions.navigator.open(DetailKind.History, "") }
+}
+
+@Composable
+private fun FullDepthSwitch() {
+    val context = LocalContext.current
+    val store = remember(context) { PlaybackStore(context) }
+    var full by remember { mutableStateOf(store.load().fullDepth) }
+    SettingSwitch("Keep 24-bit files in full (from the next start)", full) {
+        full = it
+        store.save(store.load().copy(fullDepth = it))
+    }
 }
 
 @Composable
