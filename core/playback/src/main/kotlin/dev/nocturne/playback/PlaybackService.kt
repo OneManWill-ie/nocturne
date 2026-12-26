@@ -63,6 +63,8 @@ class PlaybackService : MediaLibraryService() {
                 .setSeekBackIncrementMs(WIND_MS)
                 .setSeekForwardIncrementMs(WIND_MS)
                 .build()
+        // The next song is opened ahead, so skipping to it needn't wait for the file.
+        player.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US)
         player.addListener(PlayFailures(this, player))
         val playback = PlaybackStore(this)
         val outward = SessionPlayer(player, queueScope, playback::load)
@@ -125,6 +127,9 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val SQL_CHUNK = 900
         const val WIND_MS = 10_000L
+
+        /** How much of the next song is read before it is its turn. */
+        const val PRELOAD_NEXT_US = 10_000_000L
 
         /** Process-lifetime, not cancelled with the service: the final queue save must finish. */
         val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
