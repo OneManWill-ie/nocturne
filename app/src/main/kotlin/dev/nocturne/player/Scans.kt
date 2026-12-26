@@ -75,6 +75,18 @@ object Scans {
         ScanService.start(app)
     }
 
+    /** A [quick] look, once any scan that was asked for is over. */
+    fun lookAgain(
+        context: Context,
+        dir: File,
+    ) {
+        val app = context.applicationContext
+        scope.launch {
+            asked?.join()
+            quick(app, dir)
+        }
+    }
+
     /** A quiet look for new, changed and removed files. */
     fun quick(
         context: Context,

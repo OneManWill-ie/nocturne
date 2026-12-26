@@ -38,6 +38,7 @@ fun LogoPage(onBack: () -> Unit) {
             note,
         )
         if (choices.show) {
+            HiddenPictures()
             SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
             SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
             SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
@@ -50,6 +51,13 @@ fun LogoPage(onBack: () -> Unit) {
             LogoOnline(choices, save)
         }
     }
+}
+
+/** From Android 11, pictures among the music are kept from an app without "All files access". */
+@Composable
+private fun HiddenPictures() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    AllFilesRow("Not allowed, so Android hides logo.png files from Nocturne. Tap to allow it")
 }
 
 @Composable

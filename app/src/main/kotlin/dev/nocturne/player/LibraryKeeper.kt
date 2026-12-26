@@ -45,9 +45,7 @@ class LibraryKeeper(
 
     /** Where the library is: the chosen folder, or the phone's Music folder. */
     val musicDir: File
-        get() =
-            (picked ?: preferences.getString(FOLDER_KEY, null))?.let(::File)
-                ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        get() = picked?.let(::File) ?: folderIn(activity)
 
     private val preferences get() = activity.getSharedPreferences("library", Context.MODE_PRIVATE)
 
@@ -161,6 +159,10 @@ class LibraryKeeper(
     companion object {
         /** Where the chosen folder is kept in the "library" preferences. */
         const val FOLDER_KEY = "music_folder"
+
+        fun folderIn(context: Context): File =
+            context.getSharedPreferences("library", Context.MODE_PRIVATE).getString(FOLDER_KEY, null)?.let(::File)
+                ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
 
         private const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
         private const val BACK_AGAIN_MS = 30_000L

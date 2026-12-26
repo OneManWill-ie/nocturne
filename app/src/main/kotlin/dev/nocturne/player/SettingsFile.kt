@@ -33,7 +33,7 @@ internal val CacheFiles = setOf("logo_misses", "translations")
 /** What belongs to this phone or is just where things were left, and never travels. */
 private val staysHere =
     mapOf(
-        "library" to setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only"),
+        "library" to setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only", "asked_all_files"),
         "lastfm" to setOf("token", "session_key", "user"),
         "widget" to setOf("title", "artist", "playing", "path", "place"),
     )

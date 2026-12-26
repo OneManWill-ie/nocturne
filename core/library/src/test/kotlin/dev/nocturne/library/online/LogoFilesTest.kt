@@ -45,6 +45,35 @@ class LogoFilesTest {
     }
 
     @Test
+    fun aLogoInAnyOfTheArtistsFoldersIsFound() {
+        val lossless = file("flac/Muse/Origin/01.flac")
+        val lossy = file("opus/Muse/Origin/01.opus")
+        val logo = file("opus/Muse/logo.png")
+
+        assertEquals(logo, libraryLogo(listOf(lossless.path, lossy.path), "Muse", root))
+    }
+
+    @Test
+    fun albumFoldersAreLookedInToo() {
+        val inside = file("Muse/Origin/01.flac")
+        val logo = file("Muse/Origin/logo.png")
+        assertEquals(logo, libraryLogo(listOf(inside.path), "Muse", root))
+
+        val beside = file("Tool - Lateralus/01.flac")
+        val other = file("Tool - Lateralus/clearlogo.png")
+        assertEquals(other, libraryLogo(listOf(beside.path), "Tool", root))
+    }
+
+    @Test
+    fun aGuestDoesNotTakeTheHostsLogo() {
+        val song = file("Host/Album/01.flac")
+        file("Host/logo.png")
+        file("Host/Album/logo.png")
+
+        assertNull(libraryLogo(listOf(song.path), "Guest", root))
+    }
+
+    @Test
     fun aSavedLogoGoesToTheArtistsFolderOrElseTheSharedOne() {
         val filed = file("Muse/Origin/01.flac")
         val loose = file("mix/02.flac")

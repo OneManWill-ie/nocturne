@@ -26,22 +26,23 @@ internal fun ScanSettings() {
         choices.skipsMarked = it
     }
     // Older Android shows every file to anyone who can read music.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) AllFilesRow()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        AllFilesRow(
+            "Not allowed: only songs Android has listed are found, and no logo.png or folder pictures",
+        )
+    }
 }
 
+/** Says whether "All files access" is on, or else what [missing] it, and opens Android's screen. */
 @Composable
-private fun AllFilesRow() {
+internal fun AllFilesRow(missing: String) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(FileAccess.canWrite(context)) }
     val screen =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             allowed = FileAccess.canWrite(context)
+            seeHiddenFiles(context)
         }
-    val detail =
-        if (allowed) {
-            "Allowed: the music folder is read directly"
-        } else {
-            "Not allowed: only songs Android has listed are found. Allow it if some are missing"
-        }
+    val detail = if (allowed) "Allowed: the music folder is read directly" else missing
     Setting("All files access", detail) { screen.launch(FileAccess.settingsIntent(context)) }
 }

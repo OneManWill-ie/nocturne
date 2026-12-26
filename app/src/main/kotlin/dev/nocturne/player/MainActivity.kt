@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                             ),
                     )
                     writeGate.Prompt()
+                    AllFilesPrompt(hasLibrary = tracks.isNotEmpty() || keeper.status != null)
                 }
             }
         }
