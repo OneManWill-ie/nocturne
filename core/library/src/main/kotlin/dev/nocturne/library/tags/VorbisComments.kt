@@ -142,6 +142,7 @@ object VorbisComments {
                 album = text("ALBUM"),
                 trackNumber = int("TRACKNUMBER"),
                 discNumber = int("DISCNUMBER"),
+                discName = text("DISCNAME")?.trim() ?: text("DISCSUBTITLE")?.trim(),
                 year = year("DATE") ?: year("YEAR"),
                 genre = text("GENRE"),
                 rgTrackGain = db("REPLAYGAIN_TRACK_GAIN") ?: r128("R128_TRACK_GAIN"),

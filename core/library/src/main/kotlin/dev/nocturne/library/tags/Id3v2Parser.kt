@@ -34,6 +34,7 @@ object Id3v2Parser {
                 "TPE2" -> builder.apply("ALBUMARTIST", textFrame(payload))
                 "TRCK" -> builder.apply("TRACKNUMBER", textFrame(payload))
                 "TPOS" -> builder.apply("DISCNUMBER", textFrame(payload))
+                "TSST" -> builder.apply("DISCSUBTITLE", textFrame(payload))
                 "TDRC", "TYER" -> builder.apply("DATE", textFrame(payload))
                 "TCON" -> builder.apply("GENRE", Genres.named(textFrame(payload)))
                 "TXXX" -> applyTxxx(builder, payload)
@@ -156,6 +157,7 @@ object Id3v2Parser {
             "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK",
             "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK",
             "REPLAYGAIN_REFERENCE_LOUDNESS",
+            "DISCNAME", "DISCSUBTITLE",
             -> builder.apply(key, value.substringBefore('\u0000').trim())
         }
     }

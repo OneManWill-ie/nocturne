@@ -238,6 +238,7 @@ class LibraryScanner(
             album = tags.album,
             trackNumber = tags.trackNumber,
             discNumber = tags.discNumber,
+            discName = tags.discName,
             year = tags.year,
             genre = tags.genre,
             sizeBytes = attrs.size(),

@@ -85,6 +85,7 @@ object AllTags {
             "TALB" to "ALBUM",
             "TRCK" to "TRACKNUMBER",
             "TPOS" to "DISCNUMBER",
+            "TSST" to "DISCSUBTITLE",
             "TDRC" to "DATE",
             "TYER" to "DATE",
             "TCON" to "GENRE",

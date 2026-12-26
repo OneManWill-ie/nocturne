@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
 import dev.nocturne.library.browse.count
+import dev.nocturne.library.browse.discHeadings
 import dev.nocturne.library.browse.tagValues
 import dev.nocturne.library.db.TrackEntity
 
@@ -44,14 +45,12 @@ fun AlbumPage(
 ) {
     val tracks = album.tracks
     val selection = LocalSelection.current
-    val severalDiscs = remember(tracks) { tracks.map { it.discNumber ?: 1 }.distinct().size > 1 }
+    val named = DiscTitles.shown
+    val headings = remember(tracks, named) { discHeadings(tracks, named) }
     ShowsCover(tracks.firstOrNull()?.path)
     val rows: LazyListScope.() -> Unit = {
         itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
-            val disc = track.discNumber ?: 1
-            if (severalDiscs && disc != tracks.getOrNull(index - 1)?.let { it.discNumber ?: 1 }) {
-                SectionTitle("Disc $disc")
-            }
+            headings[index]?.let { SectionTitle(it) }
             NumberedRow(
                 track = track,
                 albumArtist = album.detail,

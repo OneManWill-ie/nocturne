@@ -123,6 +123,8 @@ object Mp4Parser {
 
     private const val HANDLER_END = 12L
 
+    private val DISC_NAMES = setOf("DISCNAME", "DISCSUBTITLE")
+
     /** An Apple Lossless track's decoder configuration, from its sample description. */
     fun alacConfig(src: TagSource): ByteArray? {
         if (src.length < 12L || String(src.read(4, 4), Charsets.ISO_8859_1) != FTYP) return null
@@ -211,7 +213,8 @@ object Mp4Parser {
         item: Box,
     ) {
         val (key, value) = freeform(src, item) ?: return
-        if (key.startsWith("REPLAYGAIN_")) builder.apply(key, value.substringBefore('\u0000').trim())
+        val wanted = key.startsWith("REPLAYGAIN_") || key in DISC_NAMES
+        if (wanted) builder.apply(key, value.substringBefore('\u0000').trim())
     }
 
     /** A freeform item's name, upper-cased, and its text. */

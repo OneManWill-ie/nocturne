@@ -6,8 +6,9 @@ object LibraryContract {
      * Bumped when the parser reads something it used to miss, so that files are
      * read again even though they haven't changed. 2: R128 gain, 1-5 ratings.
      * 5: WAV and AIFF tags, packed ID3 frames, ID3v1, FLAC in Ogg.
+     * 6: disc names.
      */
-    const val TAGS_VERSION: Int = 5
+    const val TAGS_VERSION: Int = 6
 
     /**
      * mp4 is only taken when it holds no video. WavPack, Musepack and Monkey's

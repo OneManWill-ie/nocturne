@@ -146,6 +146,9 @@ private fun LayoutSettings(actions: LibraryActions) {
     SettingSwitch("Don't repeat the album artist under songs on an album page", AlbumArtistLine.hidden) {
         AlbumArtistLine.set(context, it)
     }
+    SettingSwitch("Head an album's discs with their names, where tagged", DiscTitles.shown) {
+        DiscTitles.set(context, it)
+    }
     for (word in NameOrder.words) {
         SettingSwitch("Ignore \"$word\" when sorting by name", word in SortWords.ignored) {
             SortWords.set(context, word, it)

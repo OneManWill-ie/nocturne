@@ -43,4 +43,5 @@ data class TrackEntity(
     // app-side, never in tags
     val favorite: Boolean = false,
     val dateScannedMs: Long,
+    val discName: String? = null,
 )
