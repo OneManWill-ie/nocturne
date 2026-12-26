@@ -36,6 +36,7 @@ internal object SettingsBackup {
         BrowseFolders.load(context)
         AlbumArtistLine.load(context)
         DiscTitles.load(context)
+        SongParts.load(context)
         FolderArt.enabled = AppearanceStore(context).load().folderArt
         forgetCovers()
     }

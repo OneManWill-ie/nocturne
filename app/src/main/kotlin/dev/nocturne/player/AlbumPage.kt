@@ -48,20 +48,27 @@ fun AlbumPage(
     val named = DiscTitles.shown
     val headings = remember(tracks, named) { discHeadings(tracks, named) }
     ShowsCover(tracks.firstOrNull()?.path)
+    val parts = rememberPartRows(tracks)
     val rows: LazyListScope.() -> Unit = {
-        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
-            headings[index]?.let { SectionTitle(it) }
-            NumberedRow(
-                track = track,
-                albumArtist = album.detail,
-                isCurrent = currentId == track.id.toString(),
-                onClick = { actions.play(tracks, index) },
-                onLongClick = {
-                    menus.track(track, rest = tracks.drop(index)) {
-                        selection.start(picks(tracks), track.id.toString())
-                    }
-                },
-            )
+        // No songs until their parts are known, or titles would change under the eye.
+        if (parts != null) {
+            itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+                headings[index]?.let { SectionTitle(it) }
+                PartOfSong(parts[index], headings[index]) {
+                    NumberedRow(
+                        track = track,
+                        title = parts[index]?.title ?: track.title,
+                        albumArtist = album.detail,
+                        isCurrent = currentId == track.id.toString(),
+                        onClick = { actions.play(tracks, index) },
+                        onLongClick = {
+                            menus.track(track, rest = tracks.drop(index)) {
+                                selection.start(picks(tracks), track.id.toString())
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
     if (isWide()) {
@@ -152,10 +159,12 @@ private fun albumFacts(album: TrackGroup): String {
     ).joinToString(" · ")
 }
 
+@Suppress("LongParameterList") // one row and what its taps do
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NumberedRow(
     track: TrackEntity,
+    title: String,
     albumArtist: String,
     isCurrent: Boolean,
     onClick: () -> Unit,
@@ -181,7 +190,7 @@ private fun NumberedRow(
         Column(Modifier.weight(1f)) {
             MarkedTitle(track.path, track.title) {
                 Text(
-                    track.title,
+                    title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

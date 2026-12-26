@@ -13,6 +13,7 @@ class NocturneApplication : Application() {
         BrowseFolders.load(this)
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
+        SongParts.load(this)
         FolderArt.enabled = AppearanceStore(this).load().folderArt
         applyPlayButtonStart(this)
         CarLibraries.create = ::AppCarLibrary

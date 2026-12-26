@@ -22,7 +22,7 @@ class DiscHeadingsTest {
     )
 
     private val album =
-        listOf(song(1, 1, "Alpha"), song(2, 1, "Alpha"), song(3, 2), song(4, 2, "Omega"))
+        listOf(song(1, 1, "Alpha"), song(2, 1, "Alpha"), song(3, 2, "Omega"), song(4, 2, "Omega"))
 
     @Test
     fun namesEachDiscWhereItStarts() {
@@ -33,6 +33,12 @@ class DiscHeadingsTest {
     fun numbersThemWhenNamesAreSwitchedOffOrMissing() {
         assertEquals(mapOf(0 to "Disc 1", 2 to "Disc 2"), discHeadings(album, named = false))
         assertEquals(mapOf(0 to "Disc 1", 1 to "Disc 2"), discHeadings(listOf(song(1, null), song(2, 2, " ")), true))
+    }
+
+    @Test
+    fun aNameOnlySomeOfADiscHasIsNotTheDiscs() {
+        val tracks = listOf(song(1, 1, "Alpha"), song(2, 2, "Of Matter"), song(3, 2))
+        assertEquals(mapOf(0 to "Alpha", 1 to "Disc 2"), discHeadings(tracks, named = true))
     }
 
     @Test

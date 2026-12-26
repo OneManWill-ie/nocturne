@@ -12,6 +12,7 @@ import androidx.compose.runtime.toMutableStateList
 
 enum class DetailKind {
     CarStart,
+    SongParts,
     ArtistLayout,
     Artist,
     AlbumArtist,
