@@ -45,10 +45,24 @@ class LogoBackingTest {
     }
 
     @Test
-    fun theTintIsADeepShadeOfTheLogosColour() {
-        val wash = washBehind(LogoBacking.Tinted, drawing(green to 100))!!
-        assertTrue(greenOf(wash) > red(wash))
-        assertTrue(greenOf(wash) < 0x60)
+    fun theLogosColourIsADeepShade() {
+        val colour = colourFrom(drawing(green to 100))!!
+        assertTrue(greenOf(colour) > red(colour))
+        assertTrue(greenOf(colour) < 0x60)
+        assertNull(colourFrom(drawing(black to 50, white to 50)))
+    }
+
+    @Test
+    fun aMostlyBlackLogoSuggestsAPaleShade() {
+        assertTrue(greenOf(colourFrom(drawing(black to 60, green to 40))!!) > 0xC0)
+    }
+
+    @Test
+    fun aColouredPageNeedsNothingMoreUnlessTheLogoIsLostOnIt() {
+        val dim = drawing(black to 40, green to 60)
+        assertNull(washBehind(LogoBacking.Tinted, dim, coloured = true))
+        assertEquals(LIGHT_WASH, washBehind(LogoBacking.Tinted, drawing(black to 100), coloured = true))
+        for (backing in LogoBacking.entries) assertNull(washBehind(backing, dim, coloured = true, suits = true))
     }
 
     @Test

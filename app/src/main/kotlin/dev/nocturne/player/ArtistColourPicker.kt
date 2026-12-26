@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -35,10 +37,17 @@ import androidx.compose.ui.unit.dp
 
 /** Asks which colour an artist's page should be, while a menu wants to know. */
 @Composable
-fun ArtistColourPicker(menus: Menus) {
-    val artist = menus.colourFor ?: return
+fun ArtistColourPicker(
+    menus: Menus,
+    musicRoot: String,
+) {
+    val group = menus.colourFor ?: return
+    val artist = group.name
     val context = LocalContext.current
     val current = remember(artist) { ArtistColours.get(context, artist) }
+    val fromLogo = lookForLogo(group, musicRoot).logo?.ink?.let(::colourFrom)?.let(::Color)
+    // With nothing chosen, such a page takes the logo's colour by itself.
+    val automatic = fromLogo != null && ArtistBackings.inUse(context, artist) == LogoBacking.Tinted
     var typed by remember(artist) { mutableStateOf("") }
     val choose: (Int?) -> Unit = {
         ArtistColours.set(context, artist, it)
@@ -50,6 +59,10 @@ fun ArtistColourPicker(menus: Menus) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 TintSwatches(current) { choose(it.toArgb()) }
+                fromLogo?.let { colour ->
+                    val chosen = if (automatic) current == null else current == colour
+                    LogoSwatch(colour, chosen) { choose(if (automatic) null else colour.toArgb()) }
+                }
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
@@ -62,8 +75,53 @@ fun ArtistColourPicker(menus: Menus) {
             val own = hexColour(typed)
             TextButton(onClick = { choose(own) }, enabled = own != null) { Text("Use my own") }
         },
-        dismissButton = { TextButton(onClick = { choose(null) }) { Text("No colour") } },
+        dismissButton = {
+            if (automatic) {
+                TextButton(onClick = { menus.colourFor = null }) { Text("Cancel") }
+            } else {
+                TextButton(onClick = { choose(null) }) { Text("No colour") }
+            }
+        },
     )
+}
+
+@Composable
+private fun LogoSwatch(
+    colour: Color,
+    chosen: Boolean,
+    onPick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = onPick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Swatch(colour, chosen, Modifier)
+        Text("From the logo")
+    }
+}
+
+@Composable
+private fun Swatch(
+    colour: Color,
+    chosen: Boolean,
+    modifier: Modifier,
+) {
+    Box(
+        modifier =
+            Modifier.size(SwatchSize)
+                .clip(CircleShape)
+                .background(colour)
+                // So the black one can be seen on a dark dialog.
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .then(modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (chosen) {
+            val mark = if (colour.luminance() > HALF) Color.Black else Color.White
+            Icon(Glyphs.Check, contentDescription = null, tint = mark)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class) // FlowRow
@@ -78,22 +136,12 @@ private fun TintSwatches(
     ) {
         for (tint in PageTint.entries) {
             val chosen = tint.colour == current
-            Box(
-                modifier =
-                    Modifier.size(SwatchSize)
-                        .clip(CircleShape)
-                        .background(tint.colour)
-                        // So the black one can be seen on a dark dialog.
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        .selectable(chosen, role = Role.RadioButton) { onPick(tint.colour) }
-                        .semantics { contentDescription = tint.name },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (chosen) {
-                    val mark = if (tint.colour.luminance() > HALF) Color.Black else Color.White
-                    Icon(Glyphs.Check, contentDescription = null, tint = mark)
-                }
-            }
+            Swatch(
+                tint.colour,
+                chosen,
+                Modifier.selectable(chosen, role = Role.RadioButton) { onPick(tint.colour) }
+                    .semantics { contentDescription = tint.name },
+            )
         }
     }
 }

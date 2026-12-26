@@ -10,6 +10,7 @@ internal typealias StoredSettings = Map<String, Map<String, Any>>
 internal val SettingsFiles =
     listOf(
         "appearance",
+        "artist_backings",
         "artist_colours",
         "artists",
         "history",

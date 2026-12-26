@@ -54,28 +54,15 @@ private fun BackingChoice(
     onSelect: (LogoBacking) -> Unit,
 ) {
     SectionTitle("Behind the logo")
-    SettingNote("On an artist page without the cover picture.", Modifier.padding(SettingSide, 0.dp))
+    SettingNote(
+        "On an artist page without the cover picture. Hold an artist to choose for them alone.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
     PageChoices(
         options = LogoBacking.entries,
         selected = selected,
-        label = {
-            when (it) {
-                LogoBacking.Brightness -> "Light or dark"
-                LogoBacking.Dark -> "Dark unless it would vanish"
-                LogoBacking.Tinted -> "A shade of its colour"
-                LogoBacking.Glow -> "A glow round dark logos"
-                LogoBacking.None -> "Nothing"
-            }
-        },
-        detail = {
-            when (it) {
-                LogoBacking.Brightness -> "By how bright the logo is on the whole"
-                LogoBacking.Dark -> "Light only behind a logo that is nearly all black"
-                LogoBacking.Tinted -> "Deep, or pale behind a nearly black logo"
-                LogoBacking.Glow -> "The page stays as it is"
-                LogoBacking.None -> null
-            }
-        },
+        label = { it.label },
+        detail = { it.detail },
         onSelect = onSelect,
     )
 }

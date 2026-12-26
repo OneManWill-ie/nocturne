@@ -77,16 +77,15 @@ private object LogoCache {
  */
 @Composable
 fun ArtistTitle(
-    artist: TrackGroup,
-    musicRoot: String,
+    look: LogoLook,
+    artist: String,
     height: Dp,
     alignment: Alignment = Alignment.CenterStart,
     name: @Composable () -> Unit,
 ) {
-    val look = lookForLogo(artist, musicRoot)
     val logo = look.logo
     if (logo != null) {
-        LogoImage(logo, artist.name, Modifier.height(height), alignment)
+        LogoImage(logo, artist, Modifier.height(height), alignment)
     } else if (look.coming) {
         // Its room is held, so the name doesn't show only to be swapped out.
         Spacer(Modifier.height(height))

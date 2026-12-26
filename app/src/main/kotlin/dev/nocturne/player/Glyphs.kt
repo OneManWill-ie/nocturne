@@ -91,6 +91,7 @@ object Glyphs {
     val Person = glyph("M12,4 a4,4 0 1,0 0.01,0 Z M4.5,20 C4.5,16 8,14 12,14 C16,14 19.5,16 19.5,20 Z")
     val Colour = glyph("M12,3 C15,7.5 18,11 18,14.5 A6,6 0 0 1 6,14.5 C6,11 9,7.5 12,3 Z")
     val Picture = outline("M4,5 H20 V19 H4 Z M6,16 L10,11 L13,14.5 L15,12.5 L18,16")
+    val LogoBackground = outline("M4,4 H20 V20 H4 Z M8,9 H16 V15 H8 Z")
     val Select = outline("M5,5 H19 V19 H5 Z M8,12 L11,15 L16,9")
     val Remove = outline("M12,4 a8,8 0 1,0 0.01,0 Z M8,12 H16")
 

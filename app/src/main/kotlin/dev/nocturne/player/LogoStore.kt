@@ -11,7 +11,7 @@ data class LogoChoices(
     /** A black logo is drawn white, so it can be seen on the dark background. */
     val lighten: Boolean = true,
     /** On an artist page with no cover picture, what goes behind the logo to set it off. */
-    val backing: LogoBacking = LogoBacking.Brightness,
+    val backing: LogoBacking = LogoBacking.Dark,
     val fetch: Boolean = false,
     /** Keep a copy of a fetched logo among the music. */
     val save: Boolean = false,

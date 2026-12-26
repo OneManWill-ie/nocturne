@@ -78,9 +78,9 @@ fun ArtistPage(
     val selection = LocalSelection.current
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
-    val tint = remember(artist.name, ArtistColours.version) { ArtistColours.get(context, artist.name) }
-    ShowsCover(picture, tint)
     val layout = remember { ArtistLayoutStore(context).load() }
+    val look = rememberArtistLook(artist, state.musicRoot, layout.picture)
+    ShowsCover(picture, look.colour)
     val shownAlbums = if (layout.albums) albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
@@ -89,7 +89,8 @@ fun ArtistPage(
     val goneAt = with(LocalDensity.current) { ShadeGoneAt.toPx() }
     // A pale shade behind the arrow and the clock wants them dark.
     val pale by remember(page, goneAt) { derivedStateOf { paleShadeShowing(page, goneAt) } }
-    val onPale = pale && !LocalCovered.current
+    val paleColour = look.colour?.let { it.luminance() > HALF_SHADE } == true
+    val onPale = (pale || paleColour) && !LocalCovered.current
     DarkStatusIcons(onPale)
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, tint = if (onPale) Color.Black else LocalContentColor.current)
@@ -97,9 +98,9 @@ fun ArtistPage(
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
                 if (layout.picture) {
-                    Banner(artist, picture, albums.size, state.musicRoot, hold)
+                    Banner(artist, picture, albums.size, look.logo, hold)
                 } else {
-                    PlainHeader(artist, albums.size, state.musicRoot, tint, hold)
+                    PlainHeader(artist, albums.size, look, hold)
                 }
             }
             item {
@@ -214,7 +215,7 @@ private fun Banner(
     artist: TrackGroup,
     picture: String?,
     albumCount: Int,
-    musicRoot: String,
+    logo: LogoLook,
     onHold: () -> Unit,
 ) {
     Box(
@@ -233,7 +234,7 @@ private fun Banner(
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Scrim))))
         Column(Modifier.align(Alignment.BottomStart).padding(Side)) {
-            ArtistTitle(artist, musicRoot, LogoHeight) {
+            ArtistTitle(logo, artist.name, LogoHeight) {
                 Text(
                     artist.name,
                     style = MaterialTheme.typography.headlineMedium,
@@ -253,8 +254,7 @@ private fun Banner(
 private fun PlainHeader(
     artist: TrackGroup,
     albumCount: Int,
-    musicRoot: String,
-    tint: Color?,
+    look: ArtistLook,
     onHold: () -> Unit,
 ) {
     Column(
@@ -262,15 +262,12 @@ private fun PlainHeader(
             Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(bottom = Side),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val context = LocalContext.current
-        val backing = remember(context) { LogoStore(context).load().backing }
-        val look = lookForLogo(artist, musicRoot)
-        val logo = look.logo
-        // A page colour that the logo already stands out from needs no shade.
-        val onTint = tint != null && colourSuitsLogo(tint, logo?.light)
-        val ink = logo?.ink?.takeUnless { onTint }
-        val wash = ink?.let { washBehind(backing, it) }?.let(::Color)
-        val glow = ink?.let { needsGlow(backing, it) } == true
+        val logo = look.logo.logo
+        val ink = logo?.ink
+        // A page colour that the logo already stands out from needs nothing more.
+        val suits = look.colour?.let { colourSuitsLogo(it, logo?.light) } == true
+        val wash = ink?.let { washBehind(look.backing, it, coloured = look.colour != null, suits) }?.let(::Color)
+        val glow = ink?.let { !suits && needsGlow(look.backing, it) } == true
         val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
         val edge = if (isWide()) WideWashEdge else WashEdge
         // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
@@ -294,9 +291,9 @@ private fun PlainHeader(
                 val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
                 val halo = if (glow) rememberGlow(logo) else null
                 // Whatever was chosen to set it off, or a colour that suits it, a dark logo keeps its own.
-                val plain = onTint || (ink != null && backing != LogoBacking.None)
+                val plain = suits || (ink != null && look.backing != LogoBacking.None)
                 LogoImage(logo, artist.name, shape.glowing(logo, halo), Alignment.Center, plain)
-            } else if (look.coming) {
+            } else if (look.logo.coming) {
                 Spacer(Modifier.height(tall))
             } else {
                 Box(Modifier.height(tall), Alignment.Center) {

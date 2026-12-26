@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,10 @@ class Menus {
     var logoFor by mutableStateOf<String?>(null)
 
     /** An artist whose page the user is about to pick a colour for. */
-    var colourFor by mutableStateOf<String?>(null)
+    var colourFor by mutableStateOf<TrackGroup?>(null)
+
+    /** An artist whose logo the user is about to pick a background for. */
+    var backingFor by mutableStateOf<String?>(null)
 
     /** The song Now Playing's own menu is up for. */
     var playing by mutableStateOf<TrackEntity?>(null)
@@ -167,7 +171,8 @@ fun MenuHost(
     menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
     menus.group?.let { GroupMenu(it, menus, actions, state.musicRoot, onNavigate) }
     LogoPicker(menus)
-    ArtistColourPicker(menus)
+    ArtistColourPicker(menus, state.musicRoot)
+    ArtistBackingPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artists?.let { names ->
         ActionDialog(
@@ -261,6 +266,8 @@ private fun GroupMenu(
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = group.tracks },
         )
     val logo = if (isArtist) rememberLogo(group, musicRoot) else null
+    // Nothing goes behind a logo that has the cover picture behind it.
+    val plainPage = remember(context) { !ArtistLayoutStore(context).load().picture }
     val rows =
         listOfNotNull(
             artist?.let {
@@ -270,7 +277,9 @@ private fun GroupMenu(
                 }
             },
             MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
-            MenuChoice(Glyphs.Colour, "Choose a page colour") { menus.colourFor = group.name }.takeIf { isArtist },
+            MenuChoice(Glyphs.Colour, "Choose a page colour") { menus.colourFor = group }.takeIf { isArtist },
+            MenuChoice(Glyphs.LogoBackground, "Choose the logo background") { menus.backingFor = group.name }
+                .takeIf { logo != null && plainPage },
             MenuChoice(Glyphs.Remove, "Remove logo") {
                 LogoShelf.remove(context, group.name, group.tracks.map { it.path }, musicRoot)
             }.takeIf { isArtist && LogoShelf.removable(context, group.name) },
