@@ -3,6 +3,7 @@ package dev.nocturne.player
 import android.app.Application
 import dev.nocturne.library.tags.FolderArt
 import dev.nocturne.playback.car.CarLibraries
+import dev.nocturne.playback.wake.applyPlayButtonStart
 
 /** Started before anything else, so a car that starts playback cold finds its library. */
 class NocturneApplication : Application() {
@@ -13,6 +14,7 @@ class NocturneApplication : Application() {
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
         FolderArt.enabled = AppearanceStore(this).load().folderArt
+        applyPlayButtonStart(this)
         CarLibraries.create = ::AppCarLibrary
     }
 }

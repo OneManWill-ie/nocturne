@@ -23,8 +23,9 @@ internal class SessionArt(context: Context) : BitmapLoader {
     private val usual = DataSourceBitmapLoader(context)
     private val background = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
 
-    // Asked for again on every pause and play, so the last one is kept.
+    // Asked for again on every redraw, so the last one is kept. A ready one is drawn at once.
     private var lastPath: String? = null
+    private var lastCarried = false
     private var last: ListenableFuture<Bitmap>? = null
 
     override fun supportsMimeType(mimeType: String): Boolean = usual.supportsMimeType(mimeType)
@@ -34,12 +35,18 @@ internal class SessionArt(context: Context) : BitmapLoader {
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = usual.loadBitmap(uri)
 
     override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? {
-        val own = usual.loadBitmapFromMetadata(metadata)
-        val path = metadata.extras?.getString(FILE_PATH)
-        if (own != null || path == null) return own
-        if (path != lastPath) {
+        val path = metadata.extras?.getString(FILE_PATH) ?: return usual.loadBitmapFromMetadata(metadata)
+        // The player reads the file's own picture a moment after the song is queued.
+        val carried = metadata.artworkData != null || metadata.artworkUri != null
+        if (path != lastPath || carried != lastCarried) {
             lastPath = path
-            last = background.submit(Callable { requireNotNull(widgetCover(path)) { "No picture" } })
+            lastCarried = carried
+            last =
+                if (carried) {
+                    usual.loadBitmapFromMetadata(metadata)
+                } else {
+                    background.submit(Callable { requireNotNull(widgetCover(path)) { "No picture" } })
+                }
         }
         return last
     }

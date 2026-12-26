@@ -93,6 +93,9 @@ private fun PlaybackSettings(actions: LibraryActions) {
     }
     Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
     FullDepthSwitch()
+    Setting("Car and Bluetooth", "What happens when you get in") {
+        actions.navigator.open(DetailKind.CarStart, "")
+    }
     Setting("ReplayGain", "Loudness levelling and preamp") {
         actions.navigator.open(DetailKind.ReplayGain, "")
     }

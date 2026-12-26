@@ -10,6 +10,9 @@ enum class PlayFade(val ms: Long) {
     Gentle(400),
 }
 
+/** What a Bluetooth speaker, headphones or car connecting does. */
+enum class OnConnect { Nothing, Show, Play }
+
 /** How playing, skipping and seeking behave (spec-queue §4). */
 data class PlaybackChoices(
     /** Previous goes back to the start of a song already well under way. */
@@ -21,6 +24,9 @@ data class PlaybackChoices(
     val headsetPresses: Boolean = true,
     /** Files with more than 16 bits keep them; read when the player is made. */
     val fullDepth: Boolean = true,
+    val onConnect: OnConnect = OnConnect.Nothing,
+    /** A car's or headset's play button starts the app when it is closed. */
+    val buttonStarts: Boolean = true,
 )
 
 /** The playback settings, shared by the settings page and the player. */
@@ -30,12 +36,15 @@ class PlaybackStore(context: Context) {
     fun load(): PlaybackChoices {
         val defaults = PlaybackChoices()
         val fade = preferences.getString(FADE, null)
+        val connect = preferences.getString(ON_CONNECT, null)
         return PlaybackChoices(
             previousRestarts = preferences.getBoolean(PREVIOUS_RESTARTS, defaults.previousRestarts),
             fade = PlayFade.entries.firstOrNull { it.name == fade } ?: defaults.fade,
             softSeek = preferences.getBoolean(SOFT_SEEK, defaults.softSeek),
             headsetPresses = preferences.getBoolean(HEADSET_PRESSES, defaults.headsetPresses),
             fullDepth = preferences.getBoolean(FULL_DEPTH, defaults.fullDepth),
+            onConnect = OnConnect.entries.firstOrNull { it.name == connect } ?: defaults.onConnect,
+            buttonStarts = preferences.getBoolean(BUTTON_STARTS, defaults.buttonStarts),
         )
     }
 
@@ -46,6 +55,8 @@ class PlaybackStore(context: Context) {
             .putBoolean(SOFT_SEEK, choices.softSeek)
             .putBoolean(HEADSET_PRESSES, choices.headsetPresses)
             .putBoolean(FULL_DEPTH, choices.fullDepth)
+            .putString(ON_CONNECT, choices.onConnect.name)
+            .putBoolean(BUTTON_STARTS, choices.buttonStarts)
             .apply()
     }
 
@@ -55,5 +66,7 @@ class PlaybackStore(context: Context) {
         const val SOFT_SEEK = "soft_seek"
         const val HEADSET_PRESSES = "headset_presses"
         const val FULL_DEPTH = "full_depth"
+        const val ON_CONNECT = "on_connect"
+        const val BUTTON_STARTS = "button_starts"
     }
 }

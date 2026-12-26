@@ -26,7 +26,13 @@ internal class LibraryCallback(
     private val scope: CoroutineScope,
     private val library: CarLibrary?,
     private val button: HeadsetButton,
+    private val resume: () -> ListenableFuture<MediaSession.MediaItemsWithStartPosition>,
 ) : MediaLibrarySession.Callback {
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = resume()
+
     override fun onMediaButtonEvent(
         session: MediaSession,
         controllerInfo: MediaSession.ControllerInfo,
@@ -71,7 +77,7 @@ internal class LibraryCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-        scope.answer { paged(library?.children(parentId).orEmpty(), page, pageSize, params) }
+        scope.answer { paged(context, library?.children(parentId).orEmpty(), page, pageSize, params) }
 
     override fun onSearch(
         session: MediaLibrarySession,
@@ -92,7 +98,7 @@ internal class LibraryCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-        scope.answer { paged(library?.search(query).orEmpty(), page, pageSize, params) }
+        scope.answer { paged(context, library?.search(query).orEmpty(), page, pageSize, params) }
 
     /**
      * The app sends whole songs, which pass as they are. A car sends only the
@@ -137,15 +143,17 @@ internal class LibraryCallback(
         val found = if (words != null) library?.spoken(words) else library?.queue(asked.mediaId)
         return found?.takeIf { it.tracks.isNotEmpty() }
     }
+}
 
-    private fun paged(
-        entries: List<CarEntry>,
-        page: Int,
-        pageSize: Int,
-        params: LibraryParams?,
-    ): LibraryResult<ImmutableList<MediaItem>> {
-        val from = (page.toLong() * pageSize).coerceAtMost(entries.size.toLong()).toInt()
-        val shown = entries.drop(from).take(pageSize)
-        return LibraryResult.ofItemList(ImmutableList.copyOf(shown.map { it.toMediaItem(context) }), params)
-    }
+/** One page of [entries], as the car asks for them. */
+private fun paged(
+    context: Context,
+    entries: List<CarEntry>,
+    page: Int,
+    pageSize: Int,
+    params: LibraryParams?,
+): LibraryResult<ImmutableList<MediaItem>> {
+    val from = (page.toLong() * pageSize).coerceAtMost(entries.size.toLong()).toInt()
+    val shown = entries.drop(from).take(pageSize)
+    return LibraryResult.ofItemList(ImmutableList.copyOf(shown.map { it.toMediaItem(context) }), params)
 }

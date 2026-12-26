@@ -5,6 +5,7 @@ package dev.nocturne.playback
 import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -87,6 +88,10 @@ internal class SessionPlayer(
     }
 
     override fun getPlaybackState(): Int = shownState(super.getPlaybackState(), super.getPlayWhenReady())
+
+    override fun getMediaMetadata(): MediaMetadata {
+        return placedInQueue(super.getMediaMetadata(), currentMediaItemIndex, mediaItemCount)
+    }
 
     override fun getPlayWhenReady(): Boolean = pausing == null && super.getPlayWhenReady()
 
