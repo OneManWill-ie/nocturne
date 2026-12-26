@@ -54,10 +54,11 @@ fun AlbumPage(
         if (parts != null) {
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 headings[index]?.let { SectionTitle(it) }
-                PartOfSong(parts[index], headings[index]) {
+                PartOfSong(parts[index], headings[index]) { shape ->
                     NumberedRow(
                         track = track,
                         title = parts[index]?.title ?: track.title,
+                        shape = shape,
                         albumArtist = album.detail,
                         isCurrent = currentId == track.id.toString(),
                         onClick = { actions.play(tracks, index) },
@@ -165,6 +166,7 @@ private fun albumFacts(album: TrackGroup): String {
 private fun NumberedRow(
     track: TrackEntity,
     title: String,
+    shape: RowShape,
     albumArtist: String,
     isCurrent: Boolean,
     onClick: () -> Unit,
@@ -178,7 +180,7 @@ private fun NumberedRow(
                 .fillMaxWidth()
                 .picked(taps.selected)
                 .combinedClickable(onClick = taps.onClick, onLongClick = taps.onLongClick)
-                .padding(Side, RowPadding),
+                .padding(shape.side, shape.vertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Gap),
     ) {
@@ -224,5 +226,4 @@ private const val MS_PER_MINUTE = 60_000L
 private val CoverCorner = 16.dp
 private val Side = 16.dp
 private val Gap = 8.dp
-private val RowPadding = 12.dp
 private val NumberWidth = 28.dp

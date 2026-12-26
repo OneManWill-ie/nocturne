@@ -25,6 +25,10 @@ fun SongPartsPage(onBack: () -> Unit) {
             note,
         )
         if (choices.on) {
+            SectionTitle("Look")
+            PageChoices(PartsLook.entries, choices.look, { it.label }, { it.detail }) { save(choices.copy(look = it)) }
+            SettingSwitch("Show the time the whole song takes", choices.total) { save(choices.copy(total = it)) }
+            SectionTitle("Tags")
             TagBox("Tag naming the whole song", choices.wholeTag) { save(choices.copy(wholeTag = it)) }
             TagBox("Tag naming the part", choices.partTag) { save(choices.copy(partTag = it)) }
             SettingNote("A tag box takes several names, with commas between.", note)

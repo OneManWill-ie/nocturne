@@ -31,6 +31,14 @@ class PartsTest {
     }
 
     @Test
+    fun theFirstPartCarriesTheTimeOfThemAll() {
+        val timed = songs(1, 1, 1).mapIndexed { n, song -> song.copy(durationMs = (n + 1) * 1000L) }
+        val rows = partRows(timed, listOf(proxy, resist, null))
+        assertEquals(3000L, rows[0]?.totalMs)
+        assertEquals(0L, rows[1]?.totalMs)
+    }
+
+    @Test
     fun oneSongAloneOrSplitByAnotherIsLeftAsItIs() {
         assertEquals(emptyMap<Int, PartRow>(), partRows(songs(1, 1), listOf(proxy, null)))
         assertEquals(emptyMap<Int, PartRow>(), partRows(songs(1, 1, 1), listOf(proxy, null, resist)))

@@ -2,22 +2,12 @@ package dev.nocturne.player
 
 import android.content.Context
 import android.util.LruCache
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.PartRow
 import dev.nocturne.library.browse.PartTag
 import dev.nocturne.library.browse.partRows
@@ -29,9 +19,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Whether a long song's parts are grouped on album pages, and the tags that name them. */
+/** The ways a group of parts can be drawn. */
+enum class PartsLook(val label: String, val detail: String) {
+    Bracket("Bracket", "The parts set in, with a thin bracket beside them"),
+    Panel("Soft panel", "The parts together on a faint card, closer together"),
+}
+
+/** Whether a long song's parts are grouped on album pages, how, and the tags that name them. */
 data class PartsChoices(
     val on: Boolean = false,
+    val look: PartsLook = PartsLook.Bracket,
+    /** Whether the whole song's name is followed by the time all its parts take. */
+    val total: Boolean = true,
     /** Tags holding the whole song's name, and the part's; several with commas between. */
     val wholeTag: String = "DISCNAME",
     val partTag: String = "DISCTITLE",
@@ -47,6 +46,8 @@ object SongParts {
         choices =
             PartsChoices(
                 on = kept.getBoolean(ON, usual.on),
+                look = PartsLook.entries.find { it.name == kept.getString(LOOK, null) } ?: usual.look,
+                total = kept.getBoolean(TOTAL, usual.total),
                 wholeTag = kept.getString(WHOLE, null) ?: usual.wholeTag,
                 partTag = kept.getString(PART, null) ?: usual.partTag,
             )
@@ -58,6 +59,8 @@ object SongParts {
     ) {
         preferences(context).edit()
             .putBoolean(ON, next.on)
+            .putString(LOOK, next.look.name)
+            .putBoolean(TOTAL, next.total)
             .putString(WHOLE, next.wholeTag)
             .putString(PART, next.partTag)
             .apply()
@@ -67,6 +70,8 @@ object SongParts {
     private fun preferences(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
     private const val ON = "song_parts"
+    private const val LOOK = "song_parts_look"
+    private const val TOTAL = "song_parts_total"
     private const val WHOLE = "song_parts_whole"
     private const val PART = "song_parts_title"
 }
@@ -84,7 +89,9 @@ fun partTagOf(
 
 /** What each file read so far said, so going back to an album reads nothing. */
 private object PartShelf {
-    private class Kept(val choices: PartsChoices, val modified: Long, val tag: PartTag?)
+    private class Kept(val names: List<String>, val modified: Long, val tag: PartTag?)
+
+    private fun names(choices: PartsChoices) = listOf(choices.wholeTag, choices.partTag)
 
     private val kept = LruCache<String, Kept>(KEPT)
 
@@ -92,7 +99,7 @@ private object PartShelf {
         tracks: List<TrackEntity>,
         choices: PartsChoices,
     ): List<PartTag?>? {
-        val found = tracks.map { track -> kept[track.path]?.takeIf { it.choices == choices } }
+        val found = tracks.map { track -> kept[track.path]?.takeIf { it.names == names(choices) } }
         return if (found.any { it == null }) null else found.map { it?.tag }
     }
 
@@ -103,12 +110,12 @@ private object PartShelf {
         tracks.map { track ->
             val file = File(track.path)
             val modified = file.lastModified()
-            val held = kept[track.path]?.takeIf { it.choices == choices && it.modified == modified }
+            val held = kept[track.path]?.takeIf { it.names == names(choices) && it.modified == modified }
             if (held != null) {
                 held.tag
             } else {
                 val tags = runCatching { FileTagSource(file.toPath()).use(AllTags::extract) }.getOrDefault(emptyMap())
-                partTagOf(tags, choices).also { kept.put(track.path, Kept(choices, modified, it)) }
+                partTagOf(tags, choices).also { kept.put(track.path, Kept(names(choices), modified, it)) }
             }
         }
 
@@ -128,45 +135,3 @@ fun rememberPartRows(tracks: List<TrackEntity>): Map<Int, PartRow>? {
     }
     return rows
 }
-
-/**
- * A song's [row], and for a part of a longer song the whole's name over the
- * first and a line down the side of them all. [discHeading] is not said twice.
- */
-@Composable
-fun PartOfSong(
-    part: PartRow?,
-    discHeading: String?,
-    row: @Composable () -> Unit,
-) {
-    if (part == null) {
-        row()
-        return
-    }
-    val heading = part.heading?.takeUnless { it == discHeading }
-    val colour = MaterialTheme.colorScheme.primary.copy(alpha = LINE_STRENGTH)
-    val line =
-        Modifier.drawBehind {
-            val x = LineAt.toPx()
-            val top = if (part.heading != null) LineInset.toPx() else 0f
-            val bottom = if (part.last) size.height - LineInset.toPx() else size.height
-            drawLine(colour, Offset(x, top), Offset(x, bottom), LineWidth.toPx(), StrokeCap.Butt)
-        }
-    Column(Modifier.fillMaxWidth().then(line)) {
-        if (heading != null) {
-            Text(
-                heading,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = HeadingStart, top = LineInset),
-            )
-        }
-        row()
-    }
-}
-
-private const val LINE_STRENGTH = 0.6f
-private val LineAt = 7.dp
-private val LineWidth = 2.dp
-private val LineInset = 10.dp
-private val HeadingStart = 16.dp
