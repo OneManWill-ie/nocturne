@@ -1,7 +1,7 @@
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @file:Suppress("MagicNumber", "ReturnCount", "TooManyFunctions") // byte-level format code
 
-package dev.nocturne.playback
+package dev.nocturne.playback.engine.standard
 
 import androidx.media3.common.C
 import androidx.media3.common.Format

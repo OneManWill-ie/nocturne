@@ -1,12 +1,11 @@
-package dev.nocturne.playback
+package dev.nocturne.playback.engine
 
 import dev.nocturne.dsp.gainToDb
 import dev.nocturne.library.db.TrackEntity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-class LoudnessTest {
+class LoudnessBookTest {
     private fun track(
         id: Long,
         album: String,
@@ -29,7 +28,7 @@ class LoudnessTest {
         id: String?,
         previous: String? = null,
         next: String? = null,
-    ) = gainToDb(book.gain(LoudnessStream(0, id, previous, next)))
+    ) = gainToDb(book.gain(id, previous, next))
 
     @Test
     fun albumGainAppliesOnlyBesideTheSameAlbum() {
@@ -43,18 +42,5 @@ class LoudnessTest {
     fun anUnknownTrackIsLeftAlone() {
         assertEquals(0.0, db("99"), 1e-4)
         assertEquals(0.0, db(null), 1e-4)
-    }
-
-    @Test
-    fun eachMomentBelongsToTheLatestTrackStartedByThen() {
-        val streams = LoudnessStreams()
-        assertNull(streams.at(0))
-        streams.add(LoudnessStream(100, "a", null, null))
-        streams.add(LoudnessStream(200, "b", null, null))
-        assertEquals("a", streams.at(199)?.id)
-        assertEquals("b", streams.at(200)?.id)
-        // A new queue restarts the clock below what was there before.
-        streams.add(LoudnessStream(150, "c", null, null))
-        assertEquals("c", streams.at(500)?.id)
     }
 }

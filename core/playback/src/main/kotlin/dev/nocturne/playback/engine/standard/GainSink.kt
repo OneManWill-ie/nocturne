@@ -1,6 +1,6 @@
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
-package dev.nocturne.playback
+package dev.nocturne.playback.engine.standard
 
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import dev.nocturne.dsp.GainRamp
 import dev.nocturne.dsp.PcmKind
 import dev.nocturne.dsp.scalePcm
+import dev.nocturne.playback.engine.LoudnessBook
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -118,7 +119,7 @@ internal class GainSink(
         stream: LoudnessStream,
         format: PcmKind,
     ): ByteBuffer? {
-        val gain = book.gain(stream)
+        val gain = book.gain(stream.id, stream.previousId, stream.nextId)
         // Nothing has been heard since a flush, so there is nothing to glide from.
         if (fresh) ramp.jumpTo(gain) else ramp.glideTo(gain, rampFrames)
         fresh = false

@@ -3,12 +3,6 @@
 package dev.nocturne.playback
 
 import android.content.Intent
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dev.nocturne.library.browse.ArtistSeparators
@@ -16,6 +10,8 @@ import dev.nocturne.library.browse.withSplitArtists
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.playback.car.CarLibraries
 import dev.nocturne.playback.car.LibraryCallback
+import dev.nocturne.playback.engine.LoudnessBook
+import dev.nocturne.playback.engine.playerEngine
 import dev.nocturne.playback.history.PlayRecorder
 import dev.nocturne.playback.lastfm.Scrobbler
 import dev.nocturne.playback.queue.QueueRepository
@@ -53,18 +49,8 @@ class PlaybackService : MediaLibraryService() {
         val store = ReplayGainStore(this)
         loudness.settings = store.load()
         unwatchSettings = store.watch { loudness.settings = it }
-        val player =
-            ExoPlayer.Builder(this, GainRenderersFactory(this, loudness))
-                .setMediaSourceFactory(DefaultMediaSourceFactory(this, extractors()))
-                // true = ExoPlayer manages audio focus for us
-                .setAudioAttributes(MUSIC_ATTRIBUTES, true)
-                .setHandleAudioBecomingNoisy(true)
-                // A car's or headset's wind buttons move ten seconds either way.
-                .setSeekBackIncrementMs(WIND_MS)
-                .setSeekForwardIncrementMs(WIND_MS)
-                .build()
-        // The next song is opened ahead, so skipping to it needn't wait for the file.
-        player.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US)
+        val engine = playerEngine(this, loudness)
+        val player = engine.player
         player.addListener(PlayFailures(this, player))
         val playback = PlaybackStore(this)
         val outward = SessionPlayer(player, queueScope, playback::load)
@@ -94,7 +80,7 @@ class PlaybackService : MediaLibraryService() {
         widgets = WidgetUpdater(this, outward, queueScope).also(outward::addListener)
         val plays = LibraryDatabase.getInstance(this).plays()
         history = PlayRecorder(this, player, queueScope, plays).also { it.start() }
-        sleeper = SleepDriver(player, queueScope)
+        sleeper = SleepDriver(engine, queueScope)
         queueScope.launch { queueSync?.restore() }
     }
 
@@ -126,25 +112,8 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val SQL_CHUNK = 900
-        const val WIND_MS = 10_000L
-
-        /** How much of the next song is read before it is its turn. */
-        const val PRELOAD_NEXT_US = 10_000_000L
 
         /** Process-lifetime, not cancelled with the service: the final queue save must finish. */
         val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-        val MUSIC_ATTRIBUTES: AudioAttributes =
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build()
     }
 }
-
-/** Media3's readers, and ours for AIFF. */
-private fun extractors(): ExtractorsFactory =
-    ExtractorsFactory {
-        val usual = DefaultExtractorsFactory().createExtractors()
-        Array(usual.size + 1) { if (it == 0) AiffExtractor() else usual[it - 1] }
-    }

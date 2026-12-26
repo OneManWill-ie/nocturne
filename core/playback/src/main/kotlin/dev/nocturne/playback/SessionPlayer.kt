@@ -6,7 +6,6 @@ import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,7 +49,7 @@ internal fun fadeLevel(
  */
 @Suppress("TooManyFunctions") // one override for each way of asking the player
 internal class SessionPlayer(
-    private val player: ExoPlayer,
+    private val player: Player,
     private val scope: CoroutineScope,
     private val choices: () -> PlaybackChoices,
 ) : ForwardingPlayer(player) {
