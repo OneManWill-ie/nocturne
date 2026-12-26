@@ -1,0 +1,47 @@
+package dev.nocturne.player
+
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+
+/** Settings → Library: what a scan takes in. */
+@Composable
+internal fun ScanSettings() {
+    val context = LocalContext.current
+    val choices = remember(context) { ScanChoices(context) }
+    var finds by remember { mutableStateOf(choices.findsNew) }
+    SettingSwitch("Find new and removed songs automatically", finds) {
+        finds = it
+        choices.findsNew = it
+    }
+    var skips by remember { mutableStateOf(choices.skipsMarked) }
+    SettingSwitch("Skip folders with a .nomedia file (from the next scan)", skips) {
+        skips = it
+        choices.skipsMarked = it
+    }
+    // Older Android shows every file to anyone who can read music.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) AllFilesRow()
+}
+
+@Composable
+private fun AllFilesRow() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(FileAccess.canWrite(context)) }
+    val screen =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            allowed = FileAccess.canWrite(context)
+        }
+    val detail =
+        if (allowed) {
+            "Allowed: the music folder is read directly"
+        } else {
+            "Not allowed: only songs Android has listed are found. Allow it if some are missing"
+        }
+    Setting("All files access", detail) { screen.launch(FileAccess.settingsIntent(context)) }
+}

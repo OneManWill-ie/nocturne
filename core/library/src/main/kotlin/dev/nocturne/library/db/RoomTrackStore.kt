@@ -17,7 +17,9 @@ class RoomTrackStore private constructor(private val dao: LibraryDao) : TrackSto
 
     override suspend fun allPaths(): List<String> = dao.allPaths()
 
-    override suspend fun deleteByPaths(paths: List<String>) = dao.deleteByPaths(paths)
+    override suspend fun deleteByPaths(paths: List<String>) {
+        paths.chunked(SQL_CHUNK).forEach { dao.deleteByPaths(it) }
+    }
 
     override suspend fun count(): Int = dao.count()
 

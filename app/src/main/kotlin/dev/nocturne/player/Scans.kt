@@ -14,6 +14,7 @@ import dev.nocturne.library.scan.after
 import dev.nocturne.library.scan.finished
 import dev.nocturne.library.scan.isInside
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,6 +39,10 @@ object Scans {
     var status by mutableStateOf<ScanStatus?>(null)
         private set
 
+    /** The scan asked for, for [ScanService] to wait on. */
+    var asked: Job? = null
+        private set
+
     /** When the files were last looked at, on the uptime clock. */
     var lastLook: Long? = null
         private set
@@ -46,22 +51,28 @@ object Scans {
         status = null
     }
 
-    /** A scan the user asked for: every file again, saying how it goes. */
+    /**
+     * A scan the user asked for, saying how it goes: every file again, or with
+     * [rereadAll] off only those not yet read, to finish a scan cut short.
+     */
     fun full(
         context: Context,
         dir: File,
+        rereadAll: Boolean = true,
     ) {
         if (isScanning) return
         isScanning = true
         status = ScanStatus(dir.path)
         val app = context.applicationContext
-        scope.launch {
-            try {
-                read(app, dir, rereadAll = true, telling = Telling(ScanNotifier(app)))
-            } finally {
-                isScanning = false
+        asked =
+            scope.launch {
+                try {
+                    read(app, dir, rereadAll, telling = Telling(ScanNotifier(app)))
+                } finally {
+                    isScanning = false
+                }
             }
-        }
+        ScanService.start(app)
     }
 
     /** A quiet look for new, changed and removed files. */
@@ -83,6 +94,10 @@ object Scans {
         lock.withLock {
             withContext(Dispatchers.IO) {
                 if (!dir.isDirectory) return@withContext
+                if (telling != null && MediaIndex.decidesWhatIsSeen(context)) {
+                    telling.note("Asking Android to list the folder's files")
+                    MediaIndex.refresh(context, dir)
+                }
                 val database = LibraryDatabase.getInstance(context)
                 // The library is one folder: songs from a previous choice go.
                 database.dao().allPaths()
@@ -90,8 +105,9 @@ object Scans {
                     .chunked(SQL_BATCH)
                     .forEach { database.dao().deleteByPaths(it) }
                 val store = RoomTrackStore.from(database)
+                val scanner = LibraryScanner(skipMarked = ScanChoices(context).skipsMarked)
                 val report =
-                    LibraryScanner().scan(dir.toPath(), store, rereadAll = rereadAll, onProgress = { progress ->
+                    scanner.scan(dir.toPath(), store, rereadAll = rereadAll, onProgress = { progress ->
                         telling?.say(progress)
                     })
                 telling?.end(report)
@@ -107,6 +123,10 @@ object Scans {
     /** Keeps the strip on screen and the notification up with a watched scan. */
     private class Telling(private val notifier: ScanNotifier) {
         private var told = 0L
+
+        fun note(line: String) {
+            status = status?.let { it.copy(log = it.log + line) }?.also(notifier::show)
+        }
 
         fun say(progress: LibraryScanner.ScanProgress) {
             val next = status?.after(progress) ?: return
@@ -129,15 +149,22 @@ object Scans {
     private const val NOTIFY_EVERY_MS = 500L
 }
 
-/** Whether new songs are looked for without being asked; on unless switched off. */
-class AutoFind(context: Context) {
+/** The choices about scanning, both on unless switched off. */
+class ScanChoices(context: Context) {
     private val preferences = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
-    var on: Boolean
-        get() = preferences.getBoolean(KEY, true)
-        set(value) = preferences.edit().putBoolean(KEY, value).apply()
+    /** Whether new songs are looked for without being asked. */
+    var findsNew: Boolean
+        get() = preferences.getBoolean(FINDS_NEW, true)
+        set(value) = preferences.edit().putBoolean(FINDS_NEW, value).apply()
+
+    /** Whether folders holding a .nomedia file are left out. */
+    var skipsMarked: Boolean
+        get() = preferences.getBoolean(SKIPS_MARKED, true)
+        set(value) = preferences.edit().putBoolean(SKIPS_MARKED, value).apply()
 
     private companion object {
-        const val KEY = "find_new_songs"
+        const val FINDS_NEW = "find_new_songs"
+        const val SKIPS_MARKED = "skip_nomedia"
     }
 }

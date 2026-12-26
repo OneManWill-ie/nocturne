@@ -64,6 +64,48 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun foldersMarkedNoMediaAreLeftOutAndTheirSongsForgotten() =
+        runBlocking {
+            Files.createDirectories(dir.resolve("kept"))
+            Files.createDirectories(dir.resolve("marked/deeper"))
+            write("kept/a.mp3", id3File("Song A", rating = 0))
+            write("marked/b.mp3", id3File("Song B", rating = 0))
+            write("marked/deeper/c.mp3", id3File("Song C", rating = 0))
+            scanner.scan(dir, store)
+            assertEquals(3, store.count())
+
+            write("marked/.nomedia", ByteArray(0))
+            val report = scanner.scan(dir, store)
+
+            assertEquals(1, report.filesSeen)
+            assertEquals(1, report.marked)
+            assertEquals(2, report.filesPruned)
+            assertEquals(1, store.count())
+        }
+
+    @Test
+    fun aNoMediaFileInTheChosenFolderItselfHidesNothing() =
+        runBlocking {
+            write(".nomedia", ByteArray(0))
+            write("a.mp3", id3File("Song A", rating = 0))
+
+            assertEquals(1, scanner.scan(dir, store).filesSeen)
+        }
+
+    @Test
+    fun markedFoldersAreReadWhenAskedFor() =
+        runBlocking {
+            Files.createDirectories(dir.resolve("marked"))
+            write("marked/.nomedia", ByteArray(0))
+            write("marked/a.mp3", id3File("Song A", rating = 0))
+
+            val report = LibraryScanner(skipMarked = false).scan(dir, store)
+
+            assertEquals(1, report.filesSeen)
+            assertEquals(0, report.marked)
+        }
+
+    @Test
     fun rescanSkipsUnchangedFiles() =
         runBlocking {
             write("a.mp3", id3File("Song A", rating = 128))

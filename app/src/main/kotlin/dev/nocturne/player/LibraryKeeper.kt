@@ -118,7 +118,8 @@ class LibraryKeeper(
             if (!canReadMusic) {
                 permissionLauncher.launch(audioPermission)
             } else if (tagsOutdated) {
-                scan()
+                // With no version noted, the first scan never finished: carry it on.
+                scan(rereadAll = preferences.contains(Scans.TAGS_KEY))
             } else {
                 withContext(Dispatchers.IO) { Durations.fill(activity, dao) }
                 LyricReading.readAhead(activity)
@@ -146,15 +147,15 @@ class LibraryKeeper(
     /** Only for a library that has been scanned: the first scan is the user's to ask for. */
     private fun refresh() {
         val scanned = preferences.contains(Scans.TAGS_KEY) && !tagsOutdated
-        if (scanned && canReadMusic && AutoFind(activity).on) Scans.quick(activity, musicDir)
+        if (scanned && canReadMusic && ScanChoices(activity).findsNew) Scans.quick(activity, musicDir)
     }
 
-    private fun scan() {
+    private fun scan(rereadAll: Boolean = true) {
         if (isScanning) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifier.allowed) {
             notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        Scans.full(activity, musicDir)
+        Scans.full(activity, musicDir, rereadAll)
     }
 
     companion object {

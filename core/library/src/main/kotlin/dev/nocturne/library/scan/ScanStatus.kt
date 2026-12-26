@@ -34,6 +34,7 @@ fun ScanStatus.finished(report: LibraryScanner.ScanReport): ScanStatus {
         val read = report.filesParsed
         lines += "Done: $read read, ${report.filesUnchanged} unchanged, ${report.filesPruned} removed"
     }
+    if (report.marked > 0) lines += "Folders left out for a .nomedia file: ${report.marked}"
     lines += listed("Couldn't open", report.unreadable)
     lines += listed("Couldn't read", report.errors)
     val troubled = report.filesSeen == 0 || report.unreadable.isNotEmpty() || report.errors.isNotEmpty()

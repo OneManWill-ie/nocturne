@@ -2,6 +2,7 @@ package dev.nocturne.player
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
@@ -24,6 +25,10 @@ class ScanNotifier(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun show(status: ScanStatus) {
         if (!allowed) return
+        NotificationManagerCompat.from(context).notify(ID, notification(status))
+    }
+
+    fun notification(status: ScanStatus): Notification {
         val manager = NotificationManagerCompat.from(context)
         val channel = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
         manager.createNotificationChannel(channel.setName("Library scans").build())
@@ -42,7 +47,7 @@ class ScanNotifier(private val context: Context) {
         } else {
             builder.setContentText(status.log.last())
         }
-        manager.notify(ID, builder.build())
+        return builder.build()
     }
 
     /** Back to the app as it was left. A request code of its own keeps it apart from the player's. */
@@ -53,9 +58,9 @@ class ScanNotifier(private val context: Context) {
         return PendingIntent.getActivity(context, OPEN_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private companion object {
-        const val CHANNEL = "scan"
+    companion object {
         const val ID = 7001
-        const val OPEN_REQUEST = 1
+        private const val CHANNEL = "scan"
+        private const val OPEN_REQUEST = 1
     }
 }

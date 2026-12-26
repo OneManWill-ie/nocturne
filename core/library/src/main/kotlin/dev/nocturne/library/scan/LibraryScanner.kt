@@ -21,9 +21,14 @@ import java.nio.file.attribute.BasicFileAttributes
  * files under [root], skips unchanged (size + mtime), parses tags (tags win
  * on rating — D4), preserves app-side favorites, prunes vanished files (never
  * ones under a folder it couldn't open: unreadable isn't the same as gone).
+ * With [skipMarked], a folder holding a .nomedia file is left out, with all
+ * that is in it; the chosen folder itself is read whatever it holds.
  * Upserts are batched; [onProgress] fires as files are found and then per file.
  */
-class LibraryScanner(private val parser: TagParser = TagParser) {
+class LibraryScanner(
+    private val parser: TagParser = TagParser,
+    private val skipMarked: Boolean = true,
+) {
     data class ScanReport(
         val filesSeen: Int,
         val filesParsed: Int,
@@ -34,6 +39,8 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         val otherFiles: Int = 0,
         /** Folders and files the system wouldn't open. */
         val unreadable: List<String> = emptyList(),
+        /** Folders left out for holding a .nomedia file. */
+        val marked: Int = 0,
     )
 
     data class ScanProgress(
@@ -65,7 +72,8 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         withContext(Dispatchers.IO) {
             val unreadable = ArrayList<Path>()
             var others = 0
-            val files = collectFiles(root, unreadable, onProgress) { others++ }
+            var marked = 0
+            val files = collectFiles(root, unreadable, onProgress) { skipped -> if (skipped) marked++ else others++ }
             val existingByPath = store.byPaths(files.map(Path::toString)).associateBy(TrackEntity::path)
 
             var parsed = 0
@@ -101,6 +109,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                 errors = errors,
                 otherFiles = others,
                 unreadable = unreadable.map(Path::toString),
+                marked = marked,
             )
         }
 
@@ -108,7 +117,8 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
         root: Path,
         unreadable: MutableList<Path>,
         onProgress: (ScanProgress) -> Unit,
-        onOther: () -> Unit,
+        // Told of each thing passed over: true for a folder, false for another kind of file.
+        onPassed: (marked: Boolean) -> Unit,
     ): List<Path> {
         val files = ArrayList<Path>()
         Files.walkFileTree(
@@ -122,9 +132,18 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
                         files.add(file)
                         if (files.size % FOUND_STEP == 0) onProgress(ScanProgress(files.size, 0, 0, 0))
                     } else if (attrs.isRegularFile) {
-                        onOther()
+                        onPassed(false)
                     }
                     return FileVisitResult.CONTINUE
+                }
+
+                override fun preVisitDirectory(
+                    dir: Path,
+                    attrs: BasicFileAttributes,
+                ): FileVisitResult {
+                    val left = skipMarked && dir != root && Files.exists(dir.resolve(NO_MEDIA))
+                    if (left) onPassed(true)
+                    return if (left) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
                 }
 
                 // A folder the app may not open is skipped, not the end of the scan.
@@ -263,6 +282,7 @@ class LibraryScanner(private val parser: TagParser = TagParser) {
     private fun extensionOf(path: Path): String = path.toString().substringAfterLast('.', "").lowercase()
 
     private companion object {
+        const val NO_MEDIA = ".nomedia"
         const val BATCH_SIZE = 200
         const val FOUND_STEP = 100
         const val EXPECTED_PATHS_FACTOR = 2

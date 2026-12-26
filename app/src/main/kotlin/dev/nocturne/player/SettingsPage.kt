@@ -65,13 +65,7 @@ private fun LibrarySettings(
     Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
     val scanning = if (idle) "Read every file again" else "Scanning..."
     Setting("Full rescan", scanning, idle, actions.rescan)
-    val context = LocalContext.current
-    val autoFind = remember(context) { AutoFind(context) }
-    var finds by remember { mutableStateOf(autoFind.on) }
-    SettingSwitch("Find new and removed songs automatically", finds) {
-        finds = it
-        autoFind.on = it
-    }
+    ScanSettings()
     val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
     Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
         actions.navigator.open(DetailKind.Favorites, "")
