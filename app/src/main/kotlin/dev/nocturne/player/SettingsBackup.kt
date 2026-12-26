@@ -34,6 +34,7 @@ internal object SettingsBackup {
         // These two are held in memory; the rest is read afresh when the screen restarts.
         SortWords.load(context)
         BrowseFolders.load(context)
+        AlbumArtistLine.load(context)
         FolderArt.enabled = AppearanceStore(context).load().folderArt
         forgetCovers()
     }

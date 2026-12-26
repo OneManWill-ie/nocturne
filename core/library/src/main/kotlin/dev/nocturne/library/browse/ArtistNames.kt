@@ -12,6 +12,15 @@ fun joinArtists(
     mark: String = artistMark,
 ): String? = joined?.split(';')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString(mark)?.ifEmpty { null }
 
+/** The names in [joined] other than [owners]', still ';'-joined; null when none is left. */
+fun artistsBesides(
+    joined: String?,
+    owners: Collection<String>,
+): String? {
+    val said = owners.mapTo(HashSet()) { it.trim().lowercase() }
+    return tagValues(joined).filterNot { it.lowercase() in said }.joinToString(";").ifEmpty { null }
+}
+
 /** Stands for "feat.", "ft." and "featuring" among the separators. */
 const val FEATURING = "feat."
 

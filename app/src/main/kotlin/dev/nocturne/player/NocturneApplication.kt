@@ -10,6 +10,7 @@ class NocturneApplication : Application() {
         super.onCreate()
         SortWords.load(this)
         BrowseFolders.load(this)
+        AlbumArtistLine.load(this)
         FolderArt.enabled = AppearanceStore(this).load().folderArt
         CarLibraries.create = ::AppCarLibrary
     }

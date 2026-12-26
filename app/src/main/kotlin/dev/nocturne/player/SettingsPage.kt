@@ -143,6 +143,9 @@ private fun LayoutSettings(actions: LibraryActions) {
     }
     val context = LocalContext.current
     SettingSwitch("Open folders one level at a time", BrowseFolders.levels) { BrowseFolders.set(context, it) }
+    SettingSwitch("Don't repeat the album artist under songs on an album page", AlbumArtistLine.hidden) {
+        AlbumArtistLine.set(context, it)
+    }
     for (word in NameOrder.words) {
         SettingSwitch("Ignore \"$word\" when sorting by name", word in SortWords.ignored) {
             SortWords.set(context, word, it)

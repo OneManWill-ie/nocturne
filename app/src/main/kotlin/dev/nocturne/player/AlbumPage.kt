@@ -191,8 +191,8 @@ private fun NumberedRow(
                 )
             }
             // Only worth a line when it isn't simply the album's artist.
-            val artist = displayArtist(track.artist)
-            if (artist != albumArtist) {
+            val artist = AlbumArtistLine.under(track, albumArtist)
+            if (artist != null) {
                 Text(
                     artist,
                     style = MaterialTheme.typography.bodySmall,
