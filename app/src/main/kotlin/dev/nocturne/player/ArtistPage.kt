@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -87,9 +88,7 @@ fun ArtistPage(
     val page = LocalPageCover.current
     val goneAt = with(LocalDensity.current) { ShadeGoneAt.toPx() }
     // A pale shade behind the arrow and the clock wants them dark.
-    val pale by remember(page, goneAt) {
-        derivedStateOf { page.shade == LightWash && shadeStrength(page.shadeEnd, goneAt) > HALF_SHADE }
-    }
+    val pale by remember(page, goneAt) { derivedStateOf { paleShadeShowing(page, goneAt) } }
     val onPale = pale && !LocalCovered.current
     DarkStatusIcons(onPale)
     Column(Modifier.fillMaxSize()) {
@@ -264,12 +263,14 @@ private fun PlainHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val context = LocalContext.current
-        val shade = remember(context) { LogoStore(context).load().shade }
+        val backing = remember(context) { LogoStore(context).load().backing }
         val look = lookForLogo(artist, musicRoot)
         val logo = look.logo
         // A page colour that the logo already stands out from needs no shade.
         val onTint = tint != null && colourSuitsLogo(tint, logo?.light)
-        val wash = logo?.light?.takeIf { shade && !onTint }?.let { if (it) DarkWash else LightWash }
+        val ink = logo?.ink?.takeUnless { onTint }
+        val wash = ink?.let { washBehind(backing, it) }?.let(::Color)
+        val glow = ink?.let { needsGlow(backing, it) } == true
         val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
         val edge = if (isWide()) WideWashEdge else WashEdge
         // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
@@ -291,8 +292,10 @@ private fun PlainHeader(
             if (logo != null) {
                 // As tall as the logo's shape needs, up to a limit: a wide one brings the rest up.
                 val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
-                // Over its own wash, or a colour that suits it, a dark logo needs no whitening.
-                LogoImage(logo, artist.name, shape, Alignment.Center, plain = wash != null || onTint)
+                val halo = if (glow) rememberGlow(logo) else null
+                // Whatever was chosen to set it off, or a colour that suits it, a dark logo keeps its own.
+                val plain = onTint || (ink != null && backing != LogoBacking.None)
+                LogoImage(logo, artist.name, shape.glowing(logo, halo), Alignment.Center, plain)
             } else if (look.coming) {
                 Spacer(Modifier.height(tall))
             } else {
@@ -315,6 +318,11 @@ private fun PlainHeader(
     }
 }
 
+private fun paleShadeShowing(
+    page: PageCover,
+    goneAt: Float,
+): Boolean = (page.shade?.luminance() ?: 0f) > HALF_SHADE && shadeStrength(page.shadeEnd, goneAt) > HALF_SHADE
+
 private fun totals(
     artist: TrackGroup,
     albumCount: Int,
@@ -324,8 +332,6 @@ private val WashEdge = 24.dp
 private const val HALF_SHADE = 0.5f
 private val WideLogoHeight = 80.dp
 private val WideWashEdge = 8.dp
-private val DarkWash = Color.Black.copy(alpha = 0.6f)
-private val LightWash = Color.White.copy(alpha = 0.7f)
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080

@@ -42,15 +42,42 @@ fun LogoPage(onBack: () -> Unit) {
             SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
             SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
             SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
-            SettingSwitch("Shade behind the logo", choices.shade) { save(choices.copy(shade = it)) }
-            SettingNote(
-                "On an artist page without the cover picture: dark behind a light logo, light behind a dark " +
-                    "one, which then keeps its own colour.",
-                Modifier.padding(SettingSide, 0.dp),
-            )
+            BackingChoice(choices.backing) { save(choices.copy(backing = it)) }
             LogoOnline(choices, save)
         }
     }
+}
+
+@Composable
+private fun BackingChoice(
+    selected: LogoBacking,
+    onSelect: (LogoBacking) -> Unit,
+) {
+    SectionTitle("Behind the logo")
+    SettingNote("On an artist page without the cover picture.", Modifier.padding(SettingSide, 0.dp))
+    PageChoices(
+        options = LogoBacking.entries,
+        selected = selected,
+        label = {
+            when (it) {
+                LogoBacking.Brightness -> "Light or dark"
+                LogoBacking.Dark -> "Dark unless it would vanish"
+                LogoBacking.Tinted -> "A shade of its colour"
+                LogoBacking.Glow -> "A glow round dark logos"
+                LogoBacking.None -> "Nothing"
+            }
+        },
+        detail = {
+            when (it) {
+                LogoBacking.Brightness -> "By how bright the logo is on the whole"
+                LogoBacking.Dark -> "Light only behind a logo that is nearly all black"
+                LogoBacking.Tinted -> "Deep, or pale behind a nearly black logo"
+                LogoBacking.Glow -> "The page stays as it is"
+                LogoBacking.None -> null
+            }
+        },
+        onSelect = onSelect,
+    )
 }
 
 /** From Android 11, pictures among the music are kept from an app without "All files access". */

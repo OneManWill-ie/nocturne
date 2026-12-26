@@ -36,10 +36,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * A logo ready to draw; [whiten] if it is too dark to see as it is. [light]
- * says which way its drawing leans, null for a picture with its own background.
+ * A logo ready to draw; [whiten] if it is too dark to see as it is. [ink] is
+ * what it is drawn in, null for a picture with its own background.
  */
-class Logo(val image: ImageBitmap, val whiten: Boolean, val light: Boolean?) {
+class Logo(val image: ImageBitmap, val whiten: Boolean, val ink: Ink?) {
+    /** Which way its drawing leans. */
+    val light: Boolean? = ink?.let { it.brightness >= MIDDLE }
+
     /** Width over height, with any clear border cut off. */
     val aspect: Float = image.width.toFloat() / image.height
 }
@@ -178,7 +181,7 @@ private fun load(
     val bitmap = file?.let(::decoded) ?: return null
     // Judged before the clear border goes, which is part of what says it is a drawing on nothing.
     val pixels = samples(bitmap)
-    return Logo(trimmed(bitmap).asImageBitmap(), choices.lighten && darkOnClear(pixels), lightOnClear(pixels))
+    return Logo(trimmed(bitmap).asImageBitmap(), choices.lighten && darkOnClear(pixels), inkOf(pixels))
 }
 
 /** No larger than a screen is wide. */

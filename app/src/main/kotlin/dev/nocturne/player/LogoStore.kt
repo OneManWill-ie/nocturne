@@ -10,8 +10,8 @@ data class LogoChoices(
     val inList: Boolean = false,
     /** A black logo is drawn white, so it can be seen on the dark background. */
     val lighten: Boolean = true,
-    /** On an artist page with no cover picture, a light or dark wash behind the logo to set it off. */
-    val shade: Boolean = true,
+    /** On an artist page with no cover picture, what goes behind the logo to set it off. */
+    val backing: LogoBacking = LogoBacking.Brightness,
     val fetch: Boolean = false,
     /** Keep a copy of a fetched logo among the music. */
     val save: Boolean = false,
@@ -28,11 +28,18 @@ class LogoStore(private val preferences: SharedPreferences) {
             show = preferences.getBoolean(SHOW, usual.show),
             inList = preferences.getBoolean(IN_LIST, usual.inList),
             lighten = preferences.getBoolean(LIGHTEN, usual.lighten),
-            shade = preferences.getBoolean(SHADE, usual.shade),
+            backing = backing(usual),
             fetch = preferences.getBoolean(FETCH, usual.fetch),
             save = preferences.getBoolean(SAVE, usual.save),
             audioDbKey = preferences.getString(KEY, null) ?: usual.audioDbKey,
         )
+    }
+
+    private fun backing(usual: LogoChoices): LogoBacking {
+        // Before there were kinds, it was only on or off.
+        if (!preferences.getBoolean(SHADE, true)) return LogoBacking.None
+        val kept = preferences.getString(BACKING, null)
+        return LogoBacking.entries.firstOrNull { it.name == kept } ?: usual.backing
     }
 
     fun save(choices: LogoChoices) {
@@ -40,7 +47,8 @@ class LogoStore(private val preferences: SharedPreferences) {
             .putBoolean(SHOW, choices.show)
             .putBoolean(IN_LIST, choices.inList)
             .putBoolean(LIGHTEN, choices.lighten)
-            .putBoolean(SHADE, choices.shade)
+            .putString(BACKING, choices.backing.name)
+            .remove(SHADE)
             .putBoolean(FETCH, choices.fetch)
             .putBoolean(SAVE, choices.save)
             .putString(KEY, choices.audioDbKey.trim())
@@ -52,6 +60,7 @@ class LogoStore(private val preferences: SharedPreferences) {
         const val IN_LIST = "in_list"
         const val LIGHTEN = "lighten"
         const val SHADE = "shade"
+        const val BACKING = "backing"
         const val FETCH = "fetch"
         const val SAVE = "save"
         const val KEY = "audiodb_key"
