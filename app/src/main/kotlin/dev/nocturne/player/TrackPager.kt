@@ -1,8 +1,14 @@
 package dev.nocturne.player
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -16,10 +22,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.media3.common.Player
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -39,9 +47,11 @@ fun TrackPager(
     pageLayer: GraphicsLayerScope.(offset: Float) -> Unit = {},
     /** Passed in where something else moves with the swipe. */
     pager: PagerState = rememberTrackPager(nowPlaying),
+    /** A finger on something else that turns these pages, through [turnsPages]. */
+    elsewhere: InteractionSource? = null,
     page: @Composable (mediaId: String) -> Unit,
 ) {
-    KeepInStep(pager, player, nowPlaying)
+    KeepInStep(pager, player, nowPlaying, elsewhere)
 
     HorizontalPager(state = pager, modifier = modifier, beyondViewportPageCount = 1) { index ->
         val mediaId =
@@ -55,6 +65,24 @@ fun TrackPager(
         }
     }
 }
+
+/**
+ * Lets a sideways swipe here turn [pager]'s pages, as one on the pages would.
+ * [finger] is what [TrackPager] watches to know a swipe did it.
+ */
+@Composable
+fun Modifier.turnsPages(
+    pager: PagerState,
+    finger: MutableInteractionSource,
+): Modifier =
+    scrollable(
+        state = pager,
+        orientation = Orientation.Horizontal,
+        reverseDirection =
+            ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Horizontal, false),
+        interactionSource = finger,
+        flingBehavior = PagerDefaults.flingBehavior(pager),
+    )
 
 /** A page for every queued track, opening on the playing one. */
 @Composable
@@ -85,13 +113,16 @@ private fun KeepInStep(
     pager: PagerState,
     player: Player,
     nowPlaying: NowPlaying,
+    elsewhere: InteractionSource?,
 ) {
     val finger = remember(pager) { Finger() }
     val playing by rememberUpdatedState(nowPlaying.index)
     val version by rememberUpdatedState(nowPlaying.queueVersion)
 
-    LaunchedEffect(pager, player) {
-        pager.interactionSource.interactions.collect { interaction ->
+    LaunchedEffect(pager, player, elsewhere) {
+        val own = pager.interactionSource.interactions
+        val touches = elsewhere?.let { merge(own, it.interactions) } ?: own
+        touches.collect { interaction ->
             if (interaction is DragInteraction.Start) finger.from = player.currentMediaItemIndex
             if (interaction is DragInteraction) finger.held = interaction is DragInteraction.Start
         }

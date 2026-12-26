@@ -3,6 +3,7 @@ package dev.nocturne.player
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +60,7 @@ fun NowPlayingScreen(
 ) {
     val track = byId[nowPlaying.mediaId]
     val pager = rememberTrackPager(nowPlaying)
+    val onTitles = remember { MutableInteractionSource() }
     val buttons = rememberRowButtons()
     val saved = rememberLyricSettings()
     // Without its button there would be no way to put lyrics away.
@@ -68,7 +70,7 @@ fun NowPlayingScreen(
             onClose = onClose,
             onMore = { track?.let(onMore) },
             cover = { modifier ->
-                TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }, pager) { mediaId ->
+                TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }, pager, onTitles) { mediaId ->
                     CoverSquare { square ->
                         val path = byId[mediaId]?.path
                         CoverOrLyrics(
@@ -88,6 +90,8 @@ fun NowPlayingScreen(
                     onArtist = { track?.let(onArtist) },
                     onAlbum = { track?.let(onAlbum) },
                     topGap = gap,
+                    // Swiping the names changes song, as swiping the cover does.
+                    modifier = Modifier.turnsPages(pager, onTitles),
                 )
             },
             controls = { info ->

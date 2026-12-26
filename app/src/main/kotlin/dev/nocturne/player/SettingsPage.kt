@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -15,77 +17,108 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.NameOrder
 import dev.nocturne.playback.lastfm.LastFmStore
 
-/** Everything that is set once and left. */
+private enum class SettingsTab(val title: String) {
+    Library("Library"),
+    Layout("Layout"),
+    Playback("Playback"),
+    More("More"),
+}
+
+/** Everything that is set once and left, a tab to each kind. */
 @Composable
 fun SettingsPage(
     state: LibraryState,
     actions: LibraryActions,
 ) {
-    val idle = !state.isScanning
+    val tabs = SettingsTab.entries
+    // Saved, so coming back from a page of its own lands on the same tab.
+    val pager = rememberPagerState { tabs.size }
     Column(Modifier.fillMaxSize()) {
         BackRow(actions.navigator::back, "Settings")
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionTitle("Library")
-            Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
-            val scanning = if (idle) "Read every file again" else "Scanning..."
-            Setting("Full rescan", scanning, idle, actions.rescan)
-            val context = LocalContext.current
-            val autoFind = remember(context) { AutoFind(context) }
-            var finds by remember { mutableStateOf(autoFind.on) }
-            SettingSwitch("Find new and removed songs automatically", finds) {
-                finds = it
-                autoFind.on = it
-            }
-            val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
-            Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
-                actions.navigator.open(DetailKind.Favorites, "")
-            }
-            Setting("Multiple artists", "What separates names in an artist tag") {
-                actions.navigator.open(DetailKind.Artists, "")
-            }
-            LayoutSettings(actions)
-            SectionTitle("Playback")
-            Setting("Skipping and fades", "Previous, fades and the headset button") {
-                actions.navigator.open(DetailKind.Playback, "")
-            }
-            Setting("Translated titles", "A second title beside the song's, from its tags") {
-                actions.navigator.open(DetailKind.Titles, "")
-            }
-            Setting("Title marks", "E, C and I after song titles") { actions.navigator.open(DetailKind.Marks, "") }
-            Setting("Stars and button row", "Star ratings, and the row under the player") {
-                actions.navigator.open(DetailKind.ButtonRow, "")
-            }
-            Setting("Play and skip buttons", "How they look, and what holding them does") {
-                actions.navigator.open(DetailKind.NowPlayingButtons, "")
-            }
-            Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
-            Setting("ReplayGain", "Loudness levelling and preamp") {
-                actions.navigator.open(DetailKind.ReplayGain, "")
-            }
-            Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
-            Setting("Play history", "Recently and most played") { actions.navigator.open(DetailKind.History, "") }
-            SectionTitle("Accounts")
-            val lastFm = remember(context) { LastFmStore(context).load() }
-            val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
-            Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
-            SectionTitle("Backup")
-            Setting("Export and import", "Your settings, to and from a file") {
-                actions.navigator.open(DetailKind.Backup, "")
+        TextTabs(tabs.map { it.title }, pager)
+        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { index ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                when (tabs[index]) {
+                    SettingsTab.Library -> LibrarySettings(state, actions)
+                    SettingsTab.Layout -> LayoutSettings(actions)
+                    SettingsTab.Playback -> PlaybackSettings(actions)
+                    SettingsTab.More -> MoreSettings(actions)
+                }
             }
         }
     }
 }
 
-/** Where things are and how they look. */
+@Composable
+private fun LibrarySettings(
+    state: LibraryState,
+    actions: LibraryActions,
+) {
+    val idle = !state.isScanning
+    Setting("Music folder", folderName(state.musicRoot), idle, actions.chooseFolder)
+    val scanning = if (idle) "Read every file again" else "Scanning..."
+    Setting("Full rescan", scanning, idle, actions.rescan)
+    val context = LocalContext.current
+    val autoFind = remember(context) { AutoFind(context) }
+    var finds by remember { mutableStateOf(autoFind.on) }
+    SettingSwitch("Find new and removed songs automatically", finds) {
+        finds = it
+        autoFind.on = it
+    }
+    val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
+    Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
+        actions.navigator.open(DetailKind.Favorites, "")
+    }
+    Setting("Multiple artists", "What separates names in an artist tag") {
+        actions.navigator.open(DetailKind.Artists, "")
+    }
+}
+
+@Composable
+private fun PlaybackSettings(actions: LibraryActions) {
+    Setting("Skipping and fades", "Previous, fades and the headset button") {
+        actions.navigator.open(DetailKind.Playback, "")
+    }
+    Setting("Translated titles", "A second title beside the song's, from its tags") {
+        actions.navigator.open(DetailKind.Titles, "")
+    }
+    Setting("Title marks", "E, C and I after song titles") { actions.navigator.open(DetailKind.Marks, "") }
+    Setting("Stars and button row", "Star ratings, and the row under the player") {
+        actions.navigator.open(DetailKind.ButtonRow, "")
+    }
+    Setting("Play and skip buttons", "How they look, and what holding them does") {
+        actions.navigator.open(DetailKind.NowPlayingButtons, "")
+    }
+    Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
+    Setting("ReplayGain", "Loudness levelling and preamp") {
+        actions.navigator.open(DetailKind.ReplayGain, "")
+    }
+    Setting("Lyrics", "Which to show, and their timing") { actions.navigator.open(DetailKind.Lyrics, "") }
+    Setting("Play history", "Recently and most played") { actions.navigator.open(DetailKind.History, "") }
+}
+
+@Composable
+private fun MoreSettings(actions: LibraryActions) {
+    val context = LocalContext.current
+    SectionTitle("Accounts")
+    val lastFm = remember(context) { LastFmStore(context).load() }
+    val scrobbling = lastFm.user?.let { "Connected as $it" } ?: "Not connected"
+    Setting("Last.fm", scrobbling) { actions.navigator.open(DetailKind.LastFm, "") }
+    SectionTitle("Backup")
+    Setting("Export and import", "Your settings, to and from a file") {
+        actions.navigator.open(DetailKind.Backup, "")
+    }
+}
+
 @Composable
 private fun LayoutSettings(actions: LibraryActions) {
-    SectionTitle("Layout")
     Setting("Appearance", "Accent colour, background, cover art, menus, queue") {
         actions.navigator.open(DetailKind.Appearance, "")
     }

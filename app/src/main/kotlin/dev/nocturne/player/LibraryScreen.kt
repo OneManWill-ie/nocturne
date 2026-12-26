@@ -19,8 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,13 +27,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,7 +42,6 @@ import dev.nocturne.library.browse.filterTracks
 import dev.nocturne.library.browse.sortGroups
 import dev.nocturne.library.browse.sortTracks
 import dev.nocturne.library.db.TrackEntity
-import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -274,30 +269,8 @@ private fun PageTabs(
     shown: List<LibraryPage>,
     onSort: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    ScrollableTabRow(
-        selectedTabIndex = pager.currentPage.coerceAtMost(shown.lastIndex),
-        containerColor = Color.Transparent,
-        edgePadding = TabEdge,
-        divider = {},
-    ) {
-        shown.forEachIndexed { index, page ->
-            Tab(
-                selected = pager.currentPage == index,
-                // A tap on the page you're on sorts it.
-                onClick = {
-                    if (pager.currentPage == index) {
-                        if (sortKeys(page).isNotEmpty()) onSort()
-                    } else {
-                        scope.launch { pager.animateScrollToPage(index) }
-                    }
-                },
-                selectedContentColor = MaterialTheme.colorScheme.onBackground,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = IDLE_TAB_ALPHA),
-                text = { Text(page.title.uppercase(), style = MaterialTheme.typography.titleSmall) },
-            )
-        }
-    }
+    // A tap on the page you're on sorts it.
+    TextTabs(shown.map { it.title }, pager, TabEdge) { if (sortKeys(shown[it]).isNotEmpty()) onSort() }
 }
 
 @Composable
@@ -362,7 +335,6 @@ private fun EmptyLibrary(
 
 // Not "page": earlier builds kept a number under that name.
 private const val PAGE_KEY = "page_name"
-private const val IDLE_TAB_ALPHA = 0.6f
 internal const val NOTHING_MATCHES = "Nothing here matches the filter."
 private const val NO_FAVORITES = "No favorites yet. Long-press a song, or tap the heart while it plays."
 private const val NO_PLAYLISTS = "No .m3u or .m3u8 files found in the Music folder."

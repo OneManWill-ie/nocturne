@@ -28,10 +28,11 @@ fun Titles(
     onArtist: () -> Unit,
     onAlbum: () -> Unit,
     topGap: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodyMedium.copy(color = quiet)
-    Column(modifier = Modifier.fillMaxWidth().padding(top = topGap)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = topGap)) {
         SongTitle(nowPlaying.title)
         val artistLink = Modifier.clickable(onClick = onArtist).padding(vertical = Tap)
         val artist = @Composable { Name(displayArtist(nowPlaying.artist), small, artistLink) }
