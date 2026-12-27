@@ -1,5 +1,6 @@
 package dev.nocturne.player
 
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -24,15 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -118,6 +122,7 @@ private fun Grip(
             if (list.state.canScrollForward) list.first().toFloat() / span else 1f
         }
     }
+    val buzz = rememberLetterBuzz(labelAt)
     BoxWithConstraints(modifier = modifier.fillMaxHeight().width(TouchWidth)) {
         val travel = maxHeight - GripHeight
         val fraction = (dragged ?: position).coerceIn(0f, 1f)
@@ -129,14 +134,19 @@ private fun Grip(
                     fun jump(y: Float) {
                         val at = (y / size.height).coerceIn(0f, 1f)
                         dragged = at
+                        buzz.at((at * (list.total() - 1)).toInt())
                         val last = list.total() - 1
                         val row = if (at < 1f) (at * (list.total() - list.shown())).toInt() else last
                         scope.launch { list.jumpTo(row.coerceIn(0, last.coerceAtLeast(0))) }
                     }
+                    val release = {
+                        dragged = null
+                        buzz.release()
+                    }
                     detectVerticalDragGestures(
                         onDragStart = { jump(it.y) },
-                        onDragEnd = { dragged = null },
-                        onDragCancel = { dragged = null },
+                        onDragEnd = release,
+                        onDragCancel = release,
                     ) { change, _ -> jump(change.position.y) }
                 },
         )
@@ -159,6 +169,34 @@ private fun Grip(
             Bubble(label, Modifier.align(Alignment.TopEnd).offset(x = -TouchWidth - Gap, y = travel * at))
         }
     }
+}
+
+/** Buzzes as the grip reaches a row whose label differs from the last one's. */
+private class Buzzer(
+    private val view: View,
+    private val labelAt: State<(Int) -> String?>,
+) {
+    private var last: String? = null
+
+    fun at(row: Int) {
+        val label = labelAt.value(row)
+        if (reachesNewLetter(last, label)) {
+            LetterBuzz.saved(view.context).feedback?.let(view::performHapticFeedback)
+        }
+        last = label
+    }
+
+    fun release() {
+        last = null
+    }
+}
+
+@Composable
+private fun rememberLetterBuzz(labelAt: (Int) -> String?): Buzzer {
+    val view = LocalView.current
+    // The order can change under a grip that stays on screen.
+    val latest = rememberUpdatedState(labelAt)
+    return remember(view) { Buzzer(view, latest) }
 }
 
 /** As wide as what it says, which may be a letter or a month and year. */
