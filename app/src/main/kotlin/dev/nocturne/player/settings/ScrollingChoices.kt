@@ -29,5 +29,7 @@ fun ScrollingChoices() {
     PageChoices(LetterBuzz.entries, buzz, { it.label }) {
         buzz = it
         LetterBuzz.save(context, it)
+        // So each can be felt as it is picked.
+        it.play(context)
     }
 }

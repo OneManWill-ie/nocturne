@@ -1,6 +1,6 @@
 package dev.nocturne.player.ui
 
-import android.view.View
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -36,7 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -173,7 +173,7 @@ private fun Grip(
 
 /** Buzzes as the grip reaches a row whose label differs from the last one's. */
 private class Buzzer(
-    private val view: View,
+    private val context: Context,
     private val labelAt: State<(Int) -> String?>,
 ) {
     private var last: String? = null
@@ -181,7 +181,7 @@ private class Buzzer(
     fun at(row: Int) {
         val label = labelAt.value(row)
         if (reachesNewLetter(last, label)) {
-            LetterBuzz.saved(view.context).feedback?.let(view::performHapticFeedback)
+            LetterBuzz.saved(context).play(context)
         }
         last = label
     }
@@ -193,10 +193,10 @@ private class Buzzer(
 
 @Composable
 private fun rememberLetterBuzz(labelAt: (Int) -> String?): Buzzer {
-    val view = LocalView.current
+    val context = LocalContext.current
     // The order can change under a grip that stays on screen.
     val latest = rememberUpdatedState(labelAt)
-    return remember(view) { Buzzer(view, latest) }
+    return remember(context) { Buzzer(context, latest) }
 }
 
 /** As wide as what it says, which may be a letter or a month and year. */

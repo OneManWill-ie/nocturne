@@ -1,18 +1,40 @@
 package dev.nocturne.player.ui
 
 import android.content.Context
-import android.view.HapticFeedbackConstants
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+
+private const val LIGHT_MS = 20L
+private const val LIGHT_AMPLITUDE = 140
+private const val STRONG_MS = 45L
+private const val STRONG_AMPLITUDE = 255
 
 /** The buzz as the side grip reaches each new letter, month or year. */
 enum class LetterBuzz(
     val label: String,
-    /** What to ask the phone for; none when off. */
-    val feedback: Int?,
+    /** How long the motor runs, and how hard where it can be told; nothing when off. */
+    val millis: Long,
+    val amplitude: Int,
 ) {
-    Off("Off", null),
-    Light("Light", HapticFeedbackConstants.CLOCK_TICK),
-    Strong("Strong", HapticFeedbackConstants.VIRTUAL_KEY),
+    Off("Off", 0L, 0),
+    Light("Light", LIGHT_MS, LIGHT_AMPLITUDE),
+    Strong("Strong", STRONG_MS, STRONG_AMPLITUDE),
     ;
+
+    /**
+     * Drives the motor itself, as media: the phone's touch feedback does nothing
+     * when that is switched off or silenced, and can be too faint to feel. A
+     * short buzz with nothing said about it counts as touch feedback again.
+     */
+    fun play(context: Context) {
+        if (this == Off) return
+        val motor = context.getSystemService(Vibrator::class.java) ?: return
+        val strength = if (motor.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+        motor.vibrateAsMedia(VibrationEffect.createOneShot(millis, strength))
+    }
 
     companion object {
         const val KEY = "letter_buzz"
@@ -29,6 +51,15 @@ enum class LetterBuzz(
         }
 
         private fun store(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+    }
+}
+
+private fun Vibrator.vibrateAsMedia(effect: VibrationEffect) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+    } else {
+        @Suppress("DEPRECATION") // how it was said before Android 13
+        vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
     }
 }
 

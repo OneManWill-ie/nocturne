@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The buzz at each letter under the side grip. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Only to show a library scan's progress; refusing it changes nothing else. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission
