@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -297,7 +298,7 @@ private fun PlainHeader(
 ) {
     Column(
         modifier =
-            Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(bottom = Side),
+            Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(bottom = CountGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val logo = look.logo.logo
@@ -307,7 +308,6 @@ private fun PlainHeader(
         val wash = ink?.let { washBehind(look.backing, it, coloured = look.colour != null, suits) }?.let(::Color)
         val glow = ink?.let { !suits && needsGlow(look.backing, it) } == true
         val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
-        val edge = if (isWide()) WideWashEdge else WashEdge
         // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
         val page = LocalPageCover.current
         SideEffect { page.shade = wash }
@@ -321,7 +321,7 @@ private fun PlainHeader(
             Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { page.shadeEnd = it.positionInRoot().y + it.size.height }
-                .padding(start = Side, top = if (raised) RaisedEdge else edge, end = Side, bottom = edge),
+                .padding(logoRoom(isWide(), raised)),
             Alignment.Center,
         ) {
             if (logo != null) {
@@ -353,6 +353,22 @@ private fun PlainHeader(
     }
 }
 
+/** The room round the logo: less under the arrow than beside it, and on its side none to spare. */
+private fun logoRoom(
+    wide: Boolean,
+    raised: Boolean,
+): PaddingValues {
+    val above =
+        if (wide) {
+            WideWashEdge
+        } else if (raised) {
+            RaisedEdge
+        } else {
+            UnderArrowEdge
+        }
+    return PaddingValues(start = Side, top = above, end = Side, bottom = if (wide) WideWashEdge else BelowLogo)
+}
+
 /** Whether this logo goes up beside the back arrow. */
 @Composable
 private fun raisesLogo(logo: Logo?): Boolean {
@@ -373,8 +389,10 @@ private fun totals(
     albumCount: Int,
 ): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
 
-private val WashEdge = 24.dp
-private val RaisedEdge = 8.dp
+private val UnderArrowEdge = 8.dp
+private val BelowLogo = 14.dp
+private val CountGap = 8.dp
+private val RaisedEdge = 16.dp
 private const val HALF_SHADE = 0.5f
 private val WideLogoHeight = 80.dp
 private val WideWashEdge = 8.dp
