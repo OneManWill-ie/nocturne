@@ -10,6 +10,7 @@ import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
 import dev.nocturne.player.lyrics.LyricStore
@@ -22,6 +23,7 @@ class NocturneApplication : Application() {
         HttpWeb.version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         SortWords.load(this)
         BrowseFolders.load(this)
+        SearchFilters.load(this)
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
         AlbumVersions.load(this)

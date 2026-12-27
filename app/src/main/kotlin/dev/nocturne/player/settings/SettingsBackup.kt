@@ -7,6 +7,7 @@ import dev.nocturne.player.art.forgetCovers
 import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
 import dev.nocturne.player.ui.AppearanceStore
@@ -41,6 +42,7 @@ internal object SettingsBackup {
         // These two are held in memory; the rest is read afresh when the screen restarts.
         SortWords.load(context)
         BrowseFolders.load(context)
+        SearchFilters.load(context)
         AlbumArtistLine.load(context)
         DiscTitles.load(context)
         SongParts.load(context)

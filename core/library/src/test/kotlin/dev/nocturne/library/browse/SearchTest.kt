@@ -51,6 +51,35 @@ class SearchTest {
     }
 
     @Test
+    fun albumArtistsFoldersAndGenresAreFoundByName() {
+        fun group(name: String) = TrackGroup(name, name, "", listOf(tracks[2]))
+        val index =
+            SearchIndex(
+                tracks,
+                albumArtists = listOf(group("Haloes")),
+                folders = listOf(group("Halo singles")),
+                genres = listOf(group("Halo pop"), group("Rock")),
+            )
+
+        for (found in listOf(index.find("halo"), index.matching(searchPattern("halo")!!))) {
+            assertEquals(listOf("Haloes"), found.albumArtists.map { it.name })
+            assertEquals(listOf("Halo singles"), found.folders.map { it.name })
+            assertEquals(listOf("Halo pop"), found.genres.map { it.name })
+        }
+    }
+
+    @Test
+    fun onlyTheWantedKindsAreLeft() {
+        val artist = TrackGroup("h", "Halo Band", "", listOf(tracks[2]))
+        val found = SearchIndex(tracks, artists = listOf(artist)).find("halo")
+
+        assertEquals(found, found.only(SearchKind.entries.toSet()))
+        assertEquals(listOf(artist), found.only(setOf(SearchKind.Artists)).artists)
+        assertTrue(found.only(setOf(SearchKind.Artists)).songs.isEmpty())
+        assertTrue(found.only(emptySet()).isEmpty)
+    }
+
+    @Test
     fun groupsNeedTheirNameToTakePart() {
         val album = TrackGroup("k", "I Am", "Beyoncé", listOf(tracks[2]))
         val artist = TrackGroup("b", "Beyoncé", "", listOf(tracks[2]))

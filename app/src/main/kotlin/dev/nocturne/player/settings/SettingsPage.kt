@@ -31,6 +31,7 @@ import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.LibraryState
+import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
 import dev.nocturne.player.nowplaying.Titles
@@ -165,6 +166,9 @@ private fun LayoutSettings(actions: LibraryActions) {
     }
     val context = LocalContext.current
     SettingSwitch("Open folders one level at a time", BrowseFolders.levels) { BrowseFolders.set(context, it) }
+    SettingSwitch("Keep search's switched-off kinds for next time", SearchFilters.remembered) {
+        SearchFilters.set(context, it)
+    }
     SettingSwitch("Don't repeat the album artist under songs on an album page", AlbumArtistLine.hidden) {
         AlbumArtistLine.set(context, it)
     }
