@@ -10,10 +10,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.lyrics.LyricPreference
+import dev.nocturne.library.tags.LyricsExtractor
 import java.util.Locale
 
 /** What tapping a word of word-by-word lyrics plays from. */
 enum class LyricTap { Line, Word }
+
+/** Where lyrics that were looked up are saved to. */
+enum class LyricSaveAs { File, Tags, Ask }
+
+/** The tag each kind of lyrics goes under, when saved to a song's tags. */
+data class LyricTagNames(
+    val plain: String = "UNSYNCEDLYRICS",
+    val lines: String = "LYRICS",
+    val words: String = "LYRICS",
+)
 
 data class LyricSettings(
     /** Whether Now Playing has lyrics over the cover. */
@@ -32,8 +43,10 @@ data class LyricSettings(
     val offerFind: Boolean = true,
     /** They are also looked up by themselves as songs play. */
     val autoFind: Boolean = false,
-    /** What is found goes beside the song, where allowed, not inside the app. */
-    val saveBeside: Boolean = true,
+    val saveAs: LyricSaveAs = LyricSaveAs.File,
+    /** What is found is saved at once, instead of when asked from Now Playing. */
+    val autoSave: Boolean = false,
+    val tagNames: LyricTagNames = LyricTagNames(),
 )
 
 class LyricStore(context: Context) {
@@ -41,6 +54,7 @@ class LyricStore(context: Context) {
 
     fun load(): LyricSettings {
         val source = preferences.getString(SOURCE, null)
+        val saveAs = preferences.getString(SAVE_AS, null)
         return LyricSettings(
             shown = preferences.getBoolean(SHOWN, false),
             preference = LyricPreference.entries.firstOrNull { it.name == source } ?: LyricPreference.MostDetailed,
@@ -51,8 +65,33 @@ class LyricStore(context: Context) {
             labelInstrumentals = preferences.getBoolean(LABEL_INSTRUMENTALS, false),
             offerFind = preferences.getBoolean(OFFER_FIND, true),
             autoFind = preferences.getBoolean(AUTO_FIND, false),
-            saveBeside = preferences.getBoolean(SAVE_BESIDE, true),
+            saveAs = LyricSaveAs.entries.firstOrNull { it.name == saveAs } ?: LyricSaveAs.File,
+            autoSave = preferences.getBoolean(AUTO_SAVE, false),
+            tagNames = tagNames(),
         )
+    }
+
+    private fun tagNames(): LyricTagNames {
+        val usual = LyricTagNames()
+        return LyricTagNames(
+            plain = preferences.getString(PLAIN_TAG, null) ?: usual.plain,
+            lines = preferences.getString(LINE_TAG, null) ?: usual.lines,
+            words = preferences.getString(WORD_TAG, null) ?: usual.words,
+        )
+    }
+
+    /** Has lyrics looked for under every name they are or were saved as. */
+    fun readTagsUnderChosenNames() {
+        val names = tagNames()
+        val chosen = listOf(names.plain, names.lines, names.words) + preferences.getStringSet(USED_TAGS, null).orEmpty()
+        LyricsExtractor.alsoNames = chosen.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    /** Keeps [name] looked for even after another is chosen. */
+    fun usedTag(name: String) {
+        val used = preferences.getStringSet(USED_TAGS, null).orEmpty()
+        preferences.edit().putStringSet(USED_TAGS, used + name).apply()
+        readTagsUnderChosenNames()
     }
 
     fun save(settings: LyricSettings) {
@@ -66,8 +105,13 @@ class LyricStore(context: Context) {
             .putBoolean(LABEL_INSTRUMENTALS, settings.labelInstrumentals)
             .putBoolean(OFFER_FIND, settings.offerFind)
             .putBoolean(AUTO_FIND, settings.autoFind)
-            .putBoolean(SAVE_BESIDE, settings.saveBeside)
+            .putString(SAVE_AS, settings.saveAs.name)
+            .putBoolean(AUTO_SAVE, settings.autoSave)
+            .putString(PLAIN_TAG, settings.tagNames.plain)
+            .putString(LINE_TAG, settings.tagNames.lines)
+            .putString(WORD_TAG, settings.tagNames.words)
             .apply()
+        readTagsUnderChosenNames()
     }
 
     /** Calls [onChange] after every save until the returned function is run. */
@@ -88,7 +132,12 @@ class LyricStore(context: Context) {
         const val LABEL_INSTRUMENTALS = "label_instrumentals"
         const val OFFER_FIND = "offer_find"
         const val AUTO_FIND = "auto_find"
-        const val SAVE_BESIDE = "save_beside"
+        const val SAVE_AS = "save_as"
+        const val AUTO_SAVE = "auto_save"
+        const val PLAIN_TAG = "plain_tag"
+        const val LINE_TAG = "line_tag"
+        const val WORD_TAG = "word_tag"
+        const val USED_TAGS = "used_tags"
     }
 }
 

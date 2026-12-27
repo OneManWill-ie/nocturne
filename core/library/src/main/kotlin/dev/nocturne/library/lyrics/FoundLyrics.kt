@@ -27,21 +27,36 @@ class KeptLyrics(private val folder: File) {
 private fun extension(wordByWord: Boolean): String = if (wordByWord) "elrc" else "lrc"
 
 /**
- * Writes looked-up lyrics for [track]: beside it when [beside] and that is
- * allowed, else into [kept]. Nothing is ever replaced: null when the song has
- * lyrics already, or nothing could be written.
+ * Puts looked-up lyrics for [track] into [kept]. Null when the song has lyrics
+ * already, or nothing could be written.
  */
-fun saveFoundLyrics(
+fun keepFoundLyrics(
     track: Path,
     text: String,
     wordByWord: Boolean,
-    beside: Boolean,
     kept: KeptLyrics,
 ): Path? {
     if (readLyrics(track, LyricPreference.MostDetailed, kept) != null) return null
+    return writeNew(kept.file(track, wordByWord), text)
+}
+
+/** The kept lyrics of [track] still waiting to be saved: none once it has lyrics of its own. */
+fun unsavedLyrics(
+    track: Path,
+    kept: KeptLyrics,
+): Path? = kept.files(track).firstOrNull()?.takeIf { readLyrics(track, LyricPreference.MostDetailed) == null }
+
+/**
+ * Writes [text] beside [track] as its .elrc or .lrc. Nothing is ever replaced:
+ * null if the song has such a file, or it can't be written.
+ */
+fun writeLyricFile(
+    track: Path,
+    text: String,
+    wordByWord: Boolean,
+): Path? {
     val name = track.fileName.toString().substringBeforeLast('.')
-    val besides = track.resolveSibling("$name.${extension(wordByWord)}").takeIf { beside }
-    return besides?.let { writeNew(it, text) } ?: writeNew(kept.file(track, wordByWord), text)
+    return writeNew(track.resolveSibling("$name.${extension(wordByWord)}"), text)
 }
 
 /** Null if there is a file there already, or it can't be written. */

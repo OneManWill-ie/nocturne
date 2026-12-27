@@ -63,12 +63,8 @@ private fun FindingChoices(
     SettingSwitch("Find them by itself for songs played with Nocturne open", settings.autoFind) {
         save(settings.copy(autoFind = it))
     }
-    SectionTitle("Keep what is found")
-    PageChoices(listOf(true, false), settings.saveBeside, ::placeLabel) { save(settings.copy(saveBeside = it)) }
-    SettingNote("Without \"All files access\" they are kept inside Nocturne. Yours are never replaced.", note)
+    SavingChoices(settings, save)
 }
-
-private fun placeLabel(beside: Boolean): String = if (beside) "Beside the song, as .lrc or .elrc" else "Inside Nocturne"
 
 private fun preferenceLabel(preference: LyricPreference): String =
     when (preference) {

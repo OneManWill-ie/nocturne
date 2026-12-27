@@ -6,19 +6,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.lyrics.KeptLyrics
+import dev.nocturne.library.lyrics.keepFoundLyrics
 import dev.nocturne.library.lyrics.readLyrics
-import dev.nocturne.library.lyrics.saveFoundLyrics
 import dev.nocturne.library.online.HttpWeb
 import dev.nocturne.library.online.LyricsAnswer
 import dev.nocturne.library.online.LyricsLookup
 import dev.nocturne.library.online.LyricsQuery
+import dev.nocturne.player.library.RatingSaver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Paths
 
 /** What came of asking for a song's lyrics. */
@@ -65,7 +64,7 @@ object LyricShelf {
                 val artist = track.artist.orEmpty().substringBefore(';').trim()
                 val query = LyricsQuery(track.title, artist, track.album, durationMs)
                 when (val answer = LyricsLookup(HttpWeb).find(query)) {
-                    is LyricsAnswer.Found -> keep(context, track.path, answer)
+                    is LyricsAnswer.Found -> keep(context, track, answer)
                     LyricsAnswer.None -> {
                         leave(context, track.path, System.currentTimeMillis() + ASK_AGAIN_MS)
                         Finding.Nothing
@@ -75,38 +74,50 @@ object LyricShelf {
             }
         }
 
-    private fun keep(
+    private suspend fun keep(
         context: Context,
-        path: String,
+        track: TrackEntity,
         found: LyricsAnswer.Found,
     ): Finding {
-        val beside = LyricStore(context).load().saveBeside
-        val file = saveFoundLyrics(Paths.get(path), found.text, found.wordByWord, beside, kept(context))
+        val path = track.path
+        val file = keepFoundLyrics(Paths.get(path), found.text, found.wordByWord, kept(context))
         if (file != null) record(context).edit().putString(path, file.toString()).apply()
         // Also when nothing was written, as the song may have gained lyrics meanwhile.
         version++
-        return if (file != null) Finding.Saved else Finding.Nothing
+        if (file == null) return Finding.Nothing
+        val settings = LyricStore(context).load()
+        if (settings.autoSave && settings.saveAs != LyricSaveAs.Ask) {
+            LyricSaver.save(context, track, toTags = settings.saveAs == LyricSaveAs.Tags, say = false)
+        }
+        return Finding.Saved
     }
 
-    /** Whether the song has a file that was looked up, and can be taken away. */
+    /** Whether the song has lyrics that were looked up, and can be taken away. */
     fun isFound(
         context: Context,
         path: String,
-    ): Boolean = record(context).getString(path, null)?.let { File(it).isFile } == true
+    ): Boolean = record(context).getString(path, null)?.let(Written::read)?.isThere == true
 
-    /** Takes the looked-up file away, and doesn't fetch it again by itself. */
-    fun remove(
+    /** Remembers where [path]'s lyrics now are, and has them shown from there. */
+    internal fun moved(
+        context: Context,
+        path: String,
+        to: Written,
+    ) {
+        record(context).edit().putString(path, to.note).apply()
+        version++
+    }
+
+    /** Takes the looked-up lyrics away, and doesn't fetch them again by itself. */
+    suspend fun remove(
         context: Context,
         path: String,
     ) {
-        val file = record(context).getString(path, null) ?: return
-        try {
-            Files.deleteIfExists(Paths.get(file))
-        } catch (ignored: IOException) {
-            return
-        }
+        val written = record(context).getString(path, null)?.let(Written::read) ?: return
+        if (!withContext(RatingSaver.writer) { written.takeAway(Paths.get(path)) }) return
         record(context).edit().remove(path).apply()
         leave(context, path, Long.MAX_VALUE)
+        LyricReading.index(context).forget(path)
         version++
     }
 

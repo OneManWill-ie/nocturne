@@ -32,6 +32,7 @@ import dev.nocturne.player.logos.LogoPicker
 import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoWithCounts
 import dev.nocturne.player.logos.rememberLogo
+import dev.nocturne.player.lyrics.SaveLyricsDialog
 import dev.nocturne.player.nowplaying.NowPlayingMenu
 import dev.nocturne.player.nowplaying.displayArtist
 import dev.nocturne.player.playlists.AddToPlaylistDialog
@@ -66,6 +67,9 @@ class Menus {
 
     /** An artist whose logo the user is about to pick a background for. */
     var backingFor by mutableStateOf<String?>(null)
+
+    /** A song whose lyrics are to be saved, once it is said where. */
+    var savingLyrics by mutableStateOf<TrackEntity?>(null)
 
     /** The song Now Playing's own menu is up for. */
     var playing by mutableStateOf<TrackEntity?>(null)
@@ -185,6 +189,7 @@ fun MenuHost(
         TrackMenu(target, isFavorite, menus, actions, onNavigate)
     }
     menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
+    SaveLyricsDialog(menus)
     menus.group?.let { GroupMenu(it, menus, actions, state.musicRoot, onNavigate) }
     LogoPicker(menus)
     ArtistColourPicker(menus, state.musicRoot)

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.player.library.RatingSaver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -56,7 +57,9 @@ fun RemoveFound(path: String) {
     val context = LocalContext.current.applicationContext
     val ours = remember(path, LyricShelf.version) { LyricShelf.isFound(context, path) }
     if (!ours) return
-    TextButton(onClick = { LyricShelf.remove(context, path) }) { Text("Remove found lyrics") }
+    TextButton(onClick = { RatingSaver.scope.launch { LyricShelf.remove(context, path) } }) {
+        Text("Remove found lyrics")
+    }
 }
 
 /** Looks up the playing song's lyrics when it has none, if that is switched on. */

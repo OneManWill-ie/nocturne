@@ -40,6 +40,7 @@ internal object Id3Rewriter : TagRewriter {
             when (edit) {
                 is TagEdit.Rate -> rated(old, major, edit.stars) ?: return false
                 is TagEdit.Add -> old + userText(major, edit.name, edit.value)
+                is TagEdit.Lyrics -> Id3Lyrics.set(old, major, edit.name, edit.text) ?: return false
             }
 
         val body = ByteArrayOutputStream().apply { frames.forEach(::write) }.toByteArray()
@@ -67,7 +68,7 @@ internal object Id3Rewriter : TagRewriter {
     }
 
     /** A TXXX frame: UTF-8 in a v2.4 tag, and UTF-16 in v2.3, which has no UTF-8. */
-    private fun userText(
+    fun userText(
         major: Int,
         name: String,
         value: String,
@@ -78,11 +79,19 @@ internal object Id3Rewriter : TagRewriter {
             } else {
                 byteArrayOf(UTF16) + utf16(name) + byteArrayOf(0, 0) + utf16(value)
             }
-        val size = if (major == 4) syncsafe(data.size) else bigEndian(data.size)
-        return "TXXX".toByteArray() + size + byteArrayOf(0, 0) + data
+        return frame("TXXX", major, data)
     }
 
-    private fun utf16(text: String) = byteArrayOf(-1, -2) + text.toByteArray(Charsets.UTF_16LE)
+    fun frame(
+        id: String,
+        major: Int,
+        data: ByteArray,
+    ): ByteArray {
+        val size = if (major == 4) syncsafe(data.size) else bigEndian(data.size)
+        return id.toByteArray() + size + byteArrayOf(0, 0) + data
+    }
+
+    fun utf16(text: String) = byteArrayOf(-1, -2) + text.toByteArray(Charsets.UTF_16LE)
 
     override fun audioDigest(source: TagSource): ByteArray? {
         if (!hasTag(source)) return source.digestFrom(0)

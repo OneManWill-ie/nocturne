@@ -58,6 +58,13 @@ class LyricIndex(
         if (changed) save()
     }
 
+    /** Reads [path] again next time, for a change its date and size may not show. */
+    @Synchronized
+    fun forget(path: String) {
+        load()
+        if (entries.remove(path) != null) save()
+    }
+
     /** Songs holding every word of [query], those holding it as typed first. */
     fun find(query: String): List<LyricHit> {
         val words = searchWords(query)

@@ -11,6 +11,7 @@ import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
+import dev.nocturne.player.lyrics.LyricStore
 import dev.nocturne.player.ui.AppearanceStore
 
 /** Started before anything else, so a car that starts playback cold finds its library. */
@@ -22,6 +23,7 @@ class NocturneApplication : Application() {
         BrowseFolders.load(this)
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
+        LyricStore(this).readTagsUnderChosenNames()
         SongParts.load(this)
         FolderArt.enabled = AppearanceStore(this).load().folderArt
         applyPlayButtonStart(this)

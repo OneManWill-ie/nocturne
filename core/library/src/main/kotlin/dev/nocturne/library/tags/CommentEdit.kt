@@ -16,6 +16,7 @@ internal fun TagEdit.comments(block: ByteArray): ByteArray? =
         is TagEdit.Rate ->
             commentsSetting(block, RATING_KEY, stars.takeIf { it > 0 }?.let { Ratings.starsToVorbis(it).toString() })
         is TagEdit.Add -> commentsSetting(block, name, value)
+        is TagEdit.Lyrics -> commentsSetting(block, name, text)
     }
 
 /**

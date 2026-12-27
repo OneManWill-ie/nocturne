@@ -13,6 +13,7 @@ import dev.nocturne.player.library.MenuChoice
 import dev.nocturne.player.library.MenuSection
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.library.favoriteChoice
+import dev.nocturne.player.lyrics.saveLyricsChoice
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.MenuSheet
 import dev.nocturne.player.ui.SheetHeader
@@ -39,7 +40,7 @@ fun NowPlayingMenu(
         onDismiss = { menus.playing = null },
         header = { SheetHeader(track.path, track.title, detail) },
         buttons = buttons,
-        rows = goingTo(track, menus, actions, state, onNavigate),
+        rows = listOfNotNull(saveLyricsChoice(track, menus)) + goingTo(track, menus, actions, state, onNavigate),
         section = inPlaylists(track, actions, state, onNavigate),
     )
 }
