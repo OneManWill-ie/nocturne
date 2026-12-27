@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.playback.moveInQueue
 
 /** [title] is what the player calls it, for a song that has since left the library. */
 private class QueueRow(val key: String, val track: TrackEntity?, val title: String?)
@@ -75,7 +76,7 @@ fun QueueList(
         remember(player) {
             { from: Int, to: Int ->
                 QueueUndo.note(player)
-                player.moveMediaItem(from, to)
+                player.moveInQueue(from, to)
             }
         }
     val reorder = rememberReorder(list, swap, drop)

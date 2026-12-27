@@ -45,6 +45,28 @@ fun Player.keepInQueue(tracks: Map<Long, TrackEntity>) {
     setMediaItems(kept.ids.mapNotNull(tracks::get).map(::trackToMediaItem), kept.index, position)
 }
 
+/**
+ * Which rows to move, and where the first of them goes, to take the row at
+ * [from] to [to]. A controller handed a row from above that lands on the
+ * [current] one keeps its old index, and calls the moved song the playing one
+ * until the session puts it right. Moving the rows in between up a place, the
+ * current one among them, leaves the same order without that.
+ */
+internal fun queueMove(
+    from: Int,
+    to: Int,
+    current: Int,
+): Pair<IntRange, Int> = if (from < to && to == current) from + 1..to to from else from..from to to
+
+/** Moves one row of the queue. */
+fun Player.moveInQueue(
+    from: Int,
+    to: Int,
+) {
+    val (rows, newIndex) = queueMove(from, to, currentMediaItemIndex)
+    moveMediaItems(rows.first, rows.last + 1, newIndex)
+}
+
 /** Removes every row after the current one. */
 fun Player.clearUpcoming() {
     val from = currentMediaItemIndex + 1
