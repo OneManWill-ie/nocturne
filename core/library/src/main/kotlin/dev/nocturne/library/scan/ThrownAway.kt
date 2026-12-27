@@ -8,7 +8,8 @@ package dev.nocturne.library.scan
  */
 
 // Android's own bin and half-copied files: ".trashed-<expiry>-name", ".pending-<expiry>-name".
-private val THROWN_AWAY_FILE = Regex("""^\.(trashed|pending)-\d+-""")
+// And "._name", which a Mac leaves beside a file it has written: it holds no sound.
+private val THROWN_AWAY_FILE = Regex("""^(\.(trashed|pending)-\d+-|\._)""")
 
 // Bins of phones and computers, and the old versions Syncthing keeps.
 private val THROWN_AWAY_FOLDER =

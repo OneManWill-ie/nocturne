@@ -229,6 +229,19 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun whatAMacLeavesBesideAFileIsNotASong() =
+        runBlocking {
+            write("a.flac", flacFile("Song A"))
+            write("._a.flac", "Mac metadata".toByteArray())
+
+            val report = scanner.scan(dir, store)
+
+            assertEquals(1, report.filesSeen)
+            assertTrue(report.errors.isEmpty())
+            assertEquals(listOf(dir.resolve("a.flac").toString()), store.allPaths())
+        }
+
+    @Test
     fun namesThatOnlyStartWithDotsAreStillMusic() =
         runBlocking {
             Files.createDirectories(dir.resolve("...And Justice for All"))
