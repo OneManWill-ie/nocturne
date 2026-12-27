@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -92,15 +93,16 @@ fun ArtistPage(
     val paleColour = look.colour?.let { it.luminance() > HALF_SHADE } == true
     val onPale = (pale || paleColour) && !LocalCovered.current
     DarkStatusIcons(onPale)
-    Column(Modifier.fillMaxSize()) {
-        BackRow(actions.navigator::back, tint = if (onPale) Color.Black else LocalContentColor.current)
-        GrippedColumn(Modifier.fillMaxSize()) {
+    val raised = !layout.picture && raisesLogo(look.logo.logo)
+    val tint = if (onPale) Color.Black else LocalContentColor.current
+    UnderArrow(raised, arrow = { BackRow(actions.navigator::back, tint = tint) }) { below, list ->
+        GrippedColumn(below, list) {
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
                 if (layout.picture) {
                     Banner(artist, picture, albums.size, look.logo, hold)
                 } else {
-                    PlainHeader(artist, albums.size, look, hold)
+                    PlainHeader(artist, albums.size, look, raised, hold)
                 }
             }
             item {
@@ -255,6 +257,7 @@ private fun PlainHeader(
     artist: TrackGroup,
     albumCount: Int,
     look: ArtistLook,
+    raised: Boolean,
     onHold: () -> Unit,
 ) {
     Column(
@@ -283,7 +286,7 @@ private fun PlainHeader(
             Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { page.shadeEnd = it.positionInRoot().y + it.size.height }
-                .padding(Side, edge),
+                .padding(start = Side, top = if (raised) RaisedEdge else edge, end = Side, bottom = edge),
             Alignment.Center,
         ) {
             if (logo != null) {
@@ -315,6 +318,16 @@ private fun PlainHeader(
     }
 }
 
+/** Whether this logo goes up beside the back arrow. */
+@Composable
+private fun raisesLogo(logo: Logo?): Boolean {
+    val context = LocalContext.current
+    val wanted = remember(context) { LogoStore(context).load().raise }
+    val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
+    val width = LocalConfiguration.current.screenWidthDp.toFloat()
+    return wanted && logo != null && clearsArrow(width, tall.value, logo.aspect)
+}
+
 private fun paleShadeShowing(
     page: PageCover,
     goneAt: Float,
@@ -326,6 +339,7 @@ private fun totals(
 ): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
 
 private val WashEdge = 24.dp
+private val RaisedEdge = 8.dp
 private const val HALF_SHADE = 0.5f
 private val WideLogoHeight = 80.dp
 private val WideWashEdge = 8.dp

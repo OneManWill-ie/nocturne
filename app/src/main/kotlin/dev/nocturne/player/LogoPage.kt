@@ -43,6 +43,8 @@ fun LogoPage(onBack: () -> Unit) {
             SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
             SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
             BackingChoice(choices.backing) { save(choices.copy(backing = it)) }
+            SettingSwitch("Narrow logos up beside the back arrow", choices.raise) { save(choices.copy(raise = it)) }
+            SettingNote("On the same page, for a logo that wouldn't run into the arrow there.", note)
             LogoOnline(choices, save)
         }
     }

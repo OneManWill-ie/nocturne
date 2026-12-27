@@ -12,6 +12,8 @@ data class LogoChoices(
     val lighten: Boolean = true,
     /** On an artist page with no cover picture, what goes behind the logo to set it off. */
     val backing: LogoBacking = LogoBacking.Dark,
+    /** On that page, a logo narrow enough goes up level with the back arrow. */
+    val raise: Boolean = true,
     val fetch: Boolean = false,
     /** Keep a copy of a fetched logo among the music. */
     val save: Boolean = false,
@@ -29,6 +31,7 @@ class LogoStore(private val preferences: SharedPreferences) {
             inList = preferences.getBoolean(IN_LIST, usual.inList),
             lighten = preferences.getBoolean(LIGHTEN, usual.lighten),
             backing = backing(usual),
+            raise = preferences.getBoolean(RAISE, usual.raise),
             fetch = preferences.getBoolean(FETCH, usual.fetch),
             save = preferences.getBoolean(SAVE, usual.save),
             audioDbKey = preferences.getString(KEY, null) ?: usual.audioDbKey,
@@ -49,6 +52,7 @@ class LogoStore(private val preferences: SharedPreferences) {
             .putBoolean(LIGHTEN, choices.lighten)
             .putString(BACKING, choices.backing.name)
             .remove(SHADE)
+            .putBoolean(RAISE, choices.raise)
             .putBoolean(FETCH, choices.fetch)
             .putBoolean(SAVE, choices.save)
             .putString(KEY, choices.audioDbKey.trim())
@@ -61,6 +65,7 @@ class LogoStore(private val preferences: SharedPreferences) {
         const val LIGHTEN = "lighten"
         const val SHADE = "shade"
         const val BACKING = "backing"
+        const val RAISE = "raise"
         const val FETCH = "fetch"
         const val SAVE = "save"
         const val KEY = "audiodb_key"
