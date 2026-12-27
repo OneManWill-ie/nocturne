@@ -84,7 +84,8 @@ class PlaybackService : MediaLibraryService() {
 
         val artists = ArtistSeparators(this).also { it.applyMark() }
         val dao = LibraryDatabase.getInstance(this).dao()
-        libraryScope.launch { dao.observeAllByTitle().collect(loudness::update) }
+        val tidy = QueueTidy(player).also(player::addListener)
+        libraryScope.launch { tidy.follow(dao.observeAllByTitle(), loudness::update) }
         queueSync =
             PlayerQueueSync(
                 player = player,

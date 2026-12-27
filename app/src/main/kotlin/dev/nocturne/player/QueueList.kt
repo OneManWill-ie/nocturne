@@ -44,7 +44,8 @@ import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
 
-private class QueueRow(val key: String, val track: TrackEntity?)
+/** [title] is what the player calls it, for a song that has since left the library. */
+private class QueueRow(val key: String, val track: TrackEntity?, val title: String?)
 
 private const val PLAYED_ALPHA = 0.5f
 private const val DISMISS_AT = 0.4f
@@ -61,8 +62,13 @@ fun QueueList(
 ) {
     val rows =
         remember(nowPlaying.queueVersion, byId) {
-            val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
-            queueKeys(ids).mapIndexed { i, key -> QueueRow(key, byId[ids[i]]) }.toMutableStateList()
+            val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+            queueKeys(items.map { it.mediaId })
+                .mapIndexed { i, key ->
+                    val item = items[i]
+                    QueueRow(key, byId[item.mediaId], item.mediaMetadata.title?.toString())
+                }
+                .toMutableStateList()
         }
     val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
     val drop =
@@ -96,6 +102,7 @@ fun QueueList(
                 SwipeToRemove(nowPlaying.queueVersion, onRemove = remove) {
                     SongRow(
                         track = row.track,
+                        missing = row.title ?: "Missing track",
                         isCurrent = index == current,
                         isPlayed = index < current,
                         playing = playing,

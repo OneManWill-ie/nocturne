@@ -208,6 +208,76 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun filesInABinAreNotPartOfTheLibrary() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 0))
+            write("b.mp3", id3File("Song B", rating = 0))
+            scanner.scan(dir, store)
+
+            // What deleting from a phone's file app does.
+            Files.move(dir.resolve("b.mp3"), dir.resolve(".trashed-1799999999-b.mp3"))
+            write(".pending-1799999999-c.mp3", id3File("Half copied", rating = 0))
+            for (bin in listOf(".Trash", ".Trash-1000", ".stversions", "\$RECYCLE.BIN")) {
+                Files.createDirectories(dir.resolve(bin))
+                write("$bin/old.mp3", id3File("Old", rating = 0))
+            }
+            val report = scanner.scan(dir, store, rereadAll = true)
+
+            assertEquals(1, report.filesSeen)
+            assertEquals(1, report.filesPruned)
+            assertEquals(1, store.count())
+        }
+
+    @Test
+    fun namesThatOnlyStartWithDotsAreStillMusic() =
+        runBlocking {
+            Files.createDirectories(dir.resolve("...And Justice for All"))
+            write("...And Justice for All/...Baby.mp3", id3File("Song A", rating = 0))
+
+            assertEquals(1, scanner.scan(dir, store).filesSeen)
+        }
+
+    @Test
+    fun aFileListedButGoneWhenReadIsDropped() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 0))
+            write("b.mp3", id3File("Song B", rating = 0))
+            scanner.scan(dir, store)
+            var other: Path? = null
+
+            val report =
+                scanner.scan(dir, store, rereadAll = true, onProgress = {
+                    // Whichever is read second goes while the first is being dealt with.
+                    if (other == null) {
+                        other = dir.resolve(if (it.current == "a.mp3") "b.mp3" else "a.mp3")
+                        Files.delete(other)
+                    }
+                })
+
+            assertEquals(1, report.filesPruned)
+            assertEquals(1, store.count())
+            assertTrue(report.errors.isEmpty())
+        }
+
+    @Test
+    fun aFolderTakenAwayPartWayThroughLosesNothing() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 0))
+            write("b.mp3", id3File("Song B", rating = 0))
+            scanner.scan(dir, store)
+            val away = dir.resolveSibling(dir.fileName.toString() + "-away")
+
+            val report =
+                scanner.scan(dir, store, rereadAll = true, onProgress = {
+                    if (Files.exists(dir)) Files.move(dir, away)
+                })
+            Files.move(away, dir)
+
+            assertEquals(0, report.filesPruned)
+            assertEquals(2, store.count())
+        }
+
+    @Test
     fun favoriteSurvivesRescan() =
         runBlocking {
             write("a.mp3", id3File("Song A", rating = 128))

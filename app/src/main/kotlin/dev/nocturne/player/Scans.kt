@@ -105,7 +105,10 @@ object Scans {
     ) {
         lock.withLock {
             withContext(Dispatchers.IO) {
-                if (!dir.isDirectory) return@withContext
+                if (!dir.isDirectory) {
+                    telling?.note("The folder isn't there, so the library has been left as it was")
+                    return@withContext
+                }
                 if (telling != null && MediaIndex.decidesWhatIsSeen(context)) {
                     telling.note("Asking Android to list the folder's files")
                     MediaIndex.refresh(context, dir)

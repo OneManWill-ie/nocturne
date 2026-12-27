@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
@@ -21,6 +22,7 @@ import java.nio.file.attribute.BasicFileAttributes
  * files under [root], skips unchanged (size + mtime), parses tags (tags win
  * on rating — D4), preserves app-side favorites, prunes vanished files (never
  * ones under a folder it couldn't open: unreadable isn't the same as gone).
+ * Files in a bin count as vanished.
  * With [skipMarked], a folder holding a .nomedia file is left out, with all
  * that is in it; the chosen folder itself is read whatever it holds.
  * Upserts are batched; [onProgress] fires as files are found and then per file.
@@ -59,6 +61,9 @@ class LibraryScanner(
 
         data object Unchanged : Outcome
 
+        /** Listed, but no longer there to be read. */
+        data object Gone : Outcome
+
         data class Failed(val message: String) : Outcome
     }
 
@@ -82,9 +87,10 @@ class LibraryScanner(
             val seenPaths = HashSet<String>(files.size * EXPECTED_PATHS_FACTOR)
             val batch = ArrayList<TrackEntity>(BATCH_SIZE)
 
-            for (path in files) {
-                seenPaths.add(path.toString())
-                when (val outcome = processFile(path, existingByPath, clock, rereadAll)) {
+            for ((index, path) in files.withIndex()) {
+                val outcome = processFile(path, existingByPath, clock, rereadAll)
+                if (outcome != Outcome.Gone) seenPaths.add(path.toString())
+                when (outcome) {
                     is Outcome.Parsed -> {
                         batch.add(outcome.entity)
                         parsed++
@@ -94,9 +100,10 @@ class LibraryScanner(
                     }
                     Outcome.Unchanged -> unchanged++
                     is Outcome.Failed -> errors.add(outcome.message)
+                    Outcome.Gone -> Unit
                 }
                 val name = path.fileName.toString()
-                onProgress(ScanProgress(seenPaths.size, parsed, unchanged, errors.size, files.size, name))
+                onProgress(ScanProgress(index + 1, parsed, unchanged, errors.size, files.size, name))
             }
             flush(store, batch)
 
@@ -128,6 +135,7 @@ class LibraryScanner(
                     file: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
+                    if (isThrownAwayFile(file.fileName.toString())) return FileVisitResult.CONTINUE
                     if (attrs.isRegularFile && extensionOf(file) in supportedExtensions && !isVideo(file)) {
                         files.add(file)
                         if (files.size % FOUND_STEP == 0) onProgress(ScanProgress(files.size, 0, 0, 0))
@@ -141,6 +149,8 @@ class LibraryScanner(
                     dir: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
+                    // The chosen folder itself is read whatever it is called.
+                    if (dir != root && isThrownAwayFolder(dir.fileName.toString())) return FileVisitResult.SKIP_SUBTREE
                     val left = skipMarked && dir != root && Files.exists(dir.resolve(NO_MEDIA))
                     if (left) onPassed(true)
                     return if (left) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
@@ -151,7 +161,8 @@ class LibraryScanner(
                     file: Path,
                     exc: IOException,
                 ): FileVisitResult {
-                    unreadable.add(file)
+                    // Listed but gone when looked at: nothing was kept from us.
+                    if (file == root || exc !is NoSuchFileException) unreadable.add(file)
                     return FileVisitResult.CONTINUE
                 }
 
@@ -186,7 +197,9 @@ class LibraryScanner(
                 }
             }
         } catch (e: Exception) {
-            Outcome.Failed("${path.fileName}: ${e.message}")
+            // Android can go on listing a file that isn't there any more.
+            val gone = Files.notExists(path) || "ENOENT" in e.message.orEmpty()
+            if (gone) Outcome.Gone else Outcome.Failed("${path.fileName}: ${e.message}")
         }
 
     /**
@@ -258,6 +271,8 @@ class LibraryScanner(
         seenPaths: Set<String>,
         unreadable: List<Path>,
     ): Int {
+        // A card taken out part way through takes the folder with it: that isn't a deletion.
+        if (!Files.isDirectory(root)) return 0
         val rootPrefix = root.toString()
         val vanished =
             store.allPaths()
