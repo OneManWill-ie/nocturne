@@ -65,6 +65,7 @@ fun NowPlayingScreen(
     onClose: () -> Unit,
     onShowQueue: () -> Unit,
     onArtist: (TrackEntity) -> Unit,
+    onInfo: (TrackEntity) -> Unit,
     onAlbum: (TrackEntity) -> Unit,
     onMenu: (TrackEntity) -> Unit,
     /** The menu in the corner, about where the song belongs. */
@@ -117,7 +118,7 @@ fun NowPlayingScreen(
                 }
                 val mode = nowPlaying.repeatMode
                 ButtonRow(buttons) { RowButton(it, player, mode, track, byId, actions, saved, onShowQueue) }
-                if (info) InfoLine(player, track, byId)
+                if (info) InfoLine(player, track, byId, onInfo)
             },
         )
     Box(modifier = Modifier.fillMaxSize()) {

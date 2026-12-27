@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import dev.nocturne.dsp.LoudnessTags
@@ -50,16 +47,24 @@ private val CODECS =
 
 private const val BITS_PER_BYTE = 8
 
+internal fun streamFacts(player: Player): StreamFacts {
+    val format =
+        player.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.getTrackFormat(0)
+            ?: return StreamFacts()
+    return StreamFacts(format.sampleMimeType, format.sampleRate.takeIf { it > 0 })
+}
+
 /** The format readout, or the sleep timer while one runs. Tapping it says everything. */
 @Composable
 internal fun InfoLine(
     player: Player,
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
+    onInfo: (TrackEntity) -> Unit,
 ) {
-    var asking by remember { mutableStateOf(false) }
     val applied = appliedGainDb(player, byId)
-    if (asking && track != null) AudioInfoDialog(track, player, applied) { asking = false }
     val file = rememberFileFacts(track)
     val appearance = LocalAppearance.current
     val length = rememberProgress(player).durationMs
@@ -69,13 +74,13 @@ internal fun InfoLine(
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = Modifier.clickable { asking = true }.padding(bottom = 8.dp),
+        modifier = Modifier.clickable { track?.let(onInfo) }.padding(bottom = 8.dp),
     )
 }
 
 /** What the player is applying to the current song, or null when ReplayGain is off. */
 @Composable
-private fun appliedGainDb(
+internal fun appliedGainDb(
     player: Player,
     byId: Map<String, TrackEntity>,
 ): Double? {

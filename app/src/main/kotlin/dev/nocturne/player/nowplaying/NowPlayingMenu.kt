@@ -40,7 +40,11 @@ fun NowPlayingMenu(
         onDismiss = { menus.playing = null },
         header = { SheetHeader(track.path, track.title, detail) },
         buttons = buttons,
-        rows = listOfNotNull(saveLyricsChoice(track, menus)) + goingTo(track, menus, actions, state, onNavigate),
+        rows =
+            listOfNotNull(
+                MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track },
+                saveLyricsChoice(track, menus),
+            ) + goingTo(track, menus, actions, state, onNavigate),
         section = inPlaylists(track, actions, state, onNavigate),
     )
 }

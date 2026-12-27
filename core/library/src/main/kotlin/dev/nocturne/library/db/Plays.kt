@@ -39,4 +39,8 @@ interface PlayDao {
 
     @Query("DELETE FROM plays")
     suspend fun clear()
+
+    /** Forgets one file's plays. */
+    @Query("DELETE FROM plays WHERE path = :path")
+    suspend fun forget(path: String)
 }

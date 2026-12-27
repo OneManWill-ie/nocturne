@@ -1,4 +1,4 @@
-package dev.nocturne.playback.engine.standard
+package dev.nocturne.playback
 
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes

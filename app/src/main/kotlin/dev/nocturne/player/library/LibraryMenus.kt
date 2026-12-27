@@ -68,6 +68,9 @@ class Menus {
     /** An artist whose logo the user is about to pick a background for. */
     var backingFor by mutableStateOf<String?>(null)
 
+    /** A song whose tags and file are being looked at. */
+    var info by mutableStateOf<TrackEntity?>(null)
+
     /** A song whose lyrics are to be saved, once it is said where. */
     var savingLyrics by mutableStateOf<TrackEntity?>(null)
 
@@ -234,6 +237,7 @@ private fun TrackMenu(
                     actions.addToQueue(rest)
                 }
             },
+            MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track },
             albumKey(track)?.let {
                 MenuChoice(Glyphs.Album, "Go to album") {
                     actions.openAlbum(track)

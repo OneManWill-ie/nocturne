@@ -31,6 +31,7 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.art.Backdrop
 import dev.nocturne.player.art.LocalCover
 import dev.nocturne.player.files.ScanCard
+import dev.nocturne.player.info.MenusAndInfo
 import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.AppLibrary
 import dev.nocturne.player.library.LibraryActions
@@ -38,7 +39,6 @@ import dev.nocturne.player.library.LibraryScan
 import dev.nocturne.player.library.LibraryScreen
 import dev.nocturne.player.library.LibraryState
 import dev.nocturne.player.library.MarkedLibrary
-import dev.nocturne.player.library.MenuHost
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.library.SortWords
 import dev.nocturne.player.library.rememberMarkedLibrary
@@ -123,7 +123,9 @@ fun NocturneApp(
                     PlayerSheets(player, nowPlaying, byId, catalog, actions, menus, playerSheet, queueSheet)
                 }
             }
-            if (libraryState != null) MenuHost(menus, actions, libraryState) { uncover(playerSheet, queueSheet) }
+            if (libraryState != null) {
+                MenusAndInfo(menus, actions, libraryState, player, byId) { uncover(playerSheet, queueSheet) }
+            }
         }
     }
     BackSteps(selection, playerSheet, queueSheet, player != null)
@@ -222,6 +224,7 @@ private fun LibraryAndBar(
 }
 
 /** Now Playing and the queue over it. */
+
 @Suppress("LongParameterList") // what both sheets show and do
 @Composable
 private fun PlayerSheets(
@@ -243,6 +246,7 @@ private fun PlayerSheets(
             onClose = { playerSheet.show(false) },
             onShowQueue = { queueSheet.show(true) },
             onArtist = { track -> menus.goToArtist(track, actions) { uncover(playerSheet, queueSheet) } },
+            onInfo = { menus.info = it },
             onAlbum = {
                 actions.openAlbum(it)
                 uncover(playerSheet, queueSheet)
