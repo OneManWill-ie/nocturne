@@ -7,6 +7,7 @@ import dev.nocturne.playback.car.CarLibraries
 import dev.nocturne.playback.wake.applyPlayButtonStart
 import dev.nocturne.player.car.AppCarLibrary
 import dev.nocturne.player.library.AlbumArtistLine
+import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
 import dev.nocturne.player.library.SongParts
@@ -23,6 +24,7 @@ class NocturneApplication : Application() {
         BrowseFolders.load(this)
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
+        AlbumVersions.load(this)
         LyricStore(this).readTagsUnderChosenNames()
         SongParts.load(this)
         FolderArt.enabled = AppearanceStore(this).load().folderArt

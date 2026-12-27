@@ -49,10 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
-import dev.nocturne.library.browse.albumsHolding
 import dev.nocturne.library.browse.count
-import dev.nocturne.library.browse.orderAlbums
-import dev.nocturne.library.browse.songsInAlbumOrder
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.LocalCovered
@@ -102,16 +99,14 @@ fun ArtistPage(
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
     var byName by remember { mutableStateOf(preferences.getBoolean(BY_NAME, false)) }
     var descending by remember { mutableStateOf(preferences.getBoolean(DESCENDING, false)) }
-    val albums =
-        remember(artist.tracks, state.catalog.albums, byName, descending) {
-            orderAlbums(albumsHolding(artist.tracks, state.catalog.albums), byName, descending)
-        }
+    val shown = rememberArtistShown(artist, state.catalog, byName, descending)
+    val albums = shown.albums
+    val songs = shown.songs
     val sort: (Boolean, Boolean) -> Unit = { name, down ->
         byName = name
         descending = down
         preferences.edit().putBoolean(BY_NAME, name).putBoolean(DESCENDING, down).apply()
     }
-    val songs = remember(artist.tracks, albums) { songsInAlbumOrder(artist.tracks, albums) }
     val selection = LocalSelection.current
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
@@ -136,9 +131,9 @@ fun ArtistPage(
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
                 if (layout.picture) {
-                    Banner(artist, picture, albums.size, look.logo, hold)
+                    Banner(artist, picture, shown.totals, look.logo, hold)
                 } else {
-                    PlainHeader(artist, albums.size, look, raised, hold)
+                    PlainHeader(artist, shown.totals, look, raised, hold)
                 }
             }
             item {
@@ -252,7 +247,7 @@ private fun SortedHeading(
 private fun Banner(
     artist: TrackGroup,
     picture: String?,
-    albumCount: Int,
+    totals: String,
     logo: LogoLook,
     onHold: () -> Unit,
 ) {
@@ -281,7 +276,7 @@ private fun Banner(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(totals(artist, albumCount), style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            Text(totals, style = MaterialTheme.typography.bodyMedium, color = Color.White)
         }
     }
 }
@@ -291,7 +286,7 @@ private fun Banner(
 @Composable
 private fun PlainHeader(
     artist: TrackGroup,
-    albumCount: Int,
+    totals: String,
     look: ArtistLook,
     raised: Boolean,
     onHold: () -> Unit,
@@ -346,7 +341,7 @@ private fun PlainHeader(
             }
         }
         Text(
-            totals(artist, albumCount),
+            totals,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -379,16 +374,6 @@ private fun raisesLogo(logo: Logo?): Boolean {
     return wanted && logo != null && clearsArrow(width, tall.value, logo.aspect)
 }
 
-private fun paleShadeShowing(
-    page: PageCover,
-    goneAt: Float,
-): Boolean = (page.shade?.luminance() ?: 0f) > HALF_SHADE && shadeStrength(page.shadeEnd, goneAt) > HALF_SHADE
-
-private fun totals(
-    artist: TrackGroup,
-    albumCount: Int,
-): String = "${count(albumCount, "album")} · ${count(artist.tracks.size, "song")}"
-
 private val UnderArrowEdge = 8.dp
 private val BelowLogo = 14.dp
 private val CountGap = 8.dp
@@ -406,3 +391,8 @@ private val Side = 16.dp
 private val LogoHeight = 72.dp
 private val PlainLogoHeight = 128.dp
 private val GridPadding = 10.dp
+
+private fun paleShadeShowing(
+    page: PageCover,
+    goneAt: Float,
+): Boolean = (page.shade?.luminance() ?: 0f) > HALF_SHADE && shadeStrength(page.shadeEnd, goneAt) > HALF_SHADE

@@ -39,6 +39,7 @@ import dev.nocturne.library.browse.SortKey
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.filterGroups
 import dev.nocturne.library.browse.filterTracks
+import dev.nocturne.library.browse.onePerFamily
 import dev.nocturne.library.browse.sortGroups
 import dev.nocturne.library.browse.sortTracks
 import dev.nocturne.library.db.TrackEntity
@@ -201,8 +202,13 @@ private fun PageContent(
     when (page) {
         LibraryPage.Favorites -> songs(catalog.favorites, NO_FAVORITES, actions.playlists.favoritesKey != null)
         LibraryPage.Tracks -> songs(catalog.tracks, "No songs")
-        LibraryPage.Albums ->
-            AlbumGrid(viewed(catalog.albums), actions, menus, order, empty("No albums"))
+        LibraryPage.Albums -> {
+            val sorted = viewed(catalog.albums)
+            // After sorting, so a family stands where its first version does.
+            val grouped = catalog.grouping?.inAlbumsTab == true
+            val albums = remember(sorted, grouped) { if (grouped) onePerFamily(sorted, catalog.versions) else sorted }
+            AlbumGrid(albums, actions, menus, order, empty("No albums"))
+        }
         LibraryPage.Recent -> RecentPage(state, filter, actions, menus)
         LibraryPage.Playlists -> PlaylistList(view, state, actions, menus)
         LibraryPage.Artists -> groups(catalog.artists, DetailKind.Artist, "No artists")

@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.browse.AlbumVersion
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
 import dev.nocturne.library.browse.count
@@ -55,6 +56,7 @@ fun AlbumPage(
     currentId: String?,
     actions: LibraryActions,
     menus: Menus,
+    versions: List<AlbumVersion> = emptyList(),
 ) {
     val tracks = album.tracks
     val selection = LocalSelection.current
@@ -94,7 +96,7 @@ fun AlbumPage(
                     Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Gap)) {
-                    AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH)
+                    AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH, versions)
                 }
             }
             GrippedColumn(Modifier.weight(1f - WIDE_HEADER).fillMaxHeight(), content = rows)
@@ -103,7 +105,7 @@ fun AlbumPage(
         Column(Modifier.fillMaxSize()) {
             BackRow(actions.navigator::back)
             GrippedColumn(Modifier.fillMaxSize()) {
-                item { AlbumHeader(album, actions, menus, COVER_WIDTH) }
+                item { AlbumHeader(album, actions, menus, COVER_WIDTH, versions) }
                 rows()
             }
         }
@@ -117,6 +119,7 @@ private fun AlbumHeader(
     actions: LibraryActions,
     menus: Menus,
     coverWidth: Float,
+    versions: List<AlbumVersion>,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         AlbumArt(
@@ -155,6 +158,7 @@ private fun AlbumHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        VersionPicker(versions, album.key) { actions.navigator.replace(DetailKind.Album, it) }
         PlayButtons(
             onPlay = { actions.play(album.tracks) },
             onShuffle = { actions.shuffle(album.tracks) },

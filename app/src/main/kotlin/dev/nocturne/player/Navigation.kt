@@ -13,6 +13,7 @@ import androidx.compose.runtime.toMutableStateList
 enum class DetailKind {
     CarStart,
     SongParts,
+    AlbumVersions,
     ArtistLayout,
     Artist,
     AlbumArtist,
@@ -74,6 +75,15 @@ class Navigator(opened: List<Destination> = emptyList()) {
 
     fun back() {
         stack.removeLastOrNull()
+    }
+
+    /** Another page in place of this one, so that Back doesn't return to it. */
+    fun replace(
+        kind: DetailKind,
+        key: String,
+    ) {
+        stack.removeLastOrNull()
+        open(kind, key)
     }
 
     /** Back to the library itself, with every page closed. */

@@ -90,6 +90,9 @@ private fun LibrarySettings(
     Setting("Multiple artists", "What separates names in an artist tag") {
         actions.navigator.open(DetailKind.Artists, "")
     }
+    Setting("Album versions", "Show Deluxe, Instrumental and the like as one album") {
+        actions.navigator.open(DetailKind.AlbumVersions, "")
+    }
 }
 
 @Composable

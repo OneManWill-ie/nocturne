@@ -56,6 +56,7 @@ import dev.nocturne.player.settings.SleepFadePage
 import dev.nocturne.player.settings.SongPartsPage
 import dev.nocturne.player.settings.TabsPage
 import dev.nocturne.player.settings.TitlesPage
+import dev.nocturne.player.settings.VersionsPage
 import dev.nocturne.player.settings.WidgetsPage
 import dev.nocturne.player.ui.Appearance
 import dev.nocturne.player.ui.BackRow
@@ -127,6 +128,7 @@ private fun SettingsPageOf(
         DetailKind.Appearance -> AppearancePage(back)
         DetailKind.Backup -> BackupPage(state.musicRoot, back)
         DetailKind.Opening -> LandingPage(back)
+        DetailKind.AlbumVersions -> VersionsPage(back)
         in PlayerPages -> PlayerPageOf(kind, back)
         else -> SettingsPage(state, actions)
     }
@@ -186,7 +188,10 @@ private fun GroupPage(
     }
     when (destination.kind) {
         DetailKind.Artist, DetailKind.AlbumArtist -> ArtistPage(group, state, actions, menus)
-        DetailKind.Album -> AlbumPage(group, state.currentId, actions, menus)
+        DetailKind.Album -> {
+            val versions = state.catalog.versions[group.key].orEmpty()
+            AlbumPage(group, state.currentId, actions, menus, versions)
+        }
         DetailKind.Playlist ->
             if (group.lines != null) {
                 PlaylistPage(group, state, actions, menus)

@@ -31,6 +31,7 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.art.Backdrop
 import dev.nocturne.player.art.LocalCover
 import dev.nocturne.player.files.ScanCard
+import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.AppLibrary
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.LibraryScan
@@ -151,10 +152,11 @@ private fun rememberCatalog(
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     val history = rememberPlayHistory()
     val stars = LocalAppearance.current.stars
-    LaunchedEffect(marked, musicRoot, history, stars, SortWords.ignored) {
+    val versions = AlbumVersions.settings
+    LaunchedEffect(marked, musicRoot, history, stars, SortWords.ignored, versions) {
         catalog =
             withContext(Dispatchers.Default) {
-                val built = buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder)
+                val built = buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder, versions.grouping())
                 built.copy(smart = built.smart.filter { stars || !it.key.startsWith(RATED) }).withPlays(history)
             }
     }

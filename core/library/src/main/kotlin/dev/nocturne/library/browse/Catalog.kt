@@ -31,6 +31,10 @@ data class Catalog(
     val decades: List<TrackGroup> = emptyList(),
     /** [folders] as they nest: every one with songs somewhere beneath it, holding all of them. */
     val folderTree: List<TrackGroup> = emptyList(),
+    /** How album versions are grouped, if they are. */
+    val grouping: VersionGrouping? = null,
+    /** Each album with other versions, by key, to all of them. */
+    val versions: Map<String, List<AlbumVersion>> = emptyMap(),
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -46,26 +50,30 @@ internal val albumOrder =
 /**
  * Builds every page from [tracks], which must already be in title order.
  * [musicRoot] is stripped from folder names. Favorites follow [favoriteOrder]
- * when given, a playlist's order, and title order otherwise.
+ * when given, a playlist's order, and title order otherwise. With [grouping],
+ * versions of an album are noted, and counted once for artists where grouped.
  */
 fun buildCatalog(
     tracks: List<TrackEntity>,
     musicRoot: String,
     favoriteOrder: List<TrackEntity>? = null,
+    grouping: VersionGrouping? = null,
 ): Catalog {
     // Title order comes from the database, which knows nothing of passing over words.
     val songs = if (NameOrder.skipped.isNotEmpty()) tracks.sortedWith(compareBy(byName) { it.title }) else tracks
     val albums = albumsOf(songs)
     val albumLabels = albums.associate { it.key to it.detail }
     val folders = foldersOf(songs, musicRoot)
+    val versions = grouping?.let { versionFamilies(albums, VersionReader(it.rules)) }.orEmpty()
+    val totals: (List<TrackEntity>) -> String = { artistTotals(it, versions, grouping) }
     return Catalog(
         tracks = songs,
         favorites = favorites(songs, favoriteOrder),
         albums = albums,
         recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
-        artists = tagGroups(songs) { tagValues(it.artist) },
+        artists = tagGroups(songs, totals) { tagValues(it.artist) },
         genres = tagGroups(songs) { tagValues(it.genre) },
-        albumArtists = tagGroups(songs) { albumArtistsOf(it, albumLabels) },
+        albumArtists = tagGroups(songs, totals) { albumArtistsOf(it, albumLabels) },
         folders = folders,
         folderTree = folderTree(folders, musicRoot),
         years = yearGroups(songs),
@@ -75,6 +83,8 @@ fun buildCatalog(
                 ratedGroup("Top rated", songs.filter { it.rating >= 2 }.sortedByDescending { it.rating }),
                 ratedGroup("Low rated", songs.filter { it.rating == 1 }),
             ),
+        grouping = grouping,
+        versions = versions,
     )
 }
 
@@ -128,6 +138,8 @@ private fun albumArtistsOf(
 /** One group per value of a multi-value tag, matched case-insensitively. */
 private fun tagGroups(
     tracks: List<TrackEntity>,
+    /** The line under each name. */
+    totals: (List<TrackEntity>) -> String = { artistTotals(it) },
     valuesOf: (TrackEntity) -> List<String>,
 ): List<TrackGroup> {
     val names = HashMap<String, String>()
@@ -141,10 +153,9 @@ private fun tagGroups(
     }
     return members
         .map { (key, list) ->
-            val albums = list.mapNotNull { it.album?.lowercase() }.distinct().size
             val byAlbum = compareBy<TrackEntity, String>(byName) { it.album.orEmpty() }.then(albumOrder)
             val ordered = list.sortedWith(byAlbum)
-            TrackGroup(key, names.getValue(key), "${count(albums, "album")} · ${count(list.size, "song")}", ordered)
+            TrackGroup(key, names.getValue(key), totals(list), ordered)
         }.sortedWith(compareBy(byName) { it.name })
 }
 

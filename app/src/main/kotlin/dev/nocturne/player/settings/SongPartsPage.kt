@@ -41,7 +41,7 @@ fun SongPartsPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun TagBox(
+internal fun TagBox(
     label: String,
     value: String,
     onChange: (String) -> Unit,
