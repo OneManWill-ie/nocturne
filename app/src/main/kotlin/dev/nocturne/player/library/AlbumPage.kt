@@ -64,6 +64,9 @@ fun AlbumPage(
     val headings = remember(tracks, named) { discHeadings(tracks, named) }
     ShowsCover(tracks.firstOrNull()?.path)
     val parts = rememberPartRows(tracks)
+    val others: @Composable () -> Unit = {
+        VersionPicker(versions, album.key) { actions.navigator.replace(DetailKind.Album, it) }
+    }
     val rows: LazyListScope.() -> Unit = {
         // No songs until their parts are known, or titles would change under the eye.
         if (parts != null) {
@@ -96,16 +99,17 @@ fun AlbumPage(
                     Icon(Glyphs.Down, contentDescription = "Back", modifier = Modifier.rotate(BACK_ROTATION))
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Gap)) {
-                    AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH, versions)
+                    AlbumHeader(album, actions, menus, WIDE_COVER_WIDTH)
                 }
+                others()
             }
             GrippedColumn(Modifier.weight(1f - WIDE_HEADER).fillMaxHeight(), content = rows)
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            BackRow(actions.navigator::back)
+            BackRow(actions.navigator::back, buttons = others)
             GrippedColumn(Modifier.fillMaxSize()) {
-                item { AlbumHeader(album, actions, menus, COVER_WIDTH, versions) }
+                item { AlbumHeader(album, actions, menus, COVER_WIDTH) }
                 rows()
             }
         }
@@ -119,7 +123,6 @@ private fun AlbumHeader(
     actions: LibraryActions,
     menus: Menus,
     coverWidth: Float,
-    versions: List<AlbumVersion>,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         AlbumArt(
@@ -158,7 +161,6 @@ private fun AlbumHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        VersionPicker(versions, album.key) { actions.navigator.replace(DetailKind.Album, it) }
         PlayButtons(
             onPlay = { actions.play(album.tracks) },
             onShuffle = { actions.shuffle(album.tracks) },
