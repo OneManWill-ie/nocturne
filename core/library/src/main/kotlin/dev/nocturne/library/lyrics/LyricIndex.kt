@@ -15,7 +15,10 @@ data class LyricHit(val path: String, val line: String)
  * The words of every song's lyrics, for searching. Reading them means opening
  * each file, so they are kept in [store] and only changed songs are read again.
  */
-class LyricIndex(private val store: File) {
+class LyricIndex(
+    private val store: File,
+    private val kept: KeptLyrics? = null,
+) {
     private class Entry(val stamp: String, val lines: List<String>) {
         val folded = lines.joinToString("\n", transform = ::foldForSearch)
     }
@@ -87,11 +90,11 @@ class LyricIndex(private val store: File) {
 
     /** Changes whenever the song or a lyrics file beside it does. */
     private fun stampOf(track: Path): String {
-        val files = listOf(track) + lyricFiles(track)
+        val files = listOf(track) + lyricFiles(track) + kept?.files(track).orEmpty()
         return files.joinToString(":") { path -> path.toFile().let { "${it.lastModified()}-${it.length()}" } }
     }
 
-    private fun linesOf(track: Path): List<String> = allLyricLines(track).map { it.replace(separators, " ") }
+    private fun linesOf(track: Path): List<String> = allLyricLines(track, kept).map { it.replace(separators, " ") }
 
     private fun load() {
         if (loaded) return

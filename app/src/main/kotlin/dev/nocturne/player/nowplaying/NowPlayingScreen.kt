@@ -86,14 +86,15 @@ fun NowPlayingScreen(
             cover = { modifier ->
                 TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }, pager, onTitles) { mediaId ->
                     CoverSquare { square ->
-                        val path = byId[mediaId]?.path
+                        val song = byId[mediaId]
+                        val path = song?.path
                         CoverOrLyrics(
                             path,
                             lyrics,
                             square,
                             cover = { Cover(path, onShowQueue) { byId[mediaId]?.let(onMenu) } },
                         ) {
-                            LyricsCover(path, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
+                            LyricsCover(song, player, mediaId == nowPlaying.mediaId, lyrics, Modifier.fillMaxSize())
                         }
                     }
                 }

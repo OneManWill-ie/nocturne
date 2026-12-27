@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.lyrics.LyricPreference
 import dev.nocturne.player.lyrics.ElrcAccess
+import dev.nocturne.player.lyrics.LyricSettings
 import dev.nocturne.player.lyrics.LyricStore
 import dev.nocturne.player.lyrics.LyricTap
 import dev.nocturne.player.lyrics.rememberLyricSettings
@@ -43,8 +44,31 @@ fun LyricsPage(onBack: () -> Unit) {
             Text("Reset timing")
         }
         ElrcAccess()
+        FindingChoices(settings, store::save)
     }
 }
+
+/** Looking up lyrics for songs that have none. */
+@Composable
+private fun FindingChoices(
+    settings: LyricSettings,
+    save: (LyricSettings) -> Unit,
+) {
+    val note = Modifier.padding(horizontal = SettingSide)
+    SectionTitle("Missing lyrics")
+    SettingNote("Looking them up sends the song's title and artist to lrclib.net.", note)
+    SettingSwitch("A button to find them where a song has none", settings.offerFind) {
+        save(settings.copy(offerFind = it))
+    }
+    SettingSwitch("Find them by itself for songs played with Nocturne open", settings.autoFind) {
+        save(settings.copy(autoFind = it))
+    }
+    SectionTitle("Keep what is found")
+    PageChoices(listOf(true, false), settings.saveBeside, ::placeLabel) { save(settings.copy(saveBeside = it)) }
+    SettingNote("Without \"All files access\" they are kept inside Nocturne. Yours are never replaced.", note)
+}
+
+private fun placeLabel(beside: Boolean): String = if (beside) "Beside the song, as .lrc or .elrc" else "Inside Nocturne"
 
 private fun preferenceLabel(preference: LyricPreference): String =
     when (preference) {

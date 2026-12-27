@@ -28,6 +28,12 @@ data class LyricSettings(
     val readAhead: Boolean = true,
     /** An instrumental is labelled on its cover even while lyrics are off. */
     val labelInstrumentals: Boolean = false,
+    /** A song without lyrics has a button to look them up on LRCLIB. */
+    val offerFind: Boolean = true,
+    /** They are also looked up by themselves as songs play. */
+    val autoFind: Boolean = false,
+    /** What is found goes beside the song, where allowed, not inside the app. */
+    val saveBeside: Boolean = true,
 )
 
 class LyricStore(context: Context) {
@@ -43,6 +49,9 @@ class LyricStore(context: Context) {
             tap = if (preferences.getString(TAP, null) == LyricTap.Word.name) LyricTap.Word else LyricTap.Line,
             readAhead = preferences.getBoolean(READ_AHEAD, true),
             labelInstrumentals = preferences.getBoolean(LABEL_INSTRUMENTALS, false),
+            offerFind = preferences.getBoolean(OFFER_FIND, true),
+            autoFind = preferences.getBoolean(AUTO_FIND, false),
+            saveBeside = preferences.getBoolean(SAVE_BESIDE, true),
         )
     }
 
@@ -55,6 +64,9 @@ class LyricStore(context: Context) {
             .putString(TAP, settings.tap.name)
             .putBoolean(READ_AHEAD, settings.readAhead)
             .putBoolean(LABEL_INSTRUMENTALS, settings.labelInstrumentals)
+            .putBoolean(OFFER_FIND, settings.offerFind)
+            .putBoolean(AUTO_FIND, settings.autoFind)
+            .putBoolean(SAVE_BESIDE, settings.saveBeside)
             .apply()
     }
 
@@ -74,6 +86,9 @@ class LyricStore(context: Context) {
         const val TAP = "tap"
         const val READ_AHEAD = "read_ahead"
         const val LABEL_INSTRUMENTALS = "label_instrumentals"
+        const val OFFER_FIND = "offer_find"
+        const val AUTO_FIND = "auto_find"
+        const val SAVE_BESIDE = "save_beside"
     }
 }
 

@@ -38,21 +38,28 @@ fun lyricFiles(track: Path): List<Path> {
     return listOf("elrc", "lrc").map { track.resolveSibling("$name.$it") }.filter(Files::exists)
 }
 
+/** Looked-up lyrics in [kept] count only for a song with none of its own. */
 fun readLyrics(
     track: Path,
     preference: LyricPreference,
+    kept: KeptLyrics? = null,
 ): Lyrics? {
     // Of two files the more detailed counts, the .elrc on a tie.
-    val file = lyricFiles(track).mapNotNull(::readFile).maxWithOrNull(byDetail)
-    return chooseLyrics(readEmbedded(track), file, preference)
+    fun best(files: List<Path>) = files.mapNotNull(::readFile).maxWithOrNull(byDetail)
+    return chooseLyrics(readEmbedded(track), best(lyricFiles(track)), preference)
+        ?: kept?.let { best(it.files(track)) }
 }
 
 /**
  * Every line of every version of [track]'s lyrics, each said once: searching
  * goes by all of them, not just the one that would be shown.
  */
-fun allLyricLines(track: Path): List<String> {
-    val versions = lyricFiles(track).mapNotNull(::readFile) + listOfNotNull(readEmbedded(track))
+fun allLyricLines(
+    track: Path,
+    kept: KeptLyrics? = null,
+): List<String> {
+    val files = lyricFiles(track) + kept?.files(track).orEmpty()
+    val versions = files.mapNotNull(::readFile) + listOfNotNull(readEmbedded(track))
     return versions.flatMap { lyrics -> lyrics.lines.map { it.text } }.filter { it.isNotBlank() }.distinct()
 }
 

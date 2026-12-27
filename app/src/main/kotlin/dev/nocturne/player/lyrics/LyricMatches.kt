@@ -37,7 +37,8 @@ object LyricReading {
 
     @Synchronized
     fun index(context: Context): LyricIndex =
-        kept ?: LyricIndex(File(context.applicationContext.filesDir, "lyric_lines")).also { kept = it }
+        kept ?: LyricIndex(File(context.applicationContext.filesDir, "lyric_lines"), LyricShelf.kept(context))
+            .also { kept = it }
 
     suspend fun bringUpToDate(
         context: Context,

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import dev.nocturne.library.lyrics.readLyrics
 import dev.nocturne.library.tags.AllTags
 import dev.nocturne.library.tags.FileTagSource
+import dev.nocturne.player.lyrics.LyricShelf
 import dev.nocturne.player.lyrics.LyricStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,12 +77,17 @@ private object MarkShelf {
             }
         val sungNothing =
             choices.readsLyrics &&
-                runCatching { readLyrics(file.toPath(), LyricStore(context).load().preference) }
+                runCatching { shownLyrics(context, file) }
                     .getOrNull()?.instrumental == true
         val marks = marksOf(title, tags, sungNothing, choices)
         kept.put(path, Kept(choices, modified, marks))
         return marks
     }
+
+    private fun shownLyrics(
+        context: Context,
+        file: File,
+    ) = readLyrics(file.toPath(), LyricStore(context).load().preference, LyricShelf.kept(context))
 
     private const val KEPT = 4000
 }

@@ -44,6 +44,7 @@ import dev.nocturne.player.library.rememberMarkedLibrary
 import dev.nocturne.player.library.rememberPlayHistory
 import dev.nocturne.player.library.withPlays
 import dev.nocturne.player.logos.LocalMusicRoot
+import dev.nocturne.player.lyrics.LyricAutoFind
 import dev.nocturne.player.nowplaying.MiniPlayer
 import dev.nocturne.player.nowplaying.NowPlaying
 import dev.nocturne.player.nowplaying.NowPlayingScreen
@@ -97,6 +98,7 @@ fun NocturneApp(
             ) { playerSheet.show(true) }
         }
     val libraryState = rememberLibraryState(catalog, nowPlaying.mediaId, library)
+    LyricAutoFind(controller, byId[nowPlaying.mediaId], nowPlaying.isPlaying)
     val covered = player != null && (playerSheet.isOpen || queueSheet.isOpen)
     CompositionLocalProvider(
         LocalCover provides byId[nowPlaying.mediaId]?.path,

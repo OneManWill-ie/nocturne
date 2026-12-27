@@ -47,6 +47,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.lyrics.LyricLine
 import dev.nocturne.library.lyrics.LyricMoment
 import dev.nocturne.library.lyrics.LyricSync
@@ -72,32 +73,46 @@ private class Found(val lyrics: Lyrics?)
  */
 @Composable
 fun LyricsCover(
-    path: String?,
+    track: TrackEntity?,
     player: Player,
     isCurrent: Boolean,
     settings: LyricSettings,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val path = track?.path
     var access by remember { mutableStateOf(FileAccess.canWrite(context)) }
     var found by remember(path, settings.preference, access) { mutableStateOf<Found?>(null) }
-    LaunchedEffect(path, settings.preference, access) {
-        found = Found(withContext(Dispatchers.IO) { path?.let { readLyrics(Paths.get(it), settings.preference) } })
+    LaunchedEffect(path, settings.preference, access, LyricShelf.version) {
+        val kept = LyricShelf.kept(context)
+        val read = withContext(Dispatchers.IO) { path?.let { readLyrics(Paths.get(it), settings.preference, kept) } }
+        found = Found(read)
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         Blurred(path)
         val read = found ?: return@Box
         val lyrics = read.lyrics
-        when {
-            lyrics == null ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No lyrics found", color = Color.White)
-                    ElrcAccess { access = it }
+        if (lyrics == null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No lyrics found", color = Color.White)
+                if (settings.offerFind && track != null) {
+                    FindOnline(track) { if (isCurrent) player.duration else 0L }
                 }
-            // Nothing to read out: the cover is about to be shown clear.
-            lyrics.instrumental -> Unit
-            lyrics.sync == LyricSync.None -> PlainLyrics(lyrics)
-            else -> SyncedLyrics(lyrics, player, isCurrent, settings)
+                ElrcAccess { access = it }
+            }
+        } else {
+            // Under the words rather than over them.
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.weight(1f)) {
+                    when {
+                        // Nothing to read out: the cover is about to be shown clear.
+                        lyrics.instrumental -> Unit
+                        lyrics.sync == LyricSync.None -> PlainLyrics(lyrics)
+                        else -> SyncedLyrics(lyrics, player, isCurrent, settings)
+                    }
+                }
+                if (path != null) RemoveFound(path)
+            }
         }
     }
 }

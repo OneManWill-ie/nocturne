@@ -21,6 +21,11 @@ fun encoded(text: String): String = URLEncoder.encode(text, "UTF-8")
  * MusicBrainz the second between requests that it asks for.
  */
 object HttpWeb : Web {
+    /** Set by the app at start, to say which version is asking. */
+    var version = ""
+
+    private val name get() = "Nocturne/$version".trimEnd('/') + " (Android music player)"
+
     override fun get(url: String): ByteArray? {
         var answer = Answer()
         var tries = TRIES
@@ -41,9 +46,10 @@ object HttpWeb : Web {
             try {
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS
-                connection.setRequestProperty("User-Agent", "Nocturne (Android music player)")
+                connection.setRequestProperty("User-Agent", name)
                 val status = connection.responseCode
                 val body = if (status == HttpURLConnection.HTTP_OK) connection.inputStream.use(::capped) else null
+                if (status == TOO_MANY) holdOff(connection.getHeaderField("Retry-After"))
                 // Busy is worth asking again; anything else is an answer of sorts.
                 Answer(body, status == HttpURLConnection.HTTP_UNAVAILABLE || status == TOO_MANY)
             } finally {
@@ -56,6 +62,12 @@ object HttpWeb : Web {
             // MusicBrainz drops connections when it is under load.
             Answer()
         }
+
+    /** A site that says how long to leave it is left that long. */
+    private fun holdOff(seconds: String?) {
+        val asked = seconds?.trim()?.toLongOrNull() ?: return
+        Thread.sleep((asked * MS_PER_SECOND).coerceIn(0L, LONGEST_HOLD_MS))
+    }
 
     /** Everything, unless it is far larger than anything expected. */
     private fun capped(stream: InputStream): ByteArray? {
@@ -87,6 +99,8 @@ object HttpWeb : Web {
     private const val TOO_MANY = 429
     private const val BUSY_MS = 1_500L
     private const val APART_MS = 1_100L
+    private const val MS_PER_SECOND = 1_000L
+    private const val LONGEST_HOLD_MS = 30_000L
     private const val TIMEOUT_MS = 15_000
     private const val BUFFER = 16 * 1024
     private const val LARGEST = 8 * 1024 * 1024

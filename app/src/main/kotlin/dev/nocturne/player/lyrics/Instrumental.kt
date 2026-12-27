@@ -3,6 +3,7 @@ package dev.nocturne.player.lyrics
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.lyrics.readLyrics
 import kotlinx.coroutines.Dispatchers
@@ -32,11 +34,15 @@ fun rememberInstrumental(
     path: String?,
     settings: LyricSettings,
 ): Boolean {
+    val context = LocalContext.current
     var instrumental by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path, settings.preference, settings.shown) {
+    LaunchedEffect(path, settings.preference, settings.shown, LyricShelf.version) {
+        val kept = LyricShelf.kept(context)
         instrumental =
             path != null &&
-            withContext(Dispatchers.IO) { readLyrics(Paths.get(path), settings.preference)?.instrumental == true }
+            withContext(Dispatchers.IO) {
+                readLyrics(Paths.get(path), settings.preference, kept)?.instrumental == true
+            }
     }
     return instrumental
 }
@@ -57,18 +63,26 @@ fun CoverOrLyrics(
             if (it) lyrics() else cover()
         }
         if (instrumental && (settings.shown || settings.labelInstrumentals)) {
-            Text(
-                "Instrumental",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                modifier =
-                    Modifier
-                        .padding(ChipInset)
-                        .background(Color.Black.copy(alpha = CHIP_ALPHA), CircleShape)
-                        .padding(ChipSide, ChipPadding),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                InstrumentalChip()
+                if (settings.shown && path != null) RemoveFound(path)
+            }
         }
     }
+}
+
+@Composable
+private fun InstrumentalChip() {
+    Text(
+        "Instrumental",
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White,
+        modifier =
+            Modifier
+                .padding(ChipInset)
+                .background(Color.Black.copy(alpha = CHIP_ALPHA), CircleShape)
+                .padding(ChipSide, ChipPadding),
+    )
 }
 
 private const val CHIP_ALPHA = 0.6f
