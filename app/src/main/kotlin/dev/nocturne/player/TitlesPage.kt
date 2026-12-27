@@ -23,15 +23,21 @@ fun TitlesPage(onBack: () -> Unit) {
         store.save(next)
     }
     SettingsColumn("Translated titles", onBack) {
-        SettingSwitch("Show a second title, in grey", choices.shown) { save(choices.copy(shown = it)) }
+        SettingSwitch("Use translated and original titles", choices.shown) { save(choices.copy(shown = it)) }
         SettingNote(
-            "Taken from the song's own tags, such as TRANSLATEDTITLE or ORIGINALTITLE. " +
+            "Read from the song's own tags. One can be the big title and another sit beside it, in grey. " +
                 "Songs without them look as usual, unless looked up below.",
             Modifier.padding(SettingSide, 0.dp),
         )
         if (choices.shown) {
+            TitleSourceChoices("Translated title", choices.translated, TitleChoices.TRANSLATED) {
+                save(choices.copy(translated = it))
+            }
+            TitleSourceChoices("Original title", choices.original, TitleChoices.ORIGINAL) {
+                save(choices.copy(original = it))
+            }
+            OwnTitle(choices, save)
             TitleOnline(choices, save)
-            TitleFormats(choices, save)
             TitleTiming(choices, save)
             TitlePreview(choices)
         }
@@ -70,18 +76,34 @@ private fun TitleOnline(
 }
 
 @Composable
-private fun TitleFormats(
+private fun TitleSourceChoices(
+    name: String,
+    source: TitleSource,
+    usual: String,
+    change: (TitleSource) -> Unit,
+) {
+    SectionTitle(name)
+    SettingSwitch("Read it", source.read) { change(source.copy(read = it)) }
+    if (source.read) {
+        PageChoices(listOf(false, true), source.main, ::placeName) { change(source.copy(main = it)) }
+        FormatField("Its tag", source.format, usual, titlePresets) { change(source.copy(format = it)) }
+    }
+}
+
+private fun placeName(main: Boolean): String = if (main) "As the big title" else "Beside the title, in grey"
+
+@Composable
+private fun OwnTitle(
     choices: TitleChoices,
     save: (TitleChoices) -> Unit,
 ) {
-    SectionTitle("What shows")
-    val chosen = Arrangements.firstOrNull { it?.title == choices.title && it.aside == choices.aside }
-    PageChoices(Arrangements, chosen, { it?.label.orEmpty() }) {
-        if (it != null) save(choices.copy(title = it.title, aside = it.aside))
-    }
-    SettingNote("Or write your own, as on the Last.fm page.", Modifier.padding(SettingSide, 0.dp))
-    FormatField("Title", choices.title, TitleChoices.TITLE, titlePresets) { save(choices.copy(title = it)) }
-    FormatField("Beside it, in grey", choices.aside, presets = titlePresets) { save(choices.copy(aside = it)) }
+    SectionTitle("The song's own title")
+    FormatField("Its tag", choices.title, TitleChoices.TITLE, titlePresets) { save(choices.copy(title = it)) }
+    SettingNote(
+        "It goes beside a big title taken from another tag, unless there's a tag to go there. " +
+            "Where both of those are big ones, the original leads.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
 }
 
 @Composable
@@ -89,7 +111,7 @@ private fun TitleTiming(
     choices: TitleChoices,
     save: (TitleChoices) -> Unit,
 ) {
-    SectionTitle("When")
+    SectionTitle("When the grey one shows")
     PageChoices(TitleWhen.entries, choices.showWhen, { it.label }) { save(choices.copy(showWhen = it)) }
     FormatField("Only if this is non-empty", choices.onlyIf, presets = onlyPresets) {
         save(choices.copy(onlyIf = it))
@@ -110,21 +132,11 @@ private fun TitlePreview(choices: TitleChoices) {
     )
 }
 
-private class Arrangement(val label: String, val title: String, val aside: String)
-
-private val Arrangements: List<Arrangement?> =
-    listOf(
-        Arrangement("Title, then its translation", TitleChoices.TITLE, TitleChoices.TRANSLATED),
-        Arrangement("Title, then the original", TitleChoices.TITLE, TitleChoices.ORIGINAL),
-        Arrangement("Original, then its translation", TitleChoices.ORIGINAL, TitleChoices.TRANSLATED),
-    )
-
 private val titlePresets =
     listOf(
         "Title" to TitleChoices.TITLE,
         "Translated title" to TitleChoices.TRANSLATED,
         "Original title" to TitleChoices.ORIGINAL,
-        "Translated, then original" to "%translatedtitle%[ / %originaltitle%]",
         "Romanised title" to "%romanizedtitle%",
         "Subtitle" to "%subtitle%",
         "Title sort name" to "%titlesort%",

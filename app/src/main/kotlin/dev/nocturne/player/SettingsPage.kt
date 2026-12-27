@@ -81,7 +81,7 @@ private fun PlaybackSettings(actions: LibraryActions) {
     Setting("Skipping and fades", "Previous, fades and the headset button") {
         actions.navigator.open(DetailKind.Playback, "")
     }
-    Setting("Translated titles", "A second title beside the song's, from its tags") {
+    Setting("Translated titles", "Original and translated titles from the songs' tags") {
         actions.navigator.open(DetailKind.Titles, "")
     }
     Setting("Title marks", "E, C and I after song titles") { actions.navigator.open(DetailKind.Marks, "") }

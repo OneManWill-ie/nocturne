@@ -11,14 +11,24 @@ enum class TitleWhen(val label: String) {
     OtherAlphabets("Only for titles not in the Latin alphabet"),
 }
 
+/** One of the other titles a file can carry: whether it is read, and whether it leads. */
+data class TitleSource(
+    /** The tag it is in, or a format with several. */
+    val format: String,
+    val read: Boolean = true,
+    /** Written large, in the song's title's place, rather than beside it in grey. */
+    val main: Boolean = false,
+)
+
 /**
- * What Now Playing writes as the song's title and beside it, each a format with
- * %tags% in it, and when the one beside it appears.
+ * What Now Playing writes as the song's title and beside it, from formats with
+ * %tags% in them, and when the one beside it appears.
  */
 data class TitleChoices(
     val shown: Boolean = true,
     val title: String = TITLE,
-    val aside: String = TRANSLATED,
+    val translated: TitleSource = TitleSource(TRANSLATED),
+    val original: TitleSource = TitleSource(ORIGINAL),
     val showWhen: TitleWhen = TitleWhen.Always,
     /** If not empty, a format that has to come out as something, such as %language=jpn%. */
     val onlyIf: String = "",
@@ -44,6 +54,10 @@ data class Titled(val title: String, val aside: String?)
 /**
  * [usual] is the title the library has, used whenever the chosen format comes to
  * nothing; [tags] are the file's, by the names [dev.nocturne.library.tags.tagName] gives.
+ *
+ * A tag chosen to lead takes the title's place, the original ahead of the
+ * translation when both are. Beside it go the other tags the file has, or else
+ * the title it displaced.
  */
 fun titled(
     usual: String,
@@ -52,10 +66,20 @@ fun titled(
 ): Titled {
     if (!choices.shown) return Titled(usual, null)
     val values = { name: String -> tags[name] ?: tags.alike(name) }
-    val title = formatTags(choices.title, values).ifEmpty { usual }
-    val aside = formatTags(choices.aside, values)
+    val own = formatTags(choices.title, values).ifEmpty { usual }
+    val found =
+        listOf(choices.original, choices.translated)
+            .filter { it.read }
+            .map { it to formatTags(it.format, values) }
+            .filter { (_, text) -> text.isNotEmpty() }
+    val title = found.firstOrNull { (source, _) -> source.main }?.second ?: own
+    val others =
+        found.map { it.second }
+            .filterNot { it.equals(title, ignoreCase = true) }
+            .distinctBy(String::lowercase)
+    val aside = others.joinToString(" / ").ifEmpty { own.takeUnless { it.equals(title, ignoreCase = true) }.orEmpty() }
     val wanted =
-        aside.isNotEmpty() && !aside.equals(title, ignoreCase = true) &&
+        aside.isNotEmpty() &&
             (choices.onlyIf.isBlank() || formatTags(choices.onlyIf, values).isNotEmpty()) &&
             (choices.showWhen == TitleWhen.Always || otherAlphabet(title) || otherAlphabet(usual))
     return Titled(title, aside.takeIf { wanted })
@@ -67,7 +91,8 @@ fun wantsLookup(
     tags: Map<String, List<String>>,
     choices: TitleChoices,
 ): Boolean {
-    val formats = (choices.title + choices.aside).lowercase()
+    val others = listOf(choices.original, choices.translated).filter { it.read }.map { it.format }
+    val formats = (others + choices.title).joinToString(" ").lowercase()
     return choices.shown && choices.lookUp &&
         ("%translatedtitle" in formats || "%romanizedtitle" in formats) &&
         tags.alike("TRANSLATEDTITLE").isEmpty() &&
@@ -100,16 +125,45 @@ private fun otherAlphabet(text: String): Boolean =
         Character.isLetter(it) && Character.UnicodeScript.of(it) != Character.UnicodeScript.LATIN
     }
 
+/**
+ * What the one format for the title and one for beside it, as they used to be
+ * saved, come to now.
+ */
+internal fun carriedOver(
+    title: String?,
+    aside: String?,
+): TitleChoices {
+    val usual = TitleChoices()
+    val led =
+        when (title) {
+            null -> usual
+            TitleChoices.TRANSLATED -> usual.copy(translated = usual.translated.copy(main = true))
+            TitleChoices.ORIGINAL -> usual.copy(original = usual.original.copy(main = true))
+            else -> usual.copy(title = title)
+        }
+    // A tag of the user's own choosing beside the title stays the only one there.
+    val plain = aside == null || aside == TitleChoices.TRANSLATED || aside == TitleChoices.ORIGINAL
+    return if (plain || aside == BOTH_AT_ONCE) {
+        led
+    } else {
+        led.copy(
+            translated = led.translated.copy(format = aside.orEmpty()),
+            original = led.original.copy(read = false),
+        )
+    }
+}
+
+/** A preset there used to be, for having both. */
+private const val BOTH_AT_ONCE = "%translatedtitle%[ / %originaltitle%]"
+
 class TitleStore(private val preferences: SharedPreferences) {
     constructor(context: Context) : this(context.getSharedPreferences("titles", Context.MODE_PRIVATE))
 
     fun load(): TitleChoices {
-        val usual = TitleChoices()
+        val usual = titles()
         val saved = preferences.getString(WHEN, null)
-        return TitleChoices(
+        return usual.copy(
             shown = preferences.getBoolean(SHOWN, usual.shown),
-            title = preferences.getString(TITLE, null) ?: usual.title,
-            aside = preferences.getString(ASIDE, null) ?: usual.aside,
             showWhen = TitleWhen.entries.firstOrNull { it.name == saved } ?: usual.showWhen,
             onlyIf = preferences.getString(ONLY_IF, null) ?: usual.onlyIf,
             lookUp = preferences.getBoolean(LOOK_UP, usual.lookUp),
@@ -123,7 +177,8 @@ class TitleStore(private val preferences: SharedPreferences) {
         preferences.edit()
             .putBoolean(SHOWN, choices.shown)
             .putString(TITLE, choices.title)
-            .putString(ASIDE, choices.aside)
+            .put(TRANSLATED, choices.translated)
+            .put(ORIGINAL, choices.original)
             .putString(WHEN, choices.showWhen.name)
             .putString(ONLY_IF, choices.onlyIf)
             .putBoolean(LOOK_UP, choices.lookUp)
@@ -133,10 +188,45 @@ class TitleStore(private val preferences: SharedPreferences) {
             .apply()
     }
 
+    /** The choice of titles, from before there were two other ones if need be. */
+    private fun titles(): TitleChoices {
+        val title = preferences.getString(TITLE, null)
+        if (!preferences.contains(TRANSLATED + FORMAT)) {
+            return carriedOver(title, preferences.getString(ASIDE, null))
+        }
+        val usual = TitleChoices()
+        return usual.copy(
+            title = title ?: usual.title,
+            translated = source(TRANSLATED, usual.translated),
+            original = source(ORIGINAL, usual.original),
+        )
+    }
+
+    private fun source(
+        name: String,
+        usual: TitleSource,
+    ) = TitleSource(
+        format = preferences.getString(name + FORMAT, null) ?: usual.format,
+        read = preferences.getBoolean(name + READ, usual.read),
+        main = preferences.getBoolean(name + MAIN, usual.main),
+    )
+
+    private fun SharedPreferences.Editor.put(
+        name: String,
+        source: TitleSource,
+    ) = putString(name + FORMAT, source.format)
+        .putBoolean(name + READ, source.read)
+        .putBoolean(name + MAIN, source.main)
+
     private companion object {
         const val SHOWN = "shown"
         const val TITLE = "title"
         const val ASIDE = "aside"
+        const val TRANSLATED = "translated"
+        const val ORIGINAL = "original"
+        const val FORMAT = "_format"
+        const val READ = "_read"
+        const val MAIN = "_main"
         const val WHEN = "when"
         const val ONLY_IF = "only_if"
         const val LOOK_UP = "look_up"

@@ -4,10 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +63,7 @@ private fun SongTitle(title: String?) {
         name()
     } else {
         val grey = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SharedRow(name, { Spacer(Modifier.width(AsideGap)) }) { Name(aside, grey) }
+        TitleRow(name) { Name(aside, grey) }
     }
 }
 
@@ -86,6 +84,59 @@ private fun Name(
         overflow = if (scrolls) TextOverflow.Clip else TextOverflow.Ellipsis,
         modifier = if (scrolls) modifier.basicMarquee(iterations = Int.MAX_VALUE) else modifier,
     )
+}
+
+/**
+ * The title and what is beside it. A title that fits on the line keeps all of
+ * itself and the other has what is left, or the line below if that is too little
+ * to read.
+ */
+@Composable
+private fun TitleRow(
+    title: @Composable () -> Unit,
+    aside: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(title, aside), modifier = Modifier.fillMaxWidth()) { parts, constraints ->
+        val (one, two) = parts.map { it.first() }
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = AsideGap.roundToPx()
+        val (left, right) =
+            titleWidths(
+                one.maxIntrinsicWidth(Constraints.Infinity),
+                two.maxIntrinsicWidth(Constraints.Infinity),
+                constraints.maxWidth,
+                gap,
+                LeastAside.roundToPx(),
+            )
+        val start = one.measure(loose.copy(maxWidth = left))
+        val end = two.measure(loose.copy(maxWidth = right ?: constraints.maxWidth))
+        val height = if (right == null) start.height + end.height else maxOf(start.height, end.height)
+        layout(constraints.maxWidth, height) {
+            if (right == null) {
+                start.placeRelative(0, 0)
+                end.placeRelative(0, start.height)
+            } else {
+                start.placeRelative(0, (height - start.height) / 2)
+                end.placeRelative(start.width + gap, (height - end.height) / 2)
+            }
+        }
+    }
+}
+
+/**
+ * The widths of a title and of what is beside it, of [room] on one line; no
+ * second width means it goes underneath.
+ */
+fun titleWidths(
+    title: Int,
+    aside: Int,
+    room: Int,
+    gap: Int,
+    least: Int,
+): Pair<Int, Int?> {
+    if (title > room) return shareWidth(title, aside, (room - gap).coerceAtLeast(0))
+    val left = room - title - gap
+    return title to if (left >= minOf(aside, least)) minOf(aside, left) else null
 }
 
 /** Two names on a line, sharing it by [shareWidth] rather than half and half. */
@@ -136,3 +187,4 @@ fun shareWidth(
 
 private val Tap = 8.dp
 private val AsideGap = 10.dp
+private val LeastAside = 56.dp
