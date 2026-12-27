@@ -4,6 +4,13 @@ import android.app.Application
 import dev.nocturne.library.tags.FolderArt
 import dev.nocturne.playback.car.CarLibraries
 import dev.nocturne.playback.wake.applyPlayButtonStart
+import dev.nocturne.player.car.AppCarLibrary
+import dev.nocturne.player.library.AlbumArtistLine
+import dev.nocturne.player.library.BrowseFolders
+import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.SongParts
+import dev.nocturne.player.library.SortWords
+import dev.nocturne.player.ui.AppearanceStore
 
 /** Started before anything else, so a car that starts playback cold finds its library. */
 class NocturneApplication : Application() {

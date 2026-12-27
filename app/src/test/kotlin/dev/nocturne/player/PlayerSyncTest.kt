@@ -1,6 +1,9 @@
 package dev.nocturne.player
 
 import androidx.media3.common.Player
+import dev.nocturne.player.nowplaying.headingFor
+import dev.nocturne.player.nowplaying.meantToPlay
+import dev.nocturne.player.nowplaying.swipedTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

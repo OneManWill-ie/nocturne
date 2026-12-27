@@ -1,5 +1,7 @@
 package dev.nocturne.player
 
+import dev.nocturne.player.nowplaying.shareWidth
+import dev.nocturne.player.nowplaying.titleWidths
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

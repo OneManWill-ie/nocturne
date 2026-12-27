@@ -10,6 +10,8 @@ import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.nocturne.library.scan.ScanStatus
+import dev.nocturne.player.files.ScanNotifier
+import dev.nocturne.player.files.Scans
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch

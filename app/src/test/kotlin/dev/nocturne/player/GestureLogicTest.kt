@@ -1,5 +1,7 @@
 package dev.nocturne.player
 
+import dev.nocturne.player.queue.queueKeys
+import dev.nocturne.player.ui.openAfterRelease
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import dev.nocturne.library.db.LibraryDatabase
+import dev.nocturne.player.art.coverBitmap
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileNotFoundException

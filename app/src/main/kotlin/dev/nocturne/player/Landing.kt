@@ -11,6 +11,10 @@ import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.playback.widget.EXTRA_OPENED_FROM
 import dev.nocturne.playback.widget.FROM_NOTIFICATION
 import dev.nocturne.playback.widget.FROM_WIDGET
+import dev.nocturne.player.nowplaying.NowPlaying
+import dev.nocturne.player.settings.PageChoices
+import dev.nocturne.player.settings.SettingsColumn
+import dev.nocturne.player.ui.SectionTitle
 
 /** Where the app goes when it is opened by tapping something outside it. */
 enum class Landing { LeftOff, NowPlaying, Queue, Library }
