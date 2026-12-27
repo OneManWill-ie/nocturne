@@ -167,6 +167,18 @@ private fun LayoutSettings(actions: LibraryActions) {
     }
     PreferenceSwitch("Swipe right to go back from a page", SWIPE_BACK)
     PreferenceSwitch("Swipe a song sideways to remove it from a playlist", SWIPE_REMOVE)
+    DragSpeedChoice()
+}
+
+@Composable
+private fun DragSpeedChoice() {
+    val context = LocalContext.current
+    var speed by remember { mutableStateOf(DragSpeed.saved(context)) }
+    SectionTitle("Scrolling while dragging")
+    PageChoices(DragSpeed.entries, speed, { it.label }) {
+        speed = it
+        DragSpeed.save(context, it)
+    }
 }
 
 @Composable

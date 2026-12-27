@@ -11,8 +11,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 
-private const val EDGE_SCROLL_PX = 18f
+/** How near an end of the list a held row has to be for the list to move. */
+private val EdgeZone = 56.dp
+
+/** The most the list moves in a frame, in rows: a whole one could take the held row's slot off the screen. */
+private const val MOST_OF_A_ROW = 0.75f
+private const val NANOS_A_SECOND = 1_000_000_000f
 
 /** Drag-to-reorder for a LazyColumn: rows swap live, the move is reported once on drop. */
 class Reorder(
@@ -20,7 +28,8 @@ class Reorder(
     private val swap: (from: Int, to: Int) -> Unit,
     private val drop: (from: Int, to: Int) -> Unit,
     /** Rows above this one are headings: nothing is dragged in among them. */
-    private val first: Int = 0,
+    private val first: Int,
+    private val edges: EdgeScroll,
 ) {
     /** Current index of the row being dragged. */
     var index by mutableStateOf<Int?>(null)
@@ -34,13 +43,28 @@ class Reorder(
     var origin = 0
         private set
 
+    /** The middle of the row as picked up, and how far the finger has taken it since. */
+    private var grabbed = 0f
+    private var travel = 0f
+
     fun start(at: Int) {
         index = at
         origin = at
         offset = 0f
+        travel = 0f
+        val row = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }
+        grabbed = if (row == null) 0f else row.offset + row.size / 2f
+        edges.reset()
     }
 
+    /** The finger has moved. */
     fun drag(deltaY: Float) {
+        travel += deltaY
+        move(deltaY)
+    }
+
+    /** The row has moved against its slot, by the finger or by the list scrolling under it. */
+    private fun move(deltaY: Float) {
         offset += deltaY
         val from = index ?: return
         val visible = list.layoutInfo.visibleItemsInfo
@@ -51,7 +75,11 @@ class Reorder(
         dragged: LazyListItemInfo,
         visible: List<LazyListItemInfo>,
     ) {
-        val centre = dragged.offset + offset + dragged.size / 2
+        val info = list.layoutInfo
+        // Held past an end of the list, the row still goes to the slot at that end.
+        val centre =
+            (dragged.offset + offset + dragged.size / 2)
+                .coerceIn(info.viewportStartOffset.toFloat(), info.viewportEndOffset - 1f)
         val target =
             visible.firstOrNull {
                 it.index >= first && it.index != dragged.index &&
@@ -71,23 +99,22 @@ class Reorder(
         offset = 0f
     }
 
-    /** Scroll step while the dragged row is pushed against an edge. */
-    fun edgeScroll(): Float {
+    /** How far to scroll for a frame of [seconds] with the row where it is. */
+    private fun edgeStep(seconds: Float): Float {
         val info = list.layoutInfo
-        val dragged = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
-        val top = dragged.offset + offset
-        return when {
-            top < info.viewportStartOffset && offset < 0f -> -EDGE_SCROLL_PX
-            top + dragged.size > info.viewportEndOffset && offset > 0f -> EDGE_SCROLL_PX
-            else -> 0f
-        }
+        val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
+        val view = info.viewportStartOffset.toFloat()..info.viewportEndOffset.toFloat()
+        val most = row.size * MOST_OF_A_ROW
+        return edges.step(grabbed + travel, view, travel, seconds).coerceIn(-most, most)
     }
 
     suspend fun autoScroll() {
+        var last = withFrameNanos { it }
         while (index != null) {
-            val step = edgeScroll()
-            if (step != 0f) drag(list.scrollBy(step))
-            withFrameNanos {}
+            val now = withFrameNanos { it }
+            val step = edgeStep((now - last) / NANOS_A_SECOND)
+            last = now
+            if (step != 0f) move(list.scrollBy(step))
         }
     }
 }
@@ -115,7 +142,13 @@ fun rememberReorder(
     drop: (Int, Int) -> Unit,
     fixed: Int = 0,
 ): Reorder {
-    val reorder = remember(list, swap, drop) { Reorder(list, swap, drop, fixed) }
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val edges =
+        remember(context, density) {
+            with(density) { EdgeScroll(EdgeZone.toPx(), DragSpeed.saved(context).dpPerSecond.dp.toPx()) }
+        }
+    val reorder = remember(list, swap, drop, edges) { Reorder(list, swap, drop, fixed, edges) }
     LaunchedEffect(reorder, reorder.index != null) { reorder.autoScroll() }
     return reorder
 }
