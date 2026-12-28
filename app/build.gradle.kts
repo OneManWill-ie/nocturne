@@ -14,8 +14,8 @@ android {
         applicationId = "dev.nocturne.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.7.25"
+        versionCode = 35
+        versionName = "0.7.26"
     }
 
     buildTypes {
