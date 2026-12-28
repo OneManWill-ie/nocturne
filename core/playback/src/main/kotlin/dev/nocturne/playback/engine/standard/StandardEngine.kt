@@ -35,6 +35,8 @@ internal class StandardEngine(
             // true = ExoPlayer manages audio focus for us
             .setAudioAttributes(musicAttributes(), true)
             .setHandleAudioBecomingNoisy(true)
+            // With the screen off the processor may sleep between songs, and the next never start.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             // A car's or headset's wind buttons move ten seconds either way.
             .setSeekBackIncrementMs(WIND_MS)
             .setSeekForwardIncrementMs(WIND_MS)

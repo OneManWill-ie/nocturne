@@ -49,6 +49,7 @@ class PlaybackService : MediaLibraryService() {
     private var sleeper: SleepDriver? = null
     private var history: PlayRecorder? = null
     private var art: SessionArt? = null
+    private var stalls: StallGuard? = null
 
     private val loudness = LoudnessBook()
 
@@ -64,6 +65,7 @@ class PlaybackService : MediaLibraryService() {
         val engine = playerEngine(this, loudness)
         val player = engine.player
         player.addListener(PlayFailures(this, player))
+        stalls = StallGuard(this, player, queueScope).also(player::addListener)
         val playback = PlaybackStore(this)
         val outward = SessionPlayer(player, queueScope, playback::load)
         val button = HeadsetButton(queueScope, outward) { playback.load().headsetPresses }
@@ -187,6 +189,7 @@ class PlaybackService : MediaLibraryService() {
         scrobbler?.stop()
         widgets?.stop()
         sleeper?.stop()
+        stalls?.stop()
         history?.stop()
         unwatchSettings?.invoke()
         libraryScope.cancel()

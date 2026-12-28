@@ -12,6 +12,7 @@ import dev.nocturne.playback.engine.standard.StandardEngine
  * - take audio focus, and pause when headphones are pulled out;
  * - apply [LoudnessBook]'s gain to every song, following changes to it;
  * - run one song into the next without a gap;
+ * - keep the processor awake while it plays, screen on or off;
  * - move ten seconds on `seekBack` and `seekForward`;
  * - report a song it can't play as `onPlayerError`, and go on after `prepare`.
  */
