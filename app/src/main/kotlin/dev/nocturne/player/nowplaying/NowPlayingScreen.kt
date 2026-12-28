@@ -47,6 +47,7 @@ import dev.nocturne.player.library.TrackActions
 import dev.nocturne.player.lyrics.CoverOrLyrics
 import dev.nocturne.player.lyrics.LyricSettings
 import dev.nocturne.player.lyrics.LyricsCover
+import dev.nocturne.player.lyrics.SaveLyricsButton
 import dev.nocturne.player.lyrics.rememberInstrumental
 import dev.nocturne.player.lyrics.rememberLyricSettings
 import dev.nocturne.player.queue.QueueUndo
@@ -70,6 +71,8 @@ fun NowPlayingScreen(
     onMenu: (TrackEntity) -> Unit,
     /** The menu in the corner, about where the song belongs. */
     onMore: (TrackEntity) -> Unit,
+    /** Asks where the song's looked-up lyrics should be saved. */
+    onAskSave: (TrackEntity) -> Unit,
     /** The library's albums, for the album buttons to move through. */
     albums: List<TrackGroup>,
 ) {
@@ -84,6 +87,7 @@ fun NowPlayingScreen(
         PlayerParts(
             onClose = onClose,
             onMore = { track?.let(onMore) },
+            save = { track?.takeIf { lyrics.shown }?.let { SaveLyricsButton(it, onAskSave) } },
             cover = { modifier ->
                 TrackPager(player, nowPlaying, modifier, { pose(coverPose(it)) }, pager, onTitles) { mediaId ->
                     CoverSquare { square ->

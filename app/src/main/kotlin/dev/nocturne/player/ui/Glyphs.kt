@@ -79,6 +79,11 @@ object Glyphs {
     val StarOutline = outline(STAR)
     val Heart = glyph(HEART)
     val HeartOutline = outline(HEART)
+    val Save =
+        glyph(
+            "M5,3 H16 L21,8 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z " +
+                "M6,5 V9 H15 V5 Z M12,12 A3,3 0 1 0 12,18 A3,3 0 1 0 12,12 Z",
+        )
     val Note = glyph("M11,4 L18,6 V9 L13,7.6 V16.5 A3.5,3.5 0 1 1 11,13.4 Z")
     val PlaylistAdd =
         glyph(

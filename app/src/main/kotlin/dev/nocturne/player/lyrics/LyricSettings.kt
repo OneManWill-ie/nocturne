@@ -46,6 +46,8 @@ data class LyricSettings(
     val saveAs: LyricSaveAs = LyricSaveAs.File,
     /** What is found is saved at once, instead of when asked from Now Playing. */
     val autoSave: Boolean = false,
+    /** Now Playing shows a save button while lyrics on screen are only Nocturne's. */
+    val saveButton: Boolean = true,
     val tagNames: LyricTagNames = LyricTagNames(),
 )
 
@@ -67,6 +69,7 @@ class LyricStore(context: Context) {
             autoFind = preferences.getBoolean(AUTO_FIND, false),
             saveAs = LyricSaveAs.entries.firstOrNull { it.name == saveAs } ?: LyricSaveAs.File,
             autoSave = preferences.getBoolean(AUTO_SAVE, false),
+            saveButton = preferences.getBoolean(SAVE_BUTTON, true),
             tagNames = tagNames(),
         )
     }
@@ -107,6 +110,7 @@ class LyricStore(context: Context) {
             .putBoolean(AUTO_FIND, settings.autoFind)
             .putString(SAVE_AS, settings.saveAs.name)
             .putBoolean(AUTO_SAVE, settings.autoSave)
+            .putBoolean(SAVE_BUTTON, settings.saveButton)
             .putString(PLAIN_TAG, settings.tagNames.plain)
             .putString(LINE_TAG, settings.tagNames.lines)
             .putString(WORD_TAG, settings.tagNames.words)
@@ -134,6 +138,7 @@ class LyricStore(context: Context) {
         const val AUTO_FIND = "auto_find"
         const val SAVE_AS = "save_as"
         const val AUTO_SAVE = "auto_save"
+        const val SAVE_BUTTON = "save_button"
         const val PLAIN_TAG = "plain_tag"
         const val LINE_TAG = "line_tag"
         const val WORD_TAG = "word_tag"

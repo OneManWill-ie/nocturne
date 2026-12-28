@@ -20,7 +20,7 @@ import dev.nocturne.player.DetailKind
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.ui.Glyphs
 
-private enum class Asking { Nothing, Menu, File, Name, Delete }
+private enum class Asking { Nothing, Menu, Name, Delete }
 
 /** What can be done with the playlist file whose page is open. */
 @Composable
@@ -28,6 +28,7 @@ fun PlaylistMenu(
     playlist: TrackGroup,
     actions: LibraryActions,
     onRepath: (PathStyle) -> Unit,
+    onViewFile: () -> Unit,
 ) {
     var asking by remember { mutableStateOf(Asking.Nothing) }
     val done = { asking = Asking.Nothing }
@@ -40,7 +41,11 @@ fun PlaylistMenu(
                 done()
                 onRepath(style)
             }
-            DropdownMenuItem(text = { Text("View file") }, onClick = { asking = Asking.File })
+            val view = {
+                done()
+                onViewFile()
+            }
+            DropdownMenuItem(text = { Text("View file") }, onClick = view)
             DropdownMenuItem(text = { Text("Make paths relative") }, onClick = { convert(PathStyle.Relative) })
             DropdownMenuItem(text = { Text("Make paths absolute") }, onClick = { convert(PathStyle.Absolute) })
             DropdownMenuItem(text = { Text("Rename") }, onClick = { asking = Asking.Name })
@@ -48,7 +53,6 @@ fun PlaylistMenu(
         }
     }
     val navigator = actions.navigator
-    if (asking == Asking.File) PlaylistFileText(playlist, done)
     if (asking == Asking.Name) {
         NameDialog("Rename playlist", "Rename", playlist.name, done) { name ->
             actions.playlists.rename(playlist, name) { key ->

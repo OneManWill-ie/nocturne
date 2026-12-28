@@ -2,6 +2,7 @@ package dev.nocturne.player.playlists
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +46,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
@@ -53,7 +53,6 @@ import dev.nocturne.library.playlist.PlaylistChange
 import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.settings.SettingNote
 import dev.nocturne.player.ui.EmptyRow
-import dev.nocturne.player.ui.FullScreenDialog
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.GrippedColumn
 
@@ -131,24 +130,26 @@ private fun BottomPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tallest = (LocalConfiguration.current.screenHeightDp * PANEL_SHARE).dp
-    Dialog(onDismissRequest = onDismiss, properties = FullScreenDialog) {
-        val outside = remember { MutableInteractionSource() }
-        val inside = remember { MutableInteractionSource() }
-        Box(
-            Modifier.fillMaxSize().clickable(outside, indication = null, onClick = onDismiss)
-                // Android 15 draws dialogs under the system's own buttons.
-                .safeDrawingPadding().padding(PanelMargin),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(PanelCorner),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier =
-                    Modifier.widthIn(max = PanelWidest).fillMaxWidth().heightIn(max = tallest)
-                        // Taps on the card's bare parts stay on it.
-                        .clickable(inside, indication = null) {},
-            ) { Column(content = content) }
-        }
+    val outside = remember { MutableInteractionSource() }
+    val inside = remember { MutableInteractionSource() }
+    // Not a Dialog: on Android 16 its window ran off the foot of the screen.
+    BackHandler(onBack = onDismiss)
+    Box(
+        Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = DIMMED))
+            .clickable(outside, indication = null, onClick = onDismiss)
+            .safeDrawingPadding()
+            .padding(PanelMargin),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(PanelCorner),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier =
+                Modifier.widthIn(max = PanelWidest).fillMaxWidth().heightIn(max = tallest)
+                    // Taps on the card's bare parts stay on it.
+                    .clickable(inside, indication = null) {},
+        ) { Column(content = content) }
     }
 }
 
@@ -247,6 +248,7 @@ private fun TickCircle(ticked: Boolean) {
 
 private const val ADD_ORDER = "add_to_playlist_order"
 private const val PANEL_SHARE = 0.75f
+private const val DIMMED = 0.6f
 private val PanelMargin = 8.dp
 private val PanelCorner = 20.dp
 private val PanelWidest = 560.dp

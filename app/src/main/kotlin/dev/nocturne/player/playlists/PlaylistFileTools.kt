@@ -1,9 +1,11 @@
 package dev.nocturne.player.playlists
 
 import android.os.Environment
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -21,8 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.playlist.PathStyle
@@ -46,15 +46,14 @@ fun PlaylistFileText(
 ) {
     var lines by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(playlist.key) { lines = withContext(Dispatchers.IO) { fileLines(playlist.key) } }
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column {
-                BackRow(onDismiss, playlist.key.substringAfterLast('/'), count(lines.size, "line")) {}
-                SelectionContainer {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-                        items(lines) { line ->
-                            Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                        }
+    BackHandler(onBack = onDismiss)
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.safeDrawingPadding()) {
+            BackRow(onDismiss, playlist.key.substringAfterLast('/'), count(lines.size, "line")) {}
+            SelectionContainer {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+                    items(lines) { line ->
+                        Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

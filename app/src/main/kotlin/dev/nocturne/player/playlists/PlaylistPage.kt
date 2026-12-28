@@ -74,6 +74,7 @@ fun PlaylistPage(
     menus: Menus,
 ) {
     var picking by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val shelf = actions.playlists
@@ -97,15 +98,16 @@ fun PlaylistPage(
                 IconButton(onClick = { actions.play(playlist.tracks) }) {
                     Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
                 }
-                PlaylistMenu(playlist, actions, repath)
+                PlaylistMenu(playlist, actions, repath) { viewing = true }
             }
             ActionRow(Glyphs.Plus, "Add songs") { picking = true }
             PlaylistLines(playlist, state.currentId, actions, menus, remove)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-    }
-    if (picking) {
-        SongPicker(state.catalog.tracks, onPick = { shelf.add(current, it) }, onDismiss = { picking = false })
+        if (viewing) PlaylistFileText(current) { viewing = false }
+        if (picking) {
+            SongPicker(state.catalog.tracks, onPick = { shelf.add(current, it) }, onDismiss = { picking = false })
+        }
     }
 }
 

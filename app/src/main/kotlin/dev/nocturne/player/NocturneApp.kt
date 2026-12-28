@@ -253,6 +253,7 @@ private fun PlayerSheets(
             },
             onMenu = { menus.track(it) },
             onMore = { menus.playing = it },
+            onAskSave = { menus.savingLyrics = it },
             albums = catalog?.albums.orEmpty(),
         )
     }

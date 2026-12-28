@@ -22,13 +22,17 @@ internal fun SavingChoices(
     val note = Modifier.padding(SettingSide, 4.dp)
     SectionTitle("Saving what is found")
     SettingNote(
-        "Found lyrics are kept inside Nocturne until saved, from the menu at the top right of Now Playing. " +
-            "Saving needs \"All files access\", and never replaces lyrics a song already has.",
+        "Found lyrics are kept inside Nocturne until saved: with the save button beside the menu " +
+            "while they are on screen, or from that menu. Saving needs \"All files access\", " +
+            "and never replaces lyrics a song already has.",
         note,
     )
     PageChoices(LyricSaveAs.entries, settings.saveAs, ::saveAsLabel) { save(settings.copy(saveAs = it)) }
     if (settings.saveAs != LyricSaveAs.Ask) {
         SettingSwitch("Save them as soon as they are found", settings.autoSave) { save(settings.copy(autoSave = it)) }
+    }
+    SettingSwitch("Show a save button over unsaved lyrics", settings.saveButton) {
+        save(settings.copy(saveButton = it))
     }
     if (settings.saveAs != LyricSaveAs.File) TagNames(settings.tagNames) { save(settings.copy(tagNames = it)) }
 }

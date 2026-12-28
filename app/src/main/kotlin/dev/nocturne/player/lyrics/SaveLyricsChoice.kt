@@ -1,8 +1,10 @@
-@file:Suppress("MatchingDeclarationName") // saving lyrics from Now Playing's menu
+@file:Suppress("MatchingDeclarationName") // saving lyrics from Now Playing
 
 package dev.nocturne.player.lyrics
 
 import android.content.Context
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +21,15 @@ import dev.nocturne.player.library.RatingSaver
 import dev.nocturne.player.ui.Glyphs
 import kotlinx.coroutines.launch
 
+/** Whether [path] has looked-up lyrics that are still only Nocturne's. */
+@Composable
+private fun rememberCanSave(path: String): Boolean {
+    val context = LocalContext.current.applicationContext
+    var can by remember(path) { mutableStateOf(false) }
+    LaunchedEffect(path, LyricShelf.version) { can = LyricSaver.canSave(context, path) }
+    return can
+}
+
 /** The menu row for saving [track]'s looked-up lyrics, while there are any to save. */
 @Composable
 fun saveLyricsChoice(
@@ -26,18 +37,39 @@ fun saveLyricsChoice(
     menus: Menus,
 ): MenuChoice? {
     val context = LocalContext.current.applicationContext
-    var can by remember(track.path) { mutableStateOf(false) }
-    LaunchedEffect(track.path, LyricShelf.version) { can = LyricSaver.canSave(context, track.path) }
+    val can = rememberCanSave(track.path)
     val saveAs = rememberLyricSettings().saveAs
     if (!can) return null
     return MenuChoice(Glyphs.Note, "Save lyrics", detail = whereTo(saveAs)) {
         menus.playing = null
-        if (saveAs == LyricSaveAs.Ask) {
-            menus.savingLyrics = track
-        } else {
-            save(context, track, toTags = saveAs == LyricSaveAs.Tags)
-        }
+        saveAsChosen(context, track, saveAs) { menus.savingLyrics = track }
     }
+}
+
+/**
+ * The same as a button, for over the player while [track]'s lyrics are on
+ * screen. [onAsk] is for "ask each time".
+ */
+@Composable
+fun SaveLyricsButton(
+    track: TrackEntity,
+    onAsk: (TrackEntity) -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val settings = rememberLyricSettings()
+    if (!settings.shown || !settings.saveButton || !rememberCanSave(track.path)) return
+    IconButton(onClick = { saveAsChosen(context, track, settings.saveAs) { onAsk(track) } }) {
+        Icon(Glyphs.Save, contentDescription = "Save lyrics")
+    }
+}
+
+private fun saveAsChosen(
+    context: Context,
+    track: TrackEntity,
+    saveAs: LyricSaveAs,
+    ask: () -> Unit,
+) {
+    if (saveAs == LyricSaveAs.Ask) ask() else save(context, track, toTags = saveAs == LyricSaveAs.Tags)
 }
 
 /** For "ask each time": the file beside the song, or its tags. */

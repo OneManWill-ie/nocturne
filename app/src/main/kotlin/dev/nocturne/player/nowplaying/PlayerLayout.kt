@@ -27,6 +27,8 @@ import dev.nocturne.player.ui.isWide
 class PlayerParts(
     val onClose: () -> Unit,
     val onMore: () -> Unit,
+    /** Sits beside the menu when there is something to save. */
+    val save: @Composable () -> Unit,
     /** The cover or lyrics, filling what it is given. */
     val cover: @Composable (Modifier) -> Unit,
     /** The song's names, under [Dp] of space. */
@@ -56,6 +58,7 @@ fun PlayerLayout(
                     Row(verticalAlignment = Alignment.Top) {
                         CloseButton(parts.onClose)
                         Column(Modifier.weight(1f)) { parts.titles(0.dp) }
+                        parts.save()
                         MoreButton(parts.onMore)
                     }
                     parts.controls(this, info)
@@ -67,6 +70,7 @@ fun PlayerLayout(
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
                 CloseButton(parts.onClose)
                 Spacer(Modifier.weight(1f))
+                parts.save()
                 MoreButton(parts.onMore)
             }
             // Edge to edge, so a tilted cover isn't cut off at the page's margins.

@@ -1,5 +1,6 @@
 package dev.nocturne.player.playlists
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,14 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.nocturne.library.browse.SearchIndex
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.art.Backdrop
 import dev.nocturne.player.library.TrackLength
 import dev.nocturne.player.nowplaying.displayArtist
 import dev.nocturne.player.ui.BackRow
-import dev.nocturne.player.ui.FullScreenDialog
 import dev.nocturne.player.ui.GrippedColumn
 import dev.nocturne.player.ui.picked
 
@@ -46,31 +45,31 @@ fun SongPicker(
     val picked = remember { mutableStateListOf<TrackEntity>() }
     val index = remember(tracks) { SearchIndex(tracks) }
     val shown = remember(index, query) { if (query.isBlank()) tracks else index.find(query).songs }
-    Dialog(onDismissRequest = onDismiss, properties = FullScreenDialog) {
-        Surface(Modifier.fillMaxSize(), contentColor = MaterialTheme.colorScheme.onBackground) {
-            Backdrop()
-            Column(Modifier.safeDrawingPadding()) {
-                BackRow(onDismiss, "Add songs", "${picked.size} chosen") {
-                    Button(
-                        enabled = picked.isNotEmpty(),
-                        onClick = {
-                            onPick(picked.toList())
-                            onDismiss()
-                        },
-                    ) { Text("Add") }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    label = { Text("Search") },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Side),
-                )
-                GrippedColumn(Modifier.fillMaxSize()) {
-                    items(shown, key = { it.id }) { track ->
-                        val ticked = track in picked
-                        PickRow(track, ticked) { if (ticked) picked.remove(track) else picked.add(track) }
-                    }
+    // Over the page, in the app's own window, so it keeps clear of the system's buttons.
+    BackHandler(onBack = onDismiss)
+    Surface(Modifier.fillMaxSize(), contentColor = MaterialTheme.colorScheme.onBackground) {
+        Backdrop()
+        Column(Modifier.safeDrawingPadding()) {
+            BackRow(onDismiss, "Add songs", "${picked.size} chosen") {
+                Button(
+                    enabled = picked.isNotEmpty(),
+                    onClick = {
+                        onPick(picked.toList())
+                        onDismiss()
+                    },
+                ) { Text("Add") }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                label = { Text("Search") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Side),
+            )
+            GrippedColumn(Modifier.fillMaxSize()) {
+                items(shown, key = { it.id }) { track ->
+                    val ticked = track in picked
+                    PickRow(track, ticked) { if (ticked) picked.remove(track) else picked.add(track) }
                 }
             }
         }
