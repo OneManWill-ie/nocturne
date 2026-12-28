@@ -93,10 +93,10 @@ object LyricSaver {
         saved: Saved,
     ) {
         when (saved) {
-            is Saved.InFile -> LyricShelf.moved(context, track.path, Written.InFile(saved.file.toString()))
+            is Saved.InFile -> LyricShelf.moved(context, track, Written.InFile(saved.file.toString()))
             is Saved.InTag -> {
                 LyricStore(context).usedTag(saved.name)
-                LyricShelf.moved(context, track.path, Written.inTag(saved.name, saved.words))
+                LyricShelf.moved(context, track, Written.inTag(saved.name, saved.words))
                 // The file has been rewritten, as after a rating.
                 LibraryDatabase.getInstance(context).dao().setSize(track.id, File(track.path).length())
                 MediaScannerConnection.scanFile(context, arrayOf(track.path), null, null)

@@ -32,6 +32,9 @@ object LyricShelf {
     var version by mutableIntStateOf(0)
         private set
 
+    /** What can still be taken back although it has been saved. */
+    val justSaved = JustSaved()
+
     // One question at a time: the site asks for that of anyone with several.
     private val turn = Mutex()
 
@@ -92,19 +95,27 @@ object LyricShelf {
         return Finding.Saved
     }
 
-    /** Whether the song has lyrics that were looked up, and can be taken away. */
+    /**
+     * Whether the song has lyrics that were looked up and can be taken away:
+     * those still only Nocturne's, and those saved since the song came on.
+     */
     fun isFound(
         context: Context,
         path: String,
-    ): Boolean = record(context).getString(path, null)?.let(Written::read)?.isThere == true
+    ): Boolean {
+        val written = record(context).getString(path, null)?.let(Written::read) ?: return false
+        val unsaved = written is Written.InFile && kept(context).holds(Paths.get(written.path))
+        return (unsaved || justSaved.holds(path)) && written.isThere
+    }
 
-    /** Remembers where [path]'s lyrics now are, and has them shown from there. */
+    /** Remembers where [track]'s saved lyrics now are, and has them shown from there. */
     internal fun moved(
         context: Context,
-        path: String,
+        track: TrackEntity,
         to: Written,
     ) {
-        record(context).edit().putString(path, to.note).apply()
+        record(context).edit().putString(track.path, to.note).apply()
+        justSaved.saved(track.id.toString(), track.path)
         version++
     }
 

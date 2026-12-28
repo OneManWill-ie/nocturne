@@ -1,7 +1,9 @@
 package dev.nocturne.library.lyrics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -54,5 +56,13 @@ class FoundLyricsTest {
         track.resolveSibling("song.lrc").toFile().writeText("mine")
         assertEquals(listOf("mine"), shown(track, kept()))
         assertNull(unsavedLyrics(track, kept()))
+    }
+
+    @Test
+    fun whatIsKeptIsToldApartFromWhatIsAmongTheMusic() {
+        val track = song()
+
+        assertTrue(kept().holds(kept().file(track, wordByWord = false)))
+        assertFalse(kept().holds(track.resolveSibling("song.lrc")))
     }
 }

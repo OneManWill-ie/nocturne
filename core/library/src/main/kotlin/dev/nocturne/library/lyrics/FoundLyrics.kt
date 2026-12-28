@@ -20,6 +20,9 @@ class KeptLyrics(private val folder: File) {
         return File(folder, "$name.${extension(wordByWord)}").toPath()
     }
 
+    /** Whether [file] is one of these, rather than among the music. */
+    fun holds(file: Path): Boolean = file.parent == folder.toPath()
+
     /** Those kept for [track], readable or not. */
     fun files(track: Path): List<Path> = listOf(true, false).map { file(track, it) }.filter(Files::exists)
 }

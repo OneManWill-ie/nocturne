@@ -3,6 +3,7 @@ package dev.nocturne.player.lyrics
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.library.RatingSaver
@@ -55,10 +57,33 @@ fun FindOnline(
 @Composable
 fun RemoveFound(path: String) {
     val context = LocalContext.current.applicationContext
-    val ours = remember(path, LyricShelf.version) { LyricShelf.isFound(context, path) }
+    val back = LyricShelf.justSaved.holds(path)
+    val ours = remember(path, LyricShelf.version, back) { LyricShelf.isFound(context, path) }
     if (!ours) return
     TextButton(onClick = { RatingSaver.scope.launch { LyricShelf.remove(context, path) } }) {
         Text("Remove found lyrics")
+    }
+}
+
+/**
+ * Notes each change of song, after which saved lyrics are no longer offered for
+ * removal. It listens to the player, so that changes with the screen off count.
+ */
+@Composable
+private fun SettleSavedLyrics(player: Player?) {
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int,
+                ) = LyricShelf.justSaved.nowOn(mediaItem?.mediaId)
+            }
+        player?.let {
+            it.addListener(listener)
+            LyricShelf.justSaved.nowOn(it.currentMediaItem?.mediaId)
+        }
+        onDispose { player?.removeListener(listener) }
     }
 }
 
@@ -69,6 +94,7 @@ fun LyricAutoFind(
     track: TrackEntity?,
     playing: Boolean,
 ) {
+    SettleSavedLyrics(player)
     val on = rememberLyricSettings().autoFind
     val context = LocalContext.current.applicationContext
     LaunchedEffect(track?.path, on, playing) {
