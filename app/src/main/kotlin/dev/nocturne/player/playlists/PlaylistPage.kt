@@ -17,7 +17,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.zIndex
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
+import dev.nocturne.library.playlist.PathStyle
 import dev.nocturne.library.playlist.PlaylistChange
 import dev.nocturne.library.playlist.PlaylistLine
 import dev.nocturne.player.Navigator
@@ -80,13 +80,10 @@ fun PlaylistPage(
     val current by rememberUpdatedState(playlist)
     val remove: (PlaylistChange, String) -> Unit = { change, name ->
         shelf.change(current, change) { edit ->
-            scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                val answer = snackbar.showSnackbar("Removed $name", actionLabel = "Undo")
-                if (answer == SnackbarResult.ActionPerformed) shelf.undo(edit)
-            }
+            scope.launch { snackbar.offer("Removed $name") { shelf.undo(edit) } }
         }
     }
+    val repath: (PathStyle) -> Unit = { style -> scope.convertPaths(shelf, current, style, snackbar) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -100,7 +97,7 @@ fun PlaylistPage(
                 IconButton(onClick = { actions.play(playlist.tracks) }) {
                     Icon(Glyphs.Play, contentDescription = "Play", tint = MaterialTheme.colorScheme.primary)
                 }
-                PlaylistMenu(playlist, actions)
+                PlaylistMenu(playlist, actions, repath)
             }
             ActionRow(Glyphs.Plus, "Add songs") { picking = true }
             PlaylistLines(playlist, state.currentId, actions, menus, remove)

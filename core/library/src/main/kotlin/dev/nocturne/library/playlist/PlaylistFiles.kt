@@ -81,6 +81,9 @@ object PlaylistFiles {
     /** UTF-8, falling back to the Western code page for old .m3u files. */
     fun read(file: Path): PlaylistDocument = M3u.parse(decode(Files.readAllBytes(file)))
 
+    /** The file as text, for reading it as it is. */
+    fun text(file: Path): String = decode(Files.readAllBytes(file)).removePrefix(M3u.UTF8_BOM)
+
     internal fun decode(bytes: ByteArray): String =
         try {
             Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()

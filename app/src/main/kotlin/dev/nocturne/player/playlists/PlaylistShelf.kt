@@ -31,7 +31,7 @@ import java.nio.file.Paths
 class PlaylistShelf(
     private val context: Context,
     private val writeGate: WriteGate,
-    private val musicRoot: () -> Path,
+    val musicRoot: () -> Path,
 ) {
     /** Null until first read. */
     var playlists by mutableStateOf<List<TrackGroup>?>(null)

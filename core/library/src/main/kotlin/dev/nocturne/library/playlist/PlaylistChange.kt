@@ -12,6 +12,9 @@ sealed interface PlaylistChange {
     /** Several entries in one save, so that one Undo brings them all back. */
     data class RemoveSeveral(val indices: Set<Int>) : PlaylistChange
 
+    /** Path lines written another way; each still means the song it did. */
+    data class Repath(val renamed: Map<String, String>) : PlaylistChange
+
     /** [lines] carry the path text that will be written. */
     data class Append(val lines: List<PlaylistLine>) : PlaylistChange
 }
@@ -23,6 +26,7 @@ fun PlaylistDocument.changed(change: PlaylistChange): PlaylistDocument =
         // Last first, so the places still to go don't move.
         is PlaylistChange.RemoveSeveral -> change.indices.sortedDescending().fold(this) { doc, i -> doc.removed(i) }
         is PlaylistChange.Append -> appended(change.lines.map { it.path })
+        is PlaylistChange.Repath -> copy(entries = entries.map { it.copy(path = change.renamed[it.path] ?: it.path) })
     }
 
 /** The playlist as it will read once [change] is saved. */
@@ -34,6 +38,7 @@ fun TrackGroup.changed(change: PlaylistChange): TrackGroup {
             is PlaylistChange.Remove -> now.filterIndexed { i, _ -> i != change.index }
             is PlaylistChange.RemoveSeveral -> now.filterIndexed { i, _ -> i !in change.indices }
             is PlaylistChange.Append -> now + change.lines
+            is PlaylistChange.Repath -> now.map { it.copy(path = change.renamed[it.path] ?: it.path) }
         }
     return playlistGroup(key, next)
 }

@@ -15,17 +15,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.playlist.PathStyle
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.ui.Glyphs
 
-private enum class Asking { Nothing, Menu, Name, Delete }
+private enum class Asking { Nothing, Menu, File, Name, Delete }
 
-/** Rename or delete the playlist file whose page is open. */
+/** What can be done with the playlist file whose page is open. */
 @Composable
 fun PlaylistMenu(
     playlist: TrackGroup,
     actions: LibraryActions,
+    onRepath: (PathStyle) -> Unit,
 ) {
     var asking by remember { mutableStateOf(Asking.Nothing) }
     val done = { asking = Asking.Nothing }
@@ -34,11 +36,19 @@ fun PlaylistMenu(
             Icon(Glyphs.More, contentDescription = "Playlist options")
         }
         DropdownMenu(expanded = asking == Asking.Menu, onDismissRequest = done) {
+            val convert: (PathStyle) -> Unit = { style ->
+                done()
+                onRepath(style)
+            }
+            DropdownMenuItem(text = { Text("View file") }, onClick = { asking = Asking.File })
+            DropdownMenuItem(text = { Text("Make paths relative") }, onClick = { convert(PathStyle.Relative) })
+            DropdownMenuItem(text = { Text("Make paths absolute") }, onClick = { convert(PathStyle.Absolute) })
             DropdownMenuItem(text = { Text("Rename") }, onClick = { asking = Asking.Name })
             DropdownMenuItem(text = { Text("Delete") }, onClick = { asking = Asking.Delete })
         }
     }
     val navigator = actions.navigator
+    if (asking == Asking.File) PlaylistFileText(playlist, done)
     if (asking == Asking.Name) {
         NameDialog("Rename playlist", "Rename", playlist.name, done) { name ->
             actions.playlists.rename(playlist, name) { key ->
