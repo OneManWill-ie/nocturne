@@ -11,6 +11,7 @@ import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.KeepFileDates
 import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
@@ -30,6 +31,7 @@ class NocturneApplication : Application() {
         SearchFilters.load(this)
         AlbumArtistLine.load(this)
         DiscTitles.load(this)
+        KeepFileDates.load(this)
         AlbumVersions.load(this)
         LyricStore(this).readTagsUnderChosenNames()
         SongParts.load(this)

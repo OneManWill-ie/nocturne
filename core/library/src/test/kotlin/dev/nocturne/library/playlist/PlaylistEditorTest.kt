@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 
 class PlaylistEditorTest {
     @get:Rule
@@ -30,6 +31,20 @@ class PlaylistEditorTest {
     ): Path = temp.newFile("list.m3u8").toPath().also { Files.write(it, bytes) }
 
     private fun text(file: Path) = String(Files.readAllBytes(file), Charsets.UTF_8)
+
+    @Test
+    fun everyWriteGivesTheFileANewDate() {
+        val file = file()
+        val old = FileTime.fromMillis(1_000_000_000_000L)
+
+        Files.setLastModifiedTime(file, old)
+        val edit = PlaylistEditor.edit(file, paths) { it.removed(0) }!!
+        assertTrue(Files.getLastModifiedTime(file) > old)
+
+        Files.setLastModifiedTime(file, old)
+        assertTrue(PlaylistEditor.undo(edit))
+        assertTrue(Files.getLastModifiedTime(file) > old)
+    }
 
     @Test
     fun movingAnEntryTakesItsCommentAlong() {

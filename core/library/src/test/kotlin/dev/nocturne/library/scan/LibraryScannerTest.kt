@@ -1,6 +1,7 @@
 package dev.nocturne.library.scan
 
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.db.arrivedMs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -176,6 +177,26 @@ class LibraryScannerTest {
 
             assertEquals(1, report.filesParsed)
             assertEquals(4, store.byPath(dir.resolve("a.mp3").toString())!!.rating)
+        }
+
+    @Test
+    fun aChangedSongKeepsWhenItArrived() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            val path = dir.resolve("a.mp3").toString()
+            val first = store.byPath(path)!!
+            assertEquals(first.lastModifiedMs, first.arrivedMs)
+
+            repeat(2) { round ->
+                write("a.mp3", id3File("Song A", rating = 196))
+                Files.setLastModifiedTime(dir.resolve("a.mp3"), FileTime.fromMillis(first.lastModifiedMs + 60_000L * (round + 1)))
+                scanner.scan(dir, store)
+            }
+
+            val edited = store.byPath(path)!!
+            assertTrue(edited.lastModifiedMs > first.lastModifiedMs)
+            assertEquals(first.arrivedMs, edited.arrivedMs)
         }
 
     @Test

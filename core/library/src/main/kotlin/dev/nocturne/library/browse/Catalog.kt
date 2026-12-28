@@ -1,6 +1,7 @@
 package dev.nocturne.library.browse
 
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.db.arrivedMs
 import dev.nocturne.library.playlist.PlaylistLine
 import java.io.File
 
@@ -70,7 +71,7 @@ fun buildCatalog(
         tracks = songs,
         favorites = favorites(songs, favoriteOrder),
         albums = albums,
-        recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.lastModifiedMs } },
+        recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.arrivedMs } },
         artists = tagGroups(songs, totals) { tagValues(it.artist) },
         genres = tagGroups(songs) { tagValues(it.genre) },
         albumArtists = tagGroups(songs, totals) { albumArtistsOf(it, albumLabels) },

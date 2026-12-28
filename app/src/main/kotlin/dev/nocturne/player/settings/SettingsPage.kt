@@ -29,6 +29,7 @@ import dev.nocturne.player.artists.ArtistLayout
 import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.KeepFileDates
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.LibraryState
 import dev.nocturne.player.library.SearchFilters
@@ -84,6 +85,10 @@ private fun LibrarySettings(
     val scanning = if (idle) "Read every file again" else "Scanning..."
     Setting("Full rescan", scanning, idle, actions.rescan)
     ScanSettings()
+    val context = LocalContext.current
+    SettingSwitch("Keep a file's old date after saving tags (sync may miss it)", KeepFileDates.on) {
+        KeepFileDates.set(context, it)
+    }
     val favorites = actions.playlists.favoritesKey?.substringAfterLast('/')?.substringBeforeLast('.')
     Setting("Favorites", favorites?.let { "The playlist $it" } ?: "Kept in Nocturne") {
         actions.navigator.open(DetailKind.Favorites, "")

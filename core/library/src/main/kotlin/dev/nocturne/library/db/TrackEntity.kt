@@ -44,4 +44,9 @@ data class TrackEntity(
     val favorite: Boolean = false,
     val dateScannedMs: Long,
     val discName: String? = null,
+    /** When the song arrived, once its file has changed since; see [arrivedMs]. */
+    val addedMs: Long? = null,
 )
+
+/** What "Recently added" goes by: editing a song's tags doesn't make it new. */
+val TrackEntity.arrivedMs: Long get() = addedMs ?: lastModifiedMs

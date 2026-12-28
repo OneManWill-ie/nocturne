@@ -1,6 +1,7 @@
 package dev.nocturne.library.browse
 
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.db.arrivedMs
 
 /**
  * What a library page can be ordered by. [Name] is the order the page is built
@@ -89,7 +90,7 @@ private fun trackComparator(
         SortKey.Name, SortKey.Songs -> comparing(down) { NameOrder.key(it.title) }
         SortKey.Artist -> comparing(down) { tagValues(it.artist).firstOrNull()?.let(NameOrder::key) }
         SortKey.Album -> comparing(down, ::albumOf)
-        SortKey.Added -> comparing(down) { it.lastModifiedMs }
+        SortKey.Added -> comparing(down) { it.arrivedMs }
         SortKey.Year -> comparing(down) { it.year }
         SortKey.Rating -> comparing(down) { it.rating.takeIf { stars -> stars > 0 } }
         SortKey.Length -> comparing(down) { it.durationMs }
@@ -115,7 +116,7 @@ private fun groupComparator(
     val down = descends(key, reversed)
     return when (key) {
         SortKey.Artist -> comparing(down) { NameOrder.key(it.detail) }
-        SortKey.Added -> comparing(down) { group -> group.tracks.maxOfOrNull { it.lastModifiedMs } }
+        SortKey.Added -> comparing(down) { group -> group.tracks.maxOfOrNull { it.arrivedMs } }
         SortKey.Year -> comparing(down) { albumYear(it) }
         SortKey.Songs -> comparing(down) { it.tracks.size }
         SortKey.Length -> comparing(down, ::groupLength)

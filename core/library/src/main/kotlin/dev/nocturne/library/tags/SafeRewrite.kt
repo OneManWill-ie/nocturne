@@ -52,10 +52,9 @@ internal object SafeRewrite {
             }
         if (!written || !matches(file, temp, rewriter, asExpected)) return false
 
-        val modified = Files.getLastModifiedTime(file)
+        val date = if (FileDates.keepOld) Files.getLastModifiedTime(file) else FileDates.now()
         Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        // Keeps "Recently added" meaning added, not edited. Some volumes refuse.
-        runCatching { Files.setLastModifiedTime(file, modified) }
+        FileDates.stamp(file, date)
         return true
     }
 

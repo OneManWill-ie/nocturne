@@ -2,6 +2,7 @@ package dev.nocturne.library.scan
 
 import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.db.arrivedMs
 import dev.nocturne.library.tags.FileTagSource
 import dev.nocturne.library.tags.Mp4Parser
 import dev.nocturne.library.tags.ParsedTags
@@ -263,6 +264,7 @@ class LibraryScanner(
             rating = tags.ratingStars,
             favorite = existing?.favorite ?: false,
             dateScannedMs = nowMs,
+            addedMs = existing?.arrivedMs,
         )
 
     private suspend fun prune(

@@ -8,6 +8,7 @@ import dev.nocturne.player.art.forgetCovers
 import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
+import dev.nocturne.player.library.KeepFileDates
 import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
@@ -46,6 +47,7 @@ internal object SettingsBackup {
         SearchFilters.load(context)
         AlbumArtistLine.load(context)
         DiscTitles.load(context)
+        KeepFileDates.load(context)
         SongParts.load(context)
         FolderArt.enabled = AppearanceStore(context).load().folderArt
         EventLog.load(context)

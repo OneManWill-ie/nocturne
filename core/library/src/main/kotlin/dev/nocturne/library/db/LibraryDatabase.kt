@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TrackEntity::class, QueueItemEntity::class, PlaybackStateEntity::class, PlayEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -22,6 +22,7 @@ abstract class LibraryDatabase : RoomDatabase() {
 
         private const val WITH_PLAYS = 3
         private const val WITH_DISC_NAMES = 4
+        private const val WITH_ARRIVALS = 5
 
         /** v1 -> v2: queue persistence tables (spec-queue §3). */
         private val MIGRATION_1_2: Migration =
@@ -59,6 +60,14 @@ abstract class LibraryDatabase : RoomDatabase() {
                 }
             }
 
+        /** v4 -> v5: when a song arrived, apart from when its file last changed. */
+        private val MIGRATION_4_5: Migration =
+            object : Migration(WITH_DISC_NAMES, WITH_ARRIVALS) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `tracks` ADD COLUMN `addedMs` INTEGER")
+                }
+            }
+
         fun getInstance(context: Context): LibraryDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -66,7 +75,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     LibraryDatabase::class.java,
                     "nocturne-library.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

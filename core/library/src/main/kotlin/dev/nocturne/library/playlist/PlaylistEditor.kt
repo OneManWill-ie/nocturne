@@ -1,5 +1,6 @@
 package dev.nocturne.library.playlist
 
+import dev.nocturne.library.tags.FileDates
 import java.io.IOException
 import java.nio.charset.Charset
 import java.nio.file.FileAlreadyExistsException
@@ -136,6 +137,7 @@ object PlaylistEditor {
         try {
             Files.write(temp, bytes)
             Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            FileDates.stamp(file)
         } finally {
             Files.deleteIfExists(temp)
         }
