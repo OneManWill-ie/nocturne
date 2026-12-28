@@ -58,6 +58,7 @@ import dev.nocturne.player.ui.Pick
 import dev.nocturne.player.ui.RowTaps
 import dev.nocturne.player.ui.rememberReorder
 import dev.nocturne.player.ui.rowTaps
+import dev.nocturne.player.ui.slidingRow
 import kotlinx.coroutines.launch
 
 private class Line(val key: String, val line: PlaylistLine)
@@ -152,7 +153,7 @@ private fun PlaylistLines(
                 if (reorder.index == index) {
                     Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
                 } else {
-                    Modifier.animateItem()
+                    slidingRow()
                 }
             val track = row.line.track
             val remove = { onRemove(PlaylistChange.Remove(rows.indexOf(row)), name(row.line)) }

@@ -62,6 +62,7 @@ import dev.nocturne.player.ui.indexAfterMove
 import dev.nocturne.player.ui.picked
 import dev.nocturne.player.ui.refuseRightSwipes
 import dev.nocturne.player.ui.rememberReorder
+import dev.nocturne.player.ui.slidingRow
 
 /** [title] is what the player calls it, for a song that has since left the library. */
 private class QueueRow(val key: String, val track: TrackEntity?, val title: String?)
@@ -103,7 +104,7 @@ fun QueueList(
                     if (dragging) {
                         Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
                     } else {
-                        Modifier.animateItem()
+                        slidingRow()
                     }
                 Box(modifier = placement) {
                     val remove = {
