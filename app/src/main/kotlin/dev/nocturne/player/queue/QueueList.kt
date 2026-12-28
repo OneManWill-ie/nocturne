@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,16 +79,7 @@ fun QueueList(
     byId: Map<String, TrackEntity>,
     list: LazyListState,
 ) {
-    val rows =
-        remember(nowPlaying.queueVersion, byId) {
-            val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
-            queueKeys(items.map { it.mediaId })
-                .mapIndexed { i, key ->
-                    val item = items[i]
-                    QueueRow(key, byId[item.mediaId], item.mediaMetadata.title?.toString())
-                }
-                .toMutableStateList()
-        }
+    val rows = rememberRows(player, nowPlaying.queueVersion, byId)
     val swap = remember(rows) { { from: Int, to: Int -> rows.add(to, rows.removeAt(from)) } }
     val drop =
         remember(player) {
@@ -103,37 +95,58 @@ fun QueueList(
     // The player's list only changes on the drop; until then its current song moves with the rows.
     val current = reorder.index?.let { indexAfterMove(nowPlaying.index, reorder.origin, it) } ?: nowPlaying.index
 
-    GrippedColumn(Modifier.fillMaxSize(), list, PaddingValues(end = GripRoom)) {
-        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
-            val dragging = reorder.index == index
-            val placement =
-                if (dragging) {
-                    Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
-                } else {
-                    Modifier.animateItem()
-                }
-            Box(modifier = placement) {
-                val remove = {
-                    QueueUndo.note(player)
-                    player.removeMediaItem(rows.indexOf(row))
-                }
-                SwipeToRemove(nowPlaying.queueVersion, onRemove = remove) {
-                    SongRow(
-                        track = row.track,
-                        missing = row.title ?: "Missing track",
-                        isCurrent = index == current,
-                        isPlayed = index < current,
-                        playing = playing,
-                        handle = Modifier.reorderHandle(row.key, index, reorder),
-                        onClick = {
-                            player.seekToDefaultPosition(rows.indexOf(row))
-                            player.play()
-                        },
-                    )
+    Box(Modifier.fillMaxSize()) {
+        GrippedColumn(Modifier.fillMaxSize(), list, PaddingValues(end = GripRoom)) {
+            itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+                val dragging = reorder.index == index
+                val placement =
+                    if (dragging) {
+                        Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset }.background(lifted)
+                    } else {
+                        Modifier.animateItem()
+                    }
+                Box(modifier = placement) {
+                    val remove = {
+                        QueueUndo.note(player)
+                        player.removeMediaItem(rows.indexOf(row))
+                    }
+                    SwipeToRemove(nowPlaying.queueVersion, onRemove = remove) {
+                        SongRow(
+                            track = row.track,
+                            missing = row.title ?: "Missing track",
+                            isCurrent = index == current,
+                            isPlayed = index < current,
+                            playing = playing,
+                            handle = Modifier.reorderHandle(row.key, index, reorder),
+                            onClick = {
+                                player.seekToDefaultPosition(rows.indexOf(row))
+                                player.play()
+                            },
+                        )
+                    }
                 }
             }
         }
+        // Not while a row is carried: the edges are where it is taken to scroll.
+        val row = rows.getOrNull(current).takeIf { appearance.queuePin && reorder.index == null }
+        if (row != null) PinnedSong(list, current, row.track, row.title, playing)
     }
+}
+
+/** The queue as rows that can be moved about, read again when its [version] changes. */
+@Composable
+private fun rememberRows(
+    player: Player,
+    version: Int,
+    byId: Map<String, TrackEntity>,
+) = remember(version, byId) {
+    val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+    queueKeys(items.map { it.mediaId })
+        .mapIndexed { i, key ->
+            val item = items[i]
+            QueueRow(key, byId[item.mediaId], item.mediaMetadata.title?.toString())
+        }
+        .toMutableStateList()
 }
 
 @Composable
@@ -213,6 +226,9 @@ internal fun SongRow(
     missing: String = "Missing track",
     selected: Boolean = false,
     canMove: Boolean = true,
+    /** What the thing at the row's end looks like, and is called. */
+    icon: ImageVector = Glyphs.Handle,
+    iconSays: String = "Reorder",
     /** Extra marks for the current row; the queue's. */
     playing: PlayingLook? = null,
 ) {
@@ -262,7 +278,7 @@ internal fun SongRow(
         // Keeps its space when hidden, so the row doesn't change shape.
         Box(modifier = (if (canMove) handle else Modifier).size(HandleTarget), contentAlignment = Alignment.Center) {
             if (canMove) {
-                Icon(Glyphs.Handle, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, contentDescription = iconSays, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -105,6 +105,9 @@ private fun PlayingRowSettings(
     store: AppearanceStore,
 ) {
     SectionTitle("The playing song in the queue")
+    SettingSwitch("Pin it to the edge once scrolled past", appearance.queuePin) {
+        store.save(appearance.copy(queuePin = it))
+    }
     SettingSwitch("Moving bars on its cover", appearance.queueBars) {
         store.save(appearance.copy(queueBars = it))
     }

@@ -41,9 +41,6 @@ import dev.nocturne.player.ui.sheetDrag
 import dev.nocturne.player.ui.sheetScroll
 import kotlinx.coroutines.launch
 
-/** How many already-played rows stay visible above the current one on opening. */
-private const val ROWS_ABOVE_CURRENT = 2
-
 /** The queue (spec-ui §4). Drag down from the header or the top of the list, or press Back, to close. */
 @Composable
 fun QueueScreen(
@@ -56,7 +53,7 @@ fun QueueScreen(
     val list = rememberLazyListState()
     var saving by remember { mutableStateOf<List<TrackEntity>?>(null) }
     saving?.let { SaveQueueDialog(it, playlists) { saving = null } }
-    LaunchedEffect(Unit) { list.scrollToItem((nowPlaying.index - ROWS_ABOVE_CURRENT).coerceAtLeast(0)) }
+    LaunchedEffect(Unit) { list.openAtSong(nowPlaying.index) }
     Box(Modifier.fillMaxSize()) {
         Backdrop()
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().sheetScroll(sheet)) {
@@ -123,9 +120,7 @@ private fun QueueMenu(
         IconButton(onClick = { open = true }) { Icon(Glyphs.More, contentDescription = "Queue options") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             item("Go to current track") {
-                scope.launch {
-                    list.animateScrollToItem((player.currentMediaItemIndex - ROWS_ABOVE_CURRENT).coerceAtLeast(0))
-                }
+                scope.launch { list.showSong(player.currentMediaItemIndex) }
             }
             item("Save as playlist", player.mediaItemCount > 0, onSave)
             item("Clear upcoming") {
