@@ -145,6 +145,7 @@ private fun MoreSettings(actions: LibraryActions) {
     Setting("Export and import", "Your settings, to and from a file") {
         actions.navigator.open(DetailKind.Backup, "")
     }
+    LogSettings()
 }
 
 @Composable

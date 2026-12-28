@@ -17,6 +17,9 @@ import dev.nocturne.playback.engine.LoudnessBook
 import dev.nocturne.playback.engine.playerEngine
 import dev.nocturne.playback.history.PlayRecorder
 import dev.nocturne.playback.lastfm.Scrobbler
+import dev.nocturne.playback.log.EventLog
+import dev.nocturne.playback.log.PlayerLog
+import dev.nocturne.playback.log.watchScreen
 import dev.nocturne.playback.queue.QueueRepository
 import dev.nocturne.playback.queue.RoomQueueStore
 import dev.nocturne.playback.sleep.SleepDriver
@@ -50,6 +53,7 @@ class PlaybackService : MediaLibraryService() {
     private var history: PlayRecorder? = null
     private var art: SessionArt? = null
     private var stalls: StallGuard? = null
+    private var unwatchScreen: (() -> Unit)? = null
 
     private val loudness = LoudnessBook()
 
@@ -64,6 +68,9 @@ class PlaybackService : MediaLibraryService() {
         unwatchSettings = store.watch { loudness.settings = it }
         val engine = playerEngine(this, loudness)
         val player = engine.player
+        EventLog.note("Playback service started")
+        player.addListener(PlayerLog(player))
+        unwatchScreen = watchScreen(this)
         player.addListener(PlayFailures(this, player))
         stalls = StallGuard(this, player, queueScope).also(player::addListener)
         val playback = PlaybackStore(this)
@@ -176,6 +183,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        EventLog.note("App swiped away")
         val player = mediaSession?.player
         val idle = player == null || !player.playWhenReady && !CarLink.connected
         if (idle || player?.mediaItemCount == 0) {
@@ -190,6 +198,8 @@ class PlaybackService : MediaLibraryService() {
         widgets?.stop()
         sleeper?.stop()
         stalls?.stop()
+        unwatchScreen?.invoke()
+        EventLog.note("Playback service stopped")
         history?.stop()
         unwatchSettings?.invoke()
         libraryScope.cancel()

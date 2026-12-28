@@ -4,6 +4,7 @@ import android.app.Application
 import dev.nocturne.library.online.HttpWeb
 import dev.nocturne.library.tags.FolderArt
 import dev.nocturne.playback.car.CarLibraries
+import dev.nocturne.playback.log.EventLog
 import dev.nocturne.playback.wake.applyPlayButtonStart
 import dev.nocturne.player.car.AppCarLibrary
 import dev.nocturne.player.library.AlbumArtistLine
@@ -20,6 +21,9 @@ import dev.nocturne.player.ui.AppearanceStore
 class NocturneApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        EventLog.load(this)
+        EventLog.keepCrashes()
+        EventLog.note("App started")
         HttpWeb.version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         SortWords.load(this)
         BrowseFolders.load(this)

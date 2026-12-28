@@ -2,10 +2,10 @@ package dev.nocturne.playback
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import android.widget.Toast
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import dev.nocturne.playback.log.EventLog
 
 /** How many songs in a row may fail before we stop working down the queue. */
 private const val GIVE_UP_AFTER = 5
@@ -29,7 +29,7 @@ internal class PlayFailures(
     override fun onPlayerError(error: PlaybackException) {
         inARow++
         val file = player.currentMediaItem?.localConfiguration?.uri?.let(Uri::getLastPathSegment)
-        Log.w("Nocturne", "Couldn't play $file", error)
+        EventLog.warn("Couldn't play $file", error)
         Toast.makeText(context, "Couldn't play ${file ?: "that song"}", Toast.LENGTH_SHORT).show()
         if (skipsPast(inARow, player.hasNextMediaItem())) {
             player.seekToNextMediaItem()

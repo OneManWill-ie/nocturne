@@ -42,7 +42,10 @@ internal class StandardEngine(
             .setSeekForwardIncrementMs(WIND_MS)
             .build()
             // The next song is opened ahead, so skipping to it needn't wait for the file.
-            .also { it.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US) }
+            .also {
+                it.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US)
+                it.addAnalyticsListener(EngineLog())
+            }
 
     override val player: Player get() = exo
 

@@ -3,6 +3,7 @@ package dev.nocturne.player.settings
 import android.content.Context
 import android.content.SharedPreferences
 import dev.nocturne.library.tags.FolderArt
+import dev.nocturne.playback.log.EventLog
 import dev.nocturne.player.art.forgetCovers
 import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.BrowseFolders
@@ -47,6 +48,7 @@ internal object SettingsBackup {
         DiscTitles.load(context)
         SongParts.load(context)
         FolderArt.enabled = AppearanceStore(context).load().folderArt
+        EventLog.load(context)
         forgetCovers()
     }
 

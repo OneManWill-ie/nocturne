@@ -1,9 +1,9 @@
 package dev.nocturne.playback
 
 import android.content.Context
-import android.util.Log
 import android.widget.Toast
 import androidx.media3.common.Player
+import dev.nocturne.playback.log.EventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -94,7 +94,7 @@ internal class StallGuard(
 
     private fun restart() {
         val path = player.currentMediaItem?.localConfiguration?.uri?.lastPathSegment
-        Log.w("Nocturne", "Stuck loading $path at ${player.currentPosition} ms; starting it again")
+        EventLog.warn("Stuck loading $path at ${player.currentPosition} ms; starting it again")
         // Said aloud, so that whoever it happens to can tell us it did.
         Toast.makeText(context, "Restarted a song that was stuck loading", Toast.LENGTH_SHORT).show()
         // Stopping lets go of everything half-loaded; preparing reads it afresh from the same place.
