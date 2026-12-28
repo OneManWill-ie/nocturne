@@ -37,16 +37,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** What a grip needs of the list it moves. */
 private class Scrolled(
     val state: ScrollableState,
-    val first: () -> Int,
-    val shown: () -> Int,
+    val rows: () -> List<ShownRow>,
+    val view: () -> IntRange,
     val total: () -> Int,
-    val jumpTo: suspend (Int) -> Unit,
+    val jumpTo: suspend (index: Int, offset: Int) -> Unit,
 )
 
 /**
@@ -64,8 +66,8 @@ fun FastScroll(
         remember(state) {
             Scrolled(
                 state,
-                first = { state.firstVisibleItemIndex },
-                shown = { state.layoutInfo.visibleItemsInfo.size },
+                rows = { state.layoutInfo.visibleItemsInfo.map { ShownRow(it.index, it.offset, it.size) } },
+                view = { state.layoutInfo.run { viewportStartOffset..viewportEndOffset } },
                 total = { state.layoutInfo.totalItemsCount },
                 jumpTo = state::scrollToItem,
             )
@@ -83,8 +85,8 @@ fun FastScroll(
         remember(state) {
             Scrolled(
                 state,
-                first = { state.firstVisibleItemIndex },
-                shown = { state.layoutInfo.visibleItemsInfo.size },
+                rows = { state.layoutInfo.visibleItemsInfo.map { ShownRow(it.index, it.offset.y, it.size.height) } },
+                view = { state.layoutInfo.run { viewportStartOffset..viewportEndOffset } },
                 total = { state.layoutInfo.totalItemsCount },
                 jumpTo = state::scrollToItem,
             )
@@ -116,16 +118,10 @@ private fun Grip(
     if (!scrolls) return
     val scope = rememberCoroutineScope()
     var dragged by remember { mutableStateOf<Float?>(null) }
-    val position by remember(list) {
-        derivedStateOf {
-            val span = (list.total() - list.shown()).coerceAtLeast(1)
-            if (list.state.canScrollForward) list.first().toFloat() / span else 1f
-        }
-    }
+    val position by remember(list) { derivedStateOf { offView(list.rows(), list.view(), list.total()).place } }
     val buzz = rememberLetterBuzz(labelAt)
     BoxWithConstraints(modifier = modifier.fillMaxHeight().width(TouchWidth)) {
         val travel = maxHeight - GripHeight
-        val fraction = (dragged ?: position).coerceIn(0f, 1f)
         Box(
             Modifier
                 .fillMaxHeight()
@@ -135,9 +131,8 @@ private fun Grip(
                         val at = (y / size.height).coerceIn(0f, 1f)
                         dragged = at
                         buzz.at((at * (list.total() - 1)).toInt())
-                        val last = list.total() - 1
-                        val row = if (at < 1f) (at * (list.total() - list.shown())).toInt() else last
-                        scope.launch { list.jumpTo(row.coerceIn(0, last.coerceAtLeast(0))) }
+                        val to = jumpFor(list.rows(), list.view(), list.total(), at)
+                        scope.launch { list.jumpTo(to.index, to.offset) }
                     }
                     val release = {
                         dragged = null
@@ -153,7 +148,8 @@ private fun Grip(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = travel * fraction)
+                // Read while placing, so that scrolling needn't redraw the rest.
+                .offset { IntOffset(0, (travel.toPx() * (dragged ?: position).coerceIn(0f, 1f)).roundToInt()) }
                 .size(GripWidth, GripHeight)
                 .background(
                     if (dragged == null) {
