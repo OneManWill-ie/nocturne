@@ -124,7 +124,8 @@ fun rememberProgressState(
     player: Player?,
     widthPx: Int = 0,
 ): State<Progress> {
-    val progress = remember { mutableStateOf(Progress(0L, 0L)) }
+    // Read at once: a bar laid out afresh, as on turning the phone, mustn't start at nothing.
+    val progress = remember { mutableStateOf(player.progressNow()) }
     // A seek shows at once: until the next poll the bar would jump back to where it was.
     DisposableEffect(player) {
         val listener =
@@ -143,13 +144,15 @@ fun rememberProgressState(
     }
     LaunchedEffect(player, widthPx) {
         while (true) {
-            val duration = player?.duration?.coerceAtLeast(0L) ?: 0L
-            progress.value = Progress(player?.currentPosition ?: 0L, duration)
-            delay(if (player?.isPlaying == true) pollEvery(duration, widthPx) else POLL_MS)
+            val now = player.progressNow()
+            progress.value = now
+            delay(if (player?.isPlaying == true) pollEvery(now.durationMs, widthPx) else POLL_MS)
         }
     }
     return progress
 }
+
+private fun Player?.progressNow() = Progress(this?.currentPosition ?: 0L, this?.duration?.coerceAtLeast(0L) ?: 0L)
 
 @Composable
 fun rememberProgress(player: Player?): Progress = rememberProgressState(player).value

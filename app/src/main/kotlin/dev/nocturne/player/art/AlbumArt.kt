@@ -41,6 +41,8 @@ private object ArtCache {
     // Files already found to have no picture, so scrolling doesn't reread them.
     private val artless = ConcurrentHashMap.newKeySet<String>()
 
+    private val sizes = LargestSizes()
+
     private val bitmaps =
         object : LruCache<Key, Bitmap>(CACHE_BYTES) {
             override fun sizeOf(
@@ -52,6 +54,7 @@ private object ArtCache {
     /** Forgets every cover, after a change in where they come from. */
     fun clear() {
         artless.clear()
+        sizes.clear()
         bitmaps.evictAll()
     }
 
@@ -59,6 +62,12 @@ private object ArtCache {
         path: String,
         sizePx: Int,
     ): Bitmap? = bitmaps.get(Key(path, sizePx))
+
+    /** The cover at [sizePx], or at another size to show while that one is made. */
+    fun standIn(
+        path: String,
+        sizePx: Int,
+    ): Bitmap? = cached(path, sizePx) ?: sizes[path]?.let { cached(path, it) }
 
     suspend fun load(
         path: String,
@@ -70,7 +79,12 @@ private object ArtCache {
             withContext(decoders) {
                 // A missing or damaged picture is just "no art".
                 val art = runCatching { decode(path, sizePx) }.getOrNull()
-                if (art == null) artless.add(path) else bitmaps.put(Key(path, sizePx), art)
+                if (art == null) {
+                    artless.add(path)
+                } else {
+                    bitmaps.put(Key(path, sizePx), art)
+                    sizes.note(path, sizePx)
+                }
                 art
             }
         }
@@ -137,7 +151,7 @@ fun rememberArt(
     path: String?,
     sizePx: Int,
 ): Bitmap? {
-    var art by remember(path, sizePx) { mutableStateOf(path?.let { ArtCache.cached(it, sizePx) }) }
+    var art by remember(path, sizePx) { mutableStateOf(path?.let { ArtCache.standIn(it, sizePx) }) }
     LaunchedEffect(path, sizePx) {
         if (path != null) art = ArtCache.load(path, sizePx)
     }

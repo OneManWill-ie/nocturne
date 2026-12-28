@@ -14,6 +14,7 @@ import dev.nocturne.library.tags.Resolutions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** What a file's own headers say about its sound. */
 data class FileFacts(
@@ -23,11 +24,14 @@ data class FileFacts(
     val audioBytes: Long,
 )
 
-/** Read off the main thread; null until then. */
+// Kept, so a screen laid out again shows them at once while they are re-read.
+private val alreadyRead = ConcurrentHashMap<String, FileFacts>()
+
+/** Read off the main thread; null the first time until then. */
 @Composable
 fun rememberFileFacts(track: TrackEntity?): FileFacts? {
     val path = track?.path
-    var found by remember(path) { mutableStateOf<FileFacts?>(null) }
+    var found by remember(path) { mutableStateOf(path?.let(alreadyRead::get)) }
     LaunchedEffect(path) {
         if (path != null) {
             found =
@@ -36,7 +40,7 @@ fun rememberFileFacts(track: TrackEntity?): FileFacts? {
                         FileTagSource(File(path).toPath()).use {
                             FileFacts(Resolutions.of(it), AudioBytes.of(it))
                         }
-                    }.getOrNull()
+                    }.getOrNull()?.also { alreadyRead[path] = it }
                 }
         }
     }

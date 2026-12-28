@@ -16,19 +16,26 @@ class PinnedSongTest {
     }
 
     @Test
-    fun aRowMostlyShowingNeedsNoPin() {
-        assertNull(goneFrom(10, rows, seen))
-        assertNull(goneFrom(12, rows, seen))
+    fun aRowWhollyShowingNeedsNoPin() {
+        assertNull(goneFrom(11, rows, seen))
+        assertNull(goneFrom(13, rows, seen))
     }
 
     @Test
-    fun aRowMoreThanHalfOutCounts() {
-        val scrolled = rows.map { RowSpan(it.index, it.top - 40, it.bottom - 40) }
-        assertEquals(Gone.Above, goneFrom(10, scrolled, seen))
-        // The last starts at 370 of 420 here, and at 400 once it has mostly gone.
-        assertNull(goneFrom(14, rows, seen))
-        val back = rows.map { RowSpan(it.index, it.top + 30, it.bottom + 30) }
-        assertEquals(Gone.Below, goneFrom(14, back, 0..440))
+    fun aRowCrossingAnEdgeIsPinnedAtOnce() {
+        assertEquals(Gone.Above, goneFrom(10, rows, seen))
+        // The last runs from 370 to 470 of 420.
+        assertEquals(Gone.Below, goneFrom(14, rows, seen))
+    }
+
+    @Test
+    fun aRowTouchingAnEdgeFromInsideStays() {
+        val level = rows.map { RowSpan(it.index, it.top + 30, it.bottom + 30) }
+        assertNull(goneFrom(10, level, 0..500))
+        assertNull(goneFrom(14, level, 0..500))
+        val onePast = level.map { RowSpan(it.index, it.top - 1, it.bottom - 1) }
+        assertEquals(Gone.Above, goneFrom(10, onePast, 0..500))
+        assertEquals(Gone.Below, goneFrom(14, level, 0..499))
     }
 
     @Test

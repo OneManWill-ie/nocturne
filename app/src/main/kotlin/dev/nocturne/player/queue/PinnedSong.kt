@@ -42,7 +42,8 @@ internal class RowSpan(
 
 /**
  * Where row [current] has gone, given the [rows] laid out and the part of the
- * list that can be seen; null while at least half of it still shows.
+ * list that can be seen; null while all of it shows. The pinned copy takes over
+ * as soon as the row crosses an edge, so it seems to stick there.
  */
 internal fun goneFrom(
     current: Int,
@@ -51,11 +52,10 @@ internal fun goneFrom(
 ): Gone? {
     if (rows.isEmpty()) return null
     val row = rows.firstOrNull { it.index == current }
-    val middle = row?.let { (it.top + it.bottom) / 2 }
     return when {
-        middle == null -> if (current < rows.first().index) Gone.Above else Gone.Below
-        middle < seen.first -> Gone.Above
-        middle > seen.last -> Gone.Below
+        row == null -> if (current < rows.first().index) Gone.Above else Gone.Below
+        row.top < seen.first -> Gone.Above
+        row.bottom > seen.last -> Gone.Below
         else -> null
     }
 }
