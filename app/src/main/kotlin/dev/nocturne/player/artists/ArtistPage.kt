@@ -129,7 +129,7 @@ fun ArtistPage(
     val paleColour = look.colour?.let { it.luminance() > HALF_SHADE } == true
     val onPale = (pale || paleColour) && !LocalCovered.current
     DarkStatusIcons(onPale)
-    val raised = !look.picture && raisesLogo(look.logo.logo)
+    val raised = !look.picture && raisesLogo(look.logo.logo, look.tall)
     val tint = if (onPale) Color.Black else LocalContentColor.current
     UnderArrow(raised, arrow = { ArtistArrow(artist, state, actions, menus, tint) }) { below, list ->
         GrippedColumn(below, list) {
@@ -316,7 +316,7 @@ private fun PlainHeader(
         val suits = look.colour?.let { colourSuitsLogo(it, logo?.light) } == true
         val wash = ink?.let { washBehind(look.backing, it, coloured = look.colour != null, suits) }?.let(::Color)
         val glow = ink?.let { !suits && needsGlow(look.backing, it) } == true
-        val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
+        val tall = look.tall.dp
         // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
         val page = LocalPageCover.current
         SideEffect { page.shade = wash }
@@ -380,12 +380,14 @@ private fun logoRoom(
 
 /** Whether this logo goes up beside the back arrow. */
 @Composable
-private fun raisesLogo(logo: Logo?): Boolean {
+private fun raisesLogo(
+    logo: Logo?,
+    tall: Float,
+): Boolean {
     val context = LocalContext.current
     val wanted = remember(context) { LogoStore(context).load().raise }
-    val tall = if (isWide()) WideLogoHeight else PlainLogoHeight
     val width = LocalConfiguration.current.screenWidthDp.toFloat()
-    return wanted && logo != null && clearsArrow(width, tall.value, logo.aspect)
+    return wanted && logo != null && clearsArrow(width, tall, logo.aspect)
 }
 
 private val UnderArrowEdge = 8.dp
@@ -393,7 +395,6 @@ private val BelowLogo = 14.dp
 private val CountGap = 8.dp
 private val RaisedEdge = 16.dp
 private const val HALF_SHADE = 0.5f
-private val WideLogoHeight = 80.dp
 private val WideWashEdge = 8.dp
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
@@ -403,7 +404,6 @@ private const val WIDE_BANNER_SHAPE = 4.5f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
 private val LogoHeight = 72.dp
-private val PlainLogoHeight = 128.dp
 private val GridPadding = 10.dp
 
 private fun paleShadeShowing(

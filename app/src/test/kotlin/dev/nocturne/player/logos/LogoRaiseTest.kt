@@ -24,6 +24,21 @@ class LogoRaiseTest {
     }
 
     @Test
+    fun aSquarerLogoGrowsAsFarAsTheArrowAllows() {
+        val large = logoHeight(pageWidth = 384f, usual = 128f, most = 180f, aspect = 1.17f)
+        val largest = logoHeight(pageWidth = 384f, usual = 128f, most = 240f, aspect = 1.17f)
+
+        assertEquals(180f, large, 0f)
+        assertEquals(232f, largest, 0f)
+        assertTrue(clearsArrow(pageWidth = 384f, tall = largest, aspect = 1.17f))
+    }
+
+    @Test
+    fun aWideLogoKeepsItsUsualHeight() {
+        assertEquals(128f, logoHeight(pageWidth = 384f, usual = 128f, most = 240f, aspect = 6f), 0f)
+    }
+
+    @Test
     fun nothingIsCutWhileTheHeaderIsWellDownThePage() {
         assertEquals(0, cutUnderArrow(arrow = 100, headerBottom = 500))
         assertEquals(0, cutUnderArrow(arrow = 100, headerBottom = 200))

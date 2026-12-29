@@ -17,6 +17,14 @@ import dev.nocturne.player.settings.SettingSwitch
 import dev.nocturne.player.settings.SettingsColumn
 import dev.nocturne.player.ui.SectionTitle
 
+/** How tall a logo may be, in dp, on a page with no cover: upright, and on its side. */
+@Suppress("MagicNumber") // the sizes themselves
+enum class LogoSize(val upright: Float, val onItsSide: Float) {
+    Normal(128f, 80f),
+    Large(180f, 110f),
+    Largest(240f, 140f),
+}
+
 /** Which parts an artist's page has, and how many albums sit side by side. */
 data class ArtistLayout(
     val albums: Boolean = true,
@@ -26,6 +34,7 @@ data class ArtistLayout(
     val picture: Boolean = true,
     /** Keeps that cover for artists who have no logo to stand there. */
     val onlyWithoutLogo: Boolean = false,
+    val logoSize: LogoSize = LogoSize.Normal,
 ) {
     /** Whether this artist's page has the cover. A logo still being read counts as one. */
     fun pictureShown(hasLogo: Boolean): Boolean = picture && !(onlyWithoutLogo && hasLogo)
@@ -45,6 +54,8 @@ class ArtistLayoutStore(context: Context) {
             perRow = preferences.getInt(PER_ROW, usual.perRow),
             picture = preferences.getBoolean(PICTURE, usual.picture),
             onlyWithoutLogo = preferences.getBoolean(WITHOUT_LOGO, usual.onlyWithoutLogo),
+            logoSize =
+                LogoSize.entries.find { it.name == preferences.getString(LOGO_SIZE, null) } ?: usual.logoSize,
         )
     }
 
@@ -55,6 +66,7 @@ class ArtistLayoutStore(context: Context) {
             .putInt(PER_ROW, layout.perRow)
             .putBoolean(PICTURE, layout.picture)
             .putBoolean(WITHOUT_LOGO, layout.onlyWithoutLogo)
+            .putString(LOGO_SIZE, layout.logoSize.name)
             .apply()
     }
 
@@ -64,6 +76,7 @@ class ArtistLayoutStore(context: Context) {
         const val PER_ROW = "artist_albums_per_row"
         const val PICTURE = "artist_header_picture"
         const val WITHOUT_LOGO = "artist_header_picture_without_logo"
+        const val LOGO_SIZE = "artist_logo_size"
     }
 }
 
@@ -89,6 +102,16 @@ fun ArtistLayoutPage(onBack: () -> Unit) {
             SettingSwitch("Only for artists without a logo", layout.onlyWithoutLogo) {
                 save(layout.copy(onlyWithoutLogo = it))
             }
+        }
+        // Only a logo with no cover behind it has the room to be sized.
+        if (!layout.pictureShown(hasLogo = true)) {
+            SectionTitle("Logo size")
+            PageChoices(LogoSize.entries, layout.logoSize, { it.name }) { save(layout.copy(logoSize = it)) }
+            SettingNote(
+                "Large and Largest grow a squarer logo, stopping short of the back button. " +
+                    "Wide ones already fill the width.",
+                Modifier.padding(SettingSide, 0.dp),
+            )
         }
         SettingSwitch("Albums", layout.albums) { save(layout.copy(albums = it)) }
         SettingSwitch("All songs", layout.songs) { save(layout.copy(songs = it)) }

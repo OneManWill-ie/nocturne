@@ -14,12 +14,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.floor
 
 /** What a logo keeps clear of each side of the page, in dp. */
 private const val LOGO_SIDE = 16f
 
 /** How much of the page's left edge the back arrow needs, in dp. */
 private const val ARROW_ROOM = 56f
+
+/**
+ * How tall a logo of this [aspect] may be: up to [most] while it still leaves the
+ * arrow its corner either side, and never less than [usual]. Lengths in dp.
+ */
+fun logoHeight(
+    pageWidth: Float,
+    usual: Float,
+    most: Float,
+    aspect: Float,
+): Float = maxOf(usual, minOf(most, floor((pageWidth - 2 * ARROW_ROOM) / aspect)))
 
 /**
  * Whether a centred logo, as wide as it gets at [tall] high, leaves the corner
