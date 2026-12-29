@@ -9,13 +9,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import dev.nocturne.player.nowplaying.InfoPanelStore
 import dev.nocturne.player.nowplaying.NowButtonChoices
 import dev.nocturne.player.queue.reorderHandle
 import dev.nocturne.player.ui.AppearanceStore
@@ -40,7 +44,10 @@ fun ButtonRowPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BackRow(onBack, "Stars and button row", "Tick to show, drag to reorder")
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
-            item { StarsSwitch() }
+            item {
+                StarsSwitch()
+                UpNextSwitch()
+            }
             item { SectionTitle("Buttons under the player") }
             itemsIndexed(rows, key = { _, placed -> placed.button.name }) { index, placed ->
                 val at = index + LEAD
@@ -69,6 +76,18 @@ private fun StarsSwitch() {
         "Off also takes the stars out of menus, and hides the rated playlists and sorting by rating.",
         Modifier.padding(SettingSide, 0.dp),
     )
+}
+
+@Composable
+private fun UpNextSwitch() {
+    val context = LocalContext.current
+    val store = remember(context) { InfoPanelStore(context) }
+    var swipes by remember { mutableStateOf(store.swipes) }
+    SettingSwitch("Swipe the bottom line for the next song", swipes) {
+        swipes = it
+        store.swipes = it
+    }
+    SettingNote("Off, it only ever shows the format.", Modifier.padding(SettingSide, 0.dp))
 }
 
 private const val LEAD = 2

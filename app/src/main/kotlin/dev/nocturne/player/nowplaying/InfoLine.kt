@@ -2,14 +2,11 @@
 
 package dev.nocturne.player.nowplaying
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
@@ -56,26 +53,41 @@ internal fun streamFacts(player: Player): StreamFacts {
     return StreamFacts(format.sampleMimeType, format.sampleRate.takeIf { it > 0 })
 }
 
-/** The format readout, or the sleep timer while one runs. Tapping it says everything. */
+/**
+ * The format readout, or the sleep timer while one runs, and a swipe away the
+ * song to come. Tapping the readout says everything.
+ */
 @Composable
 internal fun InfoLine(
     player: Player,
     track: TrackEntity?,
     byId: Map<String, TrackEntity>,
     onInfo: (TrackEntity) -> Unit,
+    onQueue: () -> Unit,
 ) {
     val applied = appliedGainDb(player, byId)
     val file = rememberFileFacts(track)
     val appearance = LocalAppearance.current
     val length = rememberProgress(player).durationMs
     val stream = streamFacts(player)
-    Text(
-        text = sleepNote() ?: formatInfo(track, length, applied, file, stream, appearance),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.clickable { track?.let(onInfo) }.padding(bottom = 8.dp),
-    )
+    val format = sleepNote() ?: formatInfo(track, length, applied, file, stream, appearance)
+    val next = rememberNextId(player)?.let(byId::get)
+    InfoPager { panel ->
+        when (panel) {
+            InfoPanel.Format ->
+                PanelLine(onClick = { track?.let(onInfo) }) {
+                    Text(
+                        text = format,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            InfoPanel.UpNext -> UpNextLine(next, onQueue)
+        }
+    }
 }
 
 /** What the player is applying to the current song, or null when ReplayGain is off. */

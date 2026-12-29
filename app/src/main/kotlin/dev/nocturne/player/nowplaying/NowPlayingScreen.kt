@@ -122,7 +122,7 @@ fun NowPlayingScreen(
                 }
                 val mode = nowPlaying.repeatMode
                 ButtonRow(buttons) { RowButton(it, player, mode, track, byId, actions, saved, onShowQueue) }
-                if (info) InfoLine(player, track, byId, onInfo)
+                if (info) InfoLine(player, track, byId, onInfo, onShowQueue)
             },
         )
     Box(modifier = Modifier.fillMaxSize()) {
