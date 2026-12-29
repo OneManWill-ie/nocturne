@@ -71,8 +71,9 @@ fun rememberListLogo(artist: TrackGroup): Logo? {
     return if (listed) rememberLogo(artist, LocalMusicRoot.current, listed = true) else null
 }
 
-/** An artist in a list, named by their logo alone. */
+/** An artist in a list, named by their logo; [leading] is their icon, where they have one. */
 @OptIn(ExperimentalFoundationApi::class)
+@Suppress("LongParameterList") // what a row shows and what it does
 @Composable
 fun LogoRow(
     logo: Logo,
@@ -80,8 +81,9 @@ fun LogoRow(
     counts: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    leading: @Composable () -> Unit = {},
 ) {
-    Box(
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -89,9 +91,11 @@ fun LogoRow(
                 // As tall as a row with a cover, so the list doesn't jump as logos arrive.
                 .heightIn(min = RowHeight)
                 .padding(RowSide, RowPadding),
-        contentAlignment = Alignment.CenterStart,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowSide),
     ) {
-        LogoWithCounts(logo, artist, counts, centred = false)
+        leading()
+        Box(Modifier.weight(1f)) { LogoWithCounts(logo, artist, counts, centred = false) }
     }
 }
 

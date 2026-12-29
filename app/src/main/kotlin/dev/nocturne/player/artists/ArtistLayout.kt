@@ -24,7 +24,12 @@ data class ArtistLayout(
     val perRow: Int = 3,
     /** A cover behind the name; without it the logo or name stands alone. */
     val picture: Boolean = true,
+    /** Keeps that cover for artists who have no logo to stand there. */
+    val onlyWithoutLogo: Boolean = false,
 ) {
+    /** Whether this artist's page has the cover. A logo still being read counts as one. */
+    fun pictureShown(hasLogo: Boolean): Boolean = picture && !(onlyWithoutLogo && hasLogo)
+
     /** With no albums to show, the songs are the page whatever was chosen. */
     fun songsShown(albumCount: Int): Boolean = songs || albumCount == 0
 }
@@ -39,6 +44,7 @@ class ArtistLayoutStore(context: Context) {
             songs = preferences.getBoolean(SONGS, usual.songs),
             perRow = preferences.getInt(PER_ROW, usual.perRow),
             picture = preferences.getBoolean(PICTURE, usual.picture),
+            onlyWithoutLogo = preferences.getBoolean(WITHOUT_LOGO, usual.onlyWithoutLogo),
         )
     }
 
@@ -48,6 +54,7 @@ class ArtistLayoutStore(context: Context) {
             .putBoolean(SONGS, layout.songs)
             .putInt(PER_ROW, layout.perRow)
             .putBoolean(PICTURE, layout.picture)
+            .putBoolean(WITHOUT_LOGO, layout.onlyWithoutLogo)
             .apply()
     }
 
@@ -56,6 +63,7 @@ class ArtistLayoutStore(context: Context) {
         const val SONGS = "artist_show_songs"
         const val PER_ROW = "artist_albums_per_row"
         const val PICTURE = "artist_header_picture"
+        const val WITHOUT_LOGO = "artist_header_picture_without_logo"
     }
 }
 
@@ -77,6 +85,11 @@ fun ArtistLayoutPage(onBack: () -> Unit) {
             "Off, the band's logo, or their name, stands big and centred on its own.",
             Modifier.padding(SettingSide, 0.dp),
         )
+        if (layout.picture) {
+            SettingSwitch("Only for artists without a logo", layout.onlyWithoutLogo) {
+                save(layout.copy(onlyWithoutLogo = it))
+            }
+        }
         SettingSwitch("Albums", layout.albums) { save(layout.copy(albums = it)) }
         SettingSwitch("All songs", layout.songs) { save(layout.copy(songs = it)) }
         SectionTitle("Albums in a row")

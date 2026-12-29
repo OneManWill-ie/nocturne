@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -248,7 +249,7 @@ private fun Tile(
         Box(
             Modifier.fillMaxWidth()
                 .aspectRatio(if (icons) 1f else LOGO_SHAPE)
-                .clip(RoundedCornerShape(Corner))
+                .clip(if (icons) CircleShape else RoundedCornerShape(Corner))
                 // Mid grey, so a black logo and a white one can both be seen.
                 .background(Backing),
             Alignment.Center,
@@ -257,8 +258,9 @@ private fun Tile(
                 Image(
                     it.asImageBitmap(),
                     contentDescription = "Picture from ${offer.source.label}",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(Gap),
+                    // An icon is shown cut to the circle it will sit in.
+                    contentScale = if (icons) ContentScale.Crop else ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(if (icons) 0.dp else Gap),
                 )
             }
         }

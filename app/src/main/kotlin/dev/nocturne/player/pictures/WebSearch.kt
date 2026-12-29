@@ -64,8 +64,6 @@ class PendingPicture(private val preferences: SharedPreferences) {
         return (subject to kind).takeIf { stillWanted(preferences.getLong(AT, 0), System.currentTimeMillis()) }
     }
 
-    fun forget() = preferences.edit().clear().apply()
-
     private companion object {
         const val KIND = "kind"
         const val NAME = "name"

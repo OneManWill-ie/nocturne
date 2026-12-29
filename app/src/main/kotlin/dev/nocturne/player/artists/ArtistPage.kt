@@ -115,7 +115,7 @@ fun ArtistPage(
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
     val layout = remember { ArtistLayoutStore(context).load() }
-    val look = rememberArtistLook(artist, state.musicRoot, layout.picture)
+    val look = rememberArtistLook(artist, state.musicRoot, layout)
     ShowsCover(picture, look.colour)
     ShufflesLogo(artist, state.musicRoot)
     val shownAlbums = if (layout.albums) albums else emptyList()
@@ -129,13 +129,13 @@ fun ArtistPage(
     val paleColour = look.colour?.let { it.luminance() > HALF_SHADE } == true
     val onPale = (pale || paleColour) && !LocalCovered.current
     DarkStatusIcons(onPale)
-    val raised = !layout.picture && raisesLogo(look.logo.logo)
+    val raised = !look.picture && raisesLogo(look.logo.logo)
     val tint = if (onPale) Color.Black else LocalContentColor.current
     UnderArrow(raised, arrow = { ArtistArrow(artist, state, actions, menus, tint) }) { below, list ->
         GrippedColumn(below, list) {
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
-                if (layout.picture) {
+                if (look.picture) {
                     Banner(artist, picture, shown.totals, look.logo, hold)
                 } else {
                     PlainHeader(artist, shown.totals, look, raised, hold)

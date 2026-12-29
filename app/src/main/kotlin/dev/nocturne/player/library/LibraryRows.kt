@@ -31,7 +31,9 @@ import dev.nocturne.player.logos.rememberListLogo
 import dev.nocturne.player.nowplaying.displayArtist
 import dev.nocturne.player.nowplaying.formatTime
 import dev.nocturne.player.pictures.GroupArt
+import dev.nocturne.player.pictures.IconImage
 import dev.nocturne.player.pictures.Subject
+import dev.nocturne.player.pictures.rememberIcon
 import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.picked
@@ -191,7 +193,11 @@ fun GroupRow(
     // A round row is an artist's.
     val logo = if (round) rememberListLogo(group) else null
     if (logo != null) {
-        LogoRow(logo, group.name, subtitle, onClick, onLongClick)
+        // The logo stands for the name. An icon of their own keeps its place beside it.
+        val icon = rememberIcon(subjectOf(group, round))
+        LogoRow(logo, group.name, subtitle, onClick, onLongClick) {
+            if (icon != null) IconImage(icon, Thumbnail / 2, Modifier.size(Thumbnail))
+        }
     } else {
         MediaRow(
             artPath = group.tracks.firstOrNull()?.path,

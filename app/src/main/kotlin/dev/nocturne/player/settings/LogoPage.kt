@@ -52,7 +52,10 @@ fun LogoPage(onBack: () -> Unit) {
         if (choices.show) {
             SeveralLogos(choices, save)
             SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
-            SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
+            SettingNote(
+                "A logo stands in for the name, and for the cover picture unless they have an icon.",
+                note,
+            )
             BackingChoice(choices.backing) { save(choices.copy(backing = it)) }
             SettingSwitch("Narrow logos up beside the back arrow", choices.raise) { save(choices.copy(raise = it)) }
             SettingNote("On the same page, for a logo that wouldn't run into the arrow there.", note)

@@ -59,24 +59,22 @@ object ArtistBackings {
 }
 
 /** How an artist's page is dressed: the search for their logo, what goes behind it and the page's colour. */
-class ArtistLook(val logo: LogoLook, val backing: LogoBacking, val colour: Color?)
+class ArtistLook(val logo: LogoLook, val backing: LogoBacking, val colour: Color?, val picture: Boolean)
 
-/**
- * [picture] is whether the page has a cover behind the name. Only without one
- * does the logo give the page its colour.
- */
+/** How one artist's page looks. Only without a cover behind the name does the logo give it its colour. */
 @Composable
 fun rememberArtistLook(
     artist: TrackGroup,
     musicRoot: String,
-    picture: Boolean,
+    layout: ArtistLayout,
 ): ArtistLook {
     val context = LocalContext.current
     val chosen = remember(artist.name, ArtistColours.version) { ArtistColours.get(context, artist.name) }
     val backing = remember(artist.name, ArtistBackings.version) { ArtistBackings.inUse(context, artist.name) }
     val logo = lookForLogo(artist, musicRoot)
+    val picture = layout.pictureShown(hasLogo = logo.logo != null || logo.coming)
     val ink = logo.logo?.ink?.takeIf { !picture && backing == LogoBacking.Tinted }
-    return ArtistLook(logo, backing, chosen ?: ink?.let(::colourFrom)?.let(::Color))
+    return ArtistLook(logo, backing, chosen ?: ink?.let(::colourFrom)?.let(::Color), picture)
 }
 
 /** Asks what should go behind one artist's logo, while a menu wants to know. */

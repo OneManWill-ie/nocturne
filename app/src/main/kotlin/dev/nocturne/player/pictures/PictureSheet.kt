@@ -259,7 +259,11 @@ private fun Current(
                 )
             request.kind == PictureKind.Logo ->
                 LogoImage(logo, request.subject.name, Modifier.padding(top = Gap).height(LogoHeight), Alignment.Center)
-            else -> IconImage(logo, IconCorner, Modifier.padding(top = Gap).size(IconSize))
+            // An artist's is round, as it is in their list.
+            else -> {
+                val corner = if (request.subject.playlist == null) IconSize / 2 else IconCorner
+                IconImage(logo, corner, Modifier.padding(top = Gap).size(IconSize))
+            }
         }
     }
 }

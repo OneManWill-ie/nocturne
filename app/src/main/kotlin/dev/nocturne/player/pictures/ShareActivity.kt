@@ -7,21 +7,14 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,28 +22,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import dev.nocturne.library.browse.ArtistSeparators
-import dev.nocturne.library.browse.NameOrder
-import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.browse.buildCatalog
-import dev.nocturne.library.browse.withSplitArtists
-import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.player.files.LibraryKeeper
 import dev.nocturne.player.files.WriteGate
+import dev.nocturne.player.logos.Logo
+import dev.nocturne.player.logos.LogoImage
+import dev.nocturne.player.logos.LogoStore
+import dev.nocturne.player.logos.readPicture
 import dev.nocturne.player.ui.NocturneTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
-/** Where a picture shared to Nocturne lands, to be given to an artist or playlist. */
+/** Where a picture shared to Nocturne lands, to be given to whoever was being searched for. */
 class ShareActivity : ComponentActivity() {
     private val writeGate = WriteGate(this)
     private val pictures = PictureAssigner(this, writeGate) { LibraryKeeper.folderIn(this).path }
@@ -58,19 +49,17 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shared = sharedPicture(intent)
-        if (shared == null) {
+        val pending = PendingPicture(this).current()
+        if (shared == null || pending == null) {
+            if (shared != null) say(this, NOBODY)
             finish()
             return
         }
+        val (subject, kind) = pending
         pictures.onSettled = ::finish
-        val search = PendingPicture(this)
-        val pending = search.current()
         setContent {
             NocturneTheme {
-                SharedPicture(shared, pending, ::finish) { subject, kind, bytes ->
-                    search.forget()
-                    pictures.assign(subject, kind, bytes)
-                }
+                SharedPicture(shared, subject, kind, ::finish) { pictures.assign(subject, kind, it) }
                 writeGate.Prompt()
                 pictures.Prompt()
             }
@@ -91,129 +80,99 @@ private fun sharedPicture(intent: Intent): Uri? {
     return uri?.takeIf { it.scheme == "content" }
 }
 
-private fun read(
+/** A picture's bytes, and how it will look. */
+private class Chosen(val bytes: ByteArray, val look: Logo)
+
+/** The picture at [uri], or null if it isn't one that can be read. */
+private fun choose(
     context: Context,
     uri: Uri,
-): ByteArray? =
+): Chosen? =
     try {
-        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= LARGEST }
+        val bytes =
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= LARGEST }
+        bytes?.let {
+            val copy = File(context.cacheDir, "shared-picture").apply { writeBytes(it) }
+            val look = readPicture(copy, LogoStore(context).load().lighten)
+            copy.delete()
+            look?.let { read -> Chosen(it, read) }
+        }
     } catch (ignored: IOException) {
         null
     } catch (ignored: SecurityException) {
         null
     }
 
-/** Asks whose the picture is, offering the one being searched for first. */
+/** Asks before [subject] is given the picture, which can be changed for another file. */
 @Composable
 private fun SharedPicture(
-    uri: Uri,
-    pending: Pair<Subject, PictureKind>?,
+    shared: Uri,
+    subject: Subject,
+    kind: PictureKind,
     onCancel: () -> Unit,
-    onGive: (Subject, PictureKind, ByteArray) -> Unit,
+    onGive: (ByteArray) -> Unit,
 ) {
     val context = LocalContext.current
-    var bytes by remember { mutableStateOf<ByteArray?>(null) }
-    var other by remember { mutableStateOf(pending == null) }
+    val scope = rememberCoroutineScope()
+    var chosen by remember { mutableStateOf<Chosen?>(null) }
     var given by remember { mutableStateOf(false) }
-    LaunchedEffect(uri) {
-        val read = withContext(Dispatchers.IO) { read(context, uri) }
-        if (read == null || previewOf(read) == null) {
-            Toast.makeText(context, "That isn't a picture Nocturne can read.", Toast.LENGTH_LONG).show()
-            onCancel()
-        } else {
-            bytes = read
+    val show: suspend (Uri) -> Unit = { uri ->
+        val read = withContext(Dispatchers.IO) { choose(context, uri) }
+        if (read == null) say(context, "That isn't a picture Nocturne can read.")
+        chosen = read ?: chosen
+    }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) scope.launch { show(uri) }
         }
+    LaunchedEffect(shared) {
+        show(shared)
+        if (chosen == null) onCancel()
     }
-    val picture = bytes ?: return
+    val picture = chosen ?: return
     if (given) return
-    val give = { subject: Subject, kind: PictureKind ->
-        given = true
-        onGive(subject, kind, picture)
-    }
-    if (pending != null && !other) {
-        val (subject, kind) = pending
-        AlertDialog(
-            onDismissRequest = onCancel,
-            title = { Text("Use as the ${kind.word} for ${subject.name}?") },
-            text = { Preview(picture) },
-            confirmButton = { TextButton(onClick = { give(subject, kind) }) { Text("Use it") } },
-            dismissButton = { TextButton(onClick = { other = true }) { Text("Someone else") } },
-        )
-    } else {
-        ChooseArtist(picture, onCancel, give)
-    }
-}
-
-@Composable
-private fun Preview(bytes: ByteArray) {
-    val picture = remember(bytes) { previewOf(bytes) } ?: return
-    Image(
-        picture.asImageBitmap(),
-        contentDescription = "The shared picture",
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxWidth().height(PreviewHeight),
-    )
-}
-
-@Composable
-private fun ChooseArtist(
-    picture: ByteArray,
-    onCancel: () -> Unit,
-    onPick: (Subject, PictureKind) -> Unit,
-) {
-    val context = LocalContext.current
-    var kind by remember { mutableStateOf(PictureKind.Logo) }
-    var typed by remember { mutableStateOf("") }
-    var artists by remember { mutableStateOf(emptyList<TrackGroup>()) }
-    LaunchedEffect(Unit) { artists = artistsIn(context) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Whose picture is it?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
-                Preview(picture)
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    for (each in listOf(PictureKind.Logo, PictureKind.Icon)) {
-                        val label = each.word.replaceFirstChar(Char::uppercase)
-                        FilterChip(selected = kind == each, onClick = { kind = each }, label = { Text(label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    label = { Text("Artist") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                LazyColumn(Modifier.height(ListHeight)) {
-                    items(artists.filter { it.name.contains(typed.trim(), ignoreCase = true) }, key = { it.key }) {
-                        Text(
-                            it.name,
-                            Modifier.fillMaxWidth()
-                                .clickable { onPick(artistSubject(it), kind) }
-                                .padding(vertical = Gap),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
+        title = { Text("Use as the ${kind.word} for ${subject.name}?") },
+        text = { Preview(picture.look, subject, kind) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    given = true
+                    onGive(picture.bytes)
+                },
+            ) { Text("Use it") }
         },
-        confirmButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { picker.launch("image/*") }) { Text("Choose a different file") } },
     )
 }
 
-/** Artists and album artists as one list, by name. */
-private suspend fun artistsIn(context: Context): List<TrackGroup> =
-    withContext(Dispatchers.Default) {
-        val dao = LibraryDatabase.getInstance(context.applicationContext).dao()
-        val tracks = combine(dao.observeAllByTitle(), ArtistSeparators(context).changes(), ::withSplitArtists).first()
-        val catalog = buildCatalog(tracks, LibraryKeeper.folderIn(context).path)
-        (catalog.artists + catalog.albumArtists)
-            .distinctBy { it.name }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { NameOrder.filed(it.name) })
+/** The picture in the shape it will take: lettering for a logo, a small round or square one for an icon. */
+@Composable
+private fun Preview(
+    look: Logo,
+    subject: Subject,
+    kind: PictureKind,
+) {
+    Box(Modifier.fillMaxWidth(), Alignment.Center) {
+        if (kind == PictureKind.Logo) {
+            LogoImage(look, subject.name, Modifier.height(LogoHeight), Alignment.Center)
+        } else {
+            val corner = if (subject.playlist == null) IconSize / 2 else SquareCorner
+            IconImage(look, corner, Modifier.size(IconSize))
+        }
     }
+}
 
+private fun say(
+    context: Context,
+    message: String,
+) {
+    Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+}
+
+private const val NOBODY = "First hold an artist or playlist, choose a logo or icon, then Search the web."
 private const val LARGEST = 20 * 1024 * 1024
-private val PreviewHeight = 120.dp
-private val ListHeight = 220.dp
-private val Gap = 8.dp
+private val LogoHeight = 110.dp
+private val IconSize = 96.dp
+private val SquareCorner = 10.dp

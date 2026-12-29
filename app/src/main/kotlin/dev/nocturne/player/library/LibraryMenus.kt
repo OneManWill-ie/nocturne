@@ -300,7 +300,7 @@ private fun GroupMenu(
     val logo = if (isArtist) rememberLogo(group, musicRoot) else null
     val subject = subjectOf(group, isArtist)
     // Nothing goes behind a logo that has the cover picture behind it.
-    val plainPage = remember(context) { !ArtistLayoutStore(context).load().picture }
+    val plainPage = remember(context) { !ArtistLayoutStore(context).load().pictureShown(hasLogo = true) }
     val rows =
         listOfNotNull(
             artist?.let {
