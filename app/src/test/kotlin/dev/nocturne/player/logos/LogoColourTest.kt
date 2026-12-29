@@ -25,6 +25,16 @@ class LogoColourTest {
     }
 
     @Test
+    fun deepColoursStayTheirColourAndDarkGreysDoNot() {
+        // Deep red and pure blue look as dim as dark grey, but aren't black.
+        assertFalse(darkOnClear(mostlyClear(0xffad0d1f.toInt())))
+        assertFalse(darkOnClear(mostlyClear(0xff7a0000.toInt())))
+        assertFalse(darkOnClear(mostlyClear(0xff0000ff.toInt())))
+        assertTrue(darkOnClear(mostlyClear(0xff2a2a2a.toInt())))
+        assertTrue(darkOnClear(mostlyClear(0xff200808.toInt())))
+    }
+
+    @Test
     fun aPictureWithItsOwnBackgroundIsLeftAlone() {
         assertFalse(darkOnClear(IntArray(100) { black }))
         assertFalse(darkOnClear(IntArray(100) { clear }))

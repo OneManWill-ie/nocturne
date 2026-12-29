@@ -1,10 +1,11 @@
 package dev.nocturne.player.logos
 
 /**
- * Whether the pixels (ARGB) are a dark drawing on a clear background. A picture
- * with its own background is left alone, however dark.
+ * Whether the pixels (ARGB) are a black or nearly black drawing on a clear
+ * background, to be drawn in white. Colours are left as they are, deep ones
+ * too, and so is a picture with its own background, however dark.
  */
-fun darkOnClear(pixels: IntArray): Boolean = inkOf(pixels)?.let { it.brightness < DARK } == true
+fun darkOnClear(pixels: IntArray): Boolean = inkOf(pixels)?.let { it.strongest < DARK } == true
 
 /**
  * Whether a drawing on a clear background is nearer white than black, so what
@@ -17,7 +18,8 @@ fun inkOf(pixels: IntArray): Ink? {
     val solid = pixels.filter { (it ushr ALPHA) > HALF }
     if (solid.isEmpty() || solid.size > pixels.size * MOSTLY_SOLID) return null
     val levels = solid.map(::brightness)
-    return Ink(levels.average(), levels.count { it < NEAR_BLACK }.toDouble() / solid.size, mainHue(solid))
+    val dim = levels.count { it < NEAR_BLACK }.toDouble() / solid.size
+    return Ink(levels.average(), dim, mainHue(solid), solid.map(::strongest).average())
 }
 
 /** The hue most of the coloured pixels share, or null where there is little colour. */
@@ -48,6 +50,8 @@ private fun mainHue(solid: List<Int>): Float? {
     val best = weights.indices.maxBy { weights[it] }
     return sums[best] / weights[best]
 }
+
+private fun strongest(argb: Int): Int = maxOf((argb shr RED_AT) and BYTE, (argb shr GREEN_AT) and BYTE, argb and BYTE)
 
 /** How light a colour looks, out of 255. */
 private fun brightness(argb: Int): Double {

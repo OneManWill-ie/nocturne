@@ -14,7 +14,13 @@ enum class LogoBacking(val label: String, val detail: String?) {
  * cares: its average [brightness] out of 255, how much of it is [nearBlack], and
  * the [hue] of its main colour, null when it is black, white or grey.
  */
-data class Ink(val brightness: Double, val nearBlack: Double, val hue: Float?)
+data class Ink(
+    val brightness: Double,
+    val nearBlack: Double,
+    val hue: Float?,
+    /** The strongest of red, green and blue, on average: low only for black and nearly black. */
+    val strongest: Double = brightness,
+)
 
 /**
  * The shade (ARGB) for the top of the page behind a logo made of [ink], or null
