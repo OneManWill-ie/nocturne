@@ -118,6 +118,7 @@ private fun PlaybackSettings(actions: LibraryActions) {
     }
     Setting("Sleep timer", "How it fades out") { actions.navigator.open(DetailKind.SleepFade, "") }
     FullDepthSwitch()
+    OpenNextSwitch()
     Setting("Car and Bluetooth", "What happens when you get in") {
         actions.navigator.open(DetailKind.CarStart, "")
     }
@@ -137,6 +138,21 @@ private fun FullDepthSwitch() {
         full = it
         store.save(store.load().copy(fullDepth = it))
     }
+}
+
+@Composable
+private fun OpenNextSwitch() {
+    val context = LocalContext.current
+    val store = remember(context) { PlaybackStore(context) }
+    var opens by remember { mutableStateOf(store.load().opensNext) }
+    SettingSwitch("Open the next song early (from the next start)", opens) {
+        opens = it
+        store.save(store.load().copy(opensNext = it))
+    }
+    SettingNote(
+        "Skipping forward may be a touch quicker, but a song can then stick as it begins.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
 }
 
 @Composable

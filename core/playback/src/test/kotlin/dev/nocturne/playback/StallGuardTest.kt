@@ -23,6 +23,11 @@ class StallGuardTest {
     }
 
     @Test
+    fun theNextSongIsNotOpenedAheadUnlessAsked() {
+        assertFalse(PlaybackChoices().opensNext)
+    }
+
+    @Test
     fun onlyLoadingThatShouldBeHeardCounts() {
         val none = Player.PLAYBACK_SUPPRESSION_REASON_NONE
         assertTrue(waitsToPlay(true, Player.STATE_BUFFERING, none))

@@ -27,6 +27,8 @@ data class PlaybackChoices(
     val onConnect: OnConnect = OnConnect.Nothing,
     /** A car's or headset's play button starts the app when it is closed. */
     val buttonStarts: Boolean = true,
+    /** The next song is opened before its turn; read when the player is made. Off: it can stick. */
+    val opensNext: Boolean = false,
 )
 
 /** The playback settings, shared by the settings page and the player. */
@@ -45,6 +47,7 @@ class PlaybackStore(context: Context) {
             fullDepth = preferences.getBoolean(FULL_DEPTH, defaults.fullDepth),
             onConnect = OnConnect.entries.firstOrNull { it.name == connect } ?: defaults.onConnect,
             buttonStarts = preferences.getBoolean(BUTTON_STARTS, defaults.buttonStarts),
+            opensNext = preferences.getBoolean(OPENS_NEXT, defaults.opensNext),
         )
     }
 
@@ -57,6 +60,7 @@ class PlaybackStore(context: Context) {
             .putBoolean(FULL_DEPTH, choices.fullDepth)
             .putString(ON_CONNECT, choices.onConnect.name)
             .putBoolean(BUTTON_STARTS, choices.buttonStarts)
+            .putBoolean(OPENS_NEXT, choices.opensNext)
             .apply()
     }
 
@@ -68,5 +72,6 @@ class PlaybackStore(context: Context) {
         const val FULL_DEPTH = "full_depth"
         const val ON_CONNECT = "on_connect"
         const val BUTTON_STARTS = "button_starts"
+        const val OPENS_NEXT = "opens_next"
     }
 }

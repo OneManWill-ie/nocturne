@@ -24,10 +24,12 @@ internal class StandardEngine(
     context: Context,
     loudness: LoudnessBook,
 ) : PlayerEngine {
+    private val choices = PlaybackStore(context).load()
+
     // Float output is what carries more than 16 bits through; see [exceeds16Bits].
     private val renderers =
         GainRenderersFactory(context, loudness)
-            .setEnableAudioFloatOutput(PlaybackStore(context).load().fullDepth)
+            .setEnableAudioFloatOutput(choices.fullDepth)
 
     private val exo =
         ExoPlayer.Builder(context, renderers)
@@ -41,9 +43,12 @@ internal class StandardEngine(
             .setSeekBackIncrementMs(WIND_MS)
             .setSeekForwardIncrementMs(WIND_MS)
             .build()
-            // The next song is opened ahead, so skipping to it needn't wait for the file.
             .also {
-                it.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US)
+                // Opening the next song ahead makes a skip to it a little quicker, but the
+                // player can then stick at the start of a song; off unless asked for.
+                if (choices.opensNext) {
+                    it.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_US)
+                }
                 it.addAnalyticsListener(EngineLog())
             }
 
