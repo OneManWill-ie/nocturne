@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,7 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -125,18 +127,42 @@ private fun Grip(
     if (!scrolls) return
     var held by remember { mutableStateOf<Held?>(null) }
     val position by remember(list) { derivedStateOf { offView(list.rows(), list.view(), list.total()).place } }
-    BoxWithConstraints(modifier = modifier.fillMaxHeight().width(TouchWidth)) {
-        val travel = maxHeight - GripHeight
+    // From the list's left edge to the strip's, for what is drawn over that side.
+    var across by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .width(TouchWidth)
+                .onGloballyPositioned { across = it.positionInParent().x.roundToInt() },
+    ) {
         val track = maxHeight
         Box(Modifier.fillMaxHeight().width(TouchWidth).then(scrubbing(list, labelAt) { held = it }))
+        val now = held
+        Bar(track, now, { position }, Modifier.align(Alignment.TopEnd))
+        // Pulled out, the hand is over the right side: a second bar goes down the left.
+        if (now?.step?.run != null) {
+            Bar(track, now, { position }, Modifier.align(Alignment.TopStart).offset { IntOffset(-across, 0) })
+        }
+        if (now != null) HeldBubble(now, track, across)
+    }
+}
+
+/** The grip on its track, with the letter's own stretch of it while pulled out. */
+@Composable
+private fun Bar(
+    track: Dp,
+    held: Held?,
+    position: () -> Float,
+    modifier: Modifier,
+) {
+    Box(modifier.fillMaxHeight().width(GripWidth)) {
         held?.step?.run?.let { ends ->
-            // The letter's own stretch of track, while pulled out to it.
             val density = LocalDensity.current
             val top = with(density) { ends.start.toDp() }.coerceIn(0.dp, track)
             val length = with(density) { (ends.endInclusive - ends.start).toDp() }.coerceIn(0.dp, track - top)
             Box(
                 Modifier
-                    .align(Alignment.TopEnd)
                     .offset(y = top)
                     .size(GripWidth, length)
                     .background(
@@ -147,9 +173,11 @@ private fun Grip(
         }
         Box(
             Modifier
-                .align(Alignment.TopEnd)
                 // Read while placing, so that scrolling needn't redraw the rest.
-                .offset { IntOffset(0, (travel.toPx() * (held?.step?.grip ?: position).coerceIn(0f, 1f)).roundToInt()) }
+                .offset {
+                    val at = (held?.step?.grip ?: position()).coerceIn(0f, 1f)
+                    IntOffset(0, ((track - GripHeight).toPx() * at).roundToInt())
+                }
                 .size(GripWidth, GripHeight)
                 .background(
                     if (held == null) {
@@ -160,34 +188,45 @@ private fun Grip(
                     RoundedCornerShape(GripWidth),
                 ),
         )
-        held?.let { now -> HeldBubble(now, travel * now.step.grip) }
     }
 }
 
-/**
- * The bubble beside a held grip, which is [down] the track. Pulled out, the
- * finger is where the bubble usually sits, so it keeps ahead of the finger; with
- * no screen left to do that in, it goes above instead.
- */
+/** The bubble for a held grip: beside it, or clear of the hand once pulled out. */
 @Composable
 private fun BoxScope.HeldBubble(
     held: Held,
-    down: Dp,
+    track: Dp,
+    across: Int,
 ) {
     val label = held.step.label ?: return
-    val usual = -TouchWidth - Gap
-    val ahead = with(LocalDensity.current) { held.x.toDp() } - PulledGap
-    val wanted = if (held.step.run == null) usual else minOf(ahead, usual)
-    val furthest = -(LocalConfiguration.current.screenWidthDp.dp - BubbleSize - Gap)
-    val lift = if (wanted < furthest) BubbleSize + Gap else 0.dp
-    val top = (down - lift).coerceAtLeast(0.dp)
-    Bubble(label, Modifier.align(Alignment.TopEnd).offset(x = maxOf(wanted, furthest), y = top))
+    if (held.step.run == null) {
+        val down = (track - GripHeight) * held.step.grip
+        Bubble(label, Modifier.align(Alignment.TopEnd).offset(x = -TouchWidth - Gap, y = down))
+    } else {
+        val density = LocalDensity.current
+        val fromLeft = with(density) { (across + held.x).toDp() }
+        val width = with(density) { across.toDp() } + TouchWidth
+        val spot = pulledSpot(held.place, fromLeft.value, (track * held.step.grip).value, width.value, track.value)
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset { IntOffset(-across, 0) }
+                .offset(spot.left.dp, spot.top.dp)
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                .width(SPOT_DP.dp),
+            contentAlignment =
+                if (held.place == PulledBubble.AboveFinger) Alignment.TopCenter else Alignment.TopStart,
+        ) {
+            Bubble(label, Modifier)
+        }
+    }
 }
 
-/** A drag in progress: what it last did, and how far left of the strip the finger is. */
+/** A drag in progress: what it last did, where the finger is across from the strip, and where its letters go. */
 private class Held(
     val step: ScrubStep,
     val x: Float,
+    val place: PulledBubble,
 )
 
 /** Takes a drag begun up or down the strip, then follows it wherever it goes. */
@@ -219,12 +258,13 @@ private fun scrubbing(
                 awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                     ?: return@awaitEachGesture
             val scrub = Scrub(scrubbed, sizes, SecondLetter.saved(context))
+            val place = PulledBubble.saved(context)
             var last: String? = null
 
             fun move(change: PointerInputChange) {
                 change.consume()
                 val step = scrub.move(change.position.x, change.position.y, size.height.toFloat())
-                show.value(Held(step, change.position.x))
+                show.value(Held(step, change.position.x, place))
                 if (reachesNewLetter(last, step.label)) LetterBuzz.saved(context).play(context)
                 last = step.label
                 list.jump(step.to)?.let { to -> scope.launch { list.jumpTo(to.index, to.offset) } }
@@ -298,9 +338,9 @@ val GripRoom = 16.dp
 private val TouchWidth = 28.dp
 private val GripWidth = 6.dp
 private val GripHeight = 48.dp
-private val BubbleSize = 64.dp
+private val BubbleSize = BUBBLE_DP.dp
 private val BubbleSide = 14.dp
-private val Gap = 12.dp
+private val Gap = 36.dp
 
 /** How far left of the strip to pull for the second letter, and how near to come back. */
 private val PullOut = 56.dp
@@ -309,4 +349,3 @@ private val PerRow = 24.dp
 private val PerPair = 32.dp
 private val Shortest = 200.dp
 private val Room = 48.dp
-private val PulledGap = 40.dp

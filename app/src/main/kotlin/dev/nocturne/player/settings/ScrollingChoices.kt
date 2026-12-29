@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.player.ui.DragSpeed
 import dev.nocturne.player.ui.LetterBuzz
+import dev.nocturne.player.ui.PulledBubble
 import dev.nocturne.player.ui.SecondLetter
 import dev.nocturne.player.ui.SectionTitle
 
@@ -31,9 +32,17 @@ fun ScrollingChoices() {
     }
     SettingNote(
         "While dragging the grip, move your finger left to go through CA, CE, CO within the letter. " +
-            "Move back to carry on as before.",
+            "A second bar shows down the left meanwhile. Move back to carry on as before.",
         Modifier.padding(SettingSide, 0.dp),
     )
+    if (second) {
+        var place by remember { mutableStateOf(PulledBubble.saved(context)) }
+        SettingNote("While pulled out, show the letters:", Modifier.padding(SettingSide, 0.dp))
+        PageChoices(PulledBubble.entries, place, { it.label }) {
+            place = it
+            PulledBubble.save(context, it)
+        }
+    }
     var buzz by remember { mutableStateOf(LetterBuzz.saved(context)) }
     SectionTitle("Buzz at each letter")
     SettingNote("As the grip down the side of a list reaches a new one.", Modifier.padding(SettingSide, 0.dp))
