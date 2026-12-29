@@ -175,8 +175,8 @@ private fun PageContent(
     ) {
         val sorted = remember(tracks, view) { sortTracks(filterTracks(tracks, filter), order) }
         val unmarked = ownOrder && order.key == SortKey.Name
-        TrackPage(sorted, state.currentId, actions, menus, empty(emptyText), order) {
-            if (unmarked) null else trackLabel(it, order.key)
+        TrackPage(sorted, state.currentId, actions, menus, empty(emptyText), order) { track, letters ->
+            if (unmarked) null else trackLabel(track, order.key, letters)
         }
     }
 
@@ -194,8 +194,8 @@ private fun PageContent(
     ) {
         val numbered = kind == DetailKind.Year || kind == DetailKind.Decade
         val byPath = kind == DetailKind.Folder && order.key == SortKey.Name
-        GroupList(viewed(unsorted), kind, actions, menus, empty(emptyText), order, {
-            if (byPath) folderLabel(it) else groupLabel(it, order.key, numbered)
+        GroupList(viewed(unsorted), kind, actions, menus, empty(emptyText), order, { group, letters ->
+            if (byPath) folderLabel(group, letters) else groupLabel(group, order.key, numbered, letters)
         })
     }
 
@@ -248,7 +248,9 @@ private fun PlaylistList(
                 sortGroups(filterGroups(state.playlists.orEmpty(), filter), order)
         }
     // The lists on top are in no order of names or numbers.
-    val label = { list: TrackGroup -> groupLabel(list, order.key).takeIf { list !in state.catalog.smart } }
+    val label = { list: TrackGroup, letters: Int ->
+        groupLabel(list, order.key, letters = letters).takeIf { list !in state.catalog.smart }
+    }
     GroupList(playlists, DetailKind.Playlist, actions, menus, empty, order, label) {
         ActionRow(Glyphs.Plus, "New playlist") { naming = true }
     }

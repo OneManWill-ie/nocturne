@@ -42,7 +42,7 @@ fun TrackPage(
     /** False where the page has its own way to shuffle the lot. */
     shuffleRow: Boolean = true,
     /** What the scroll bubble says for a song; nothing where the list isn't in an order that has marks. */
-    labelOf: (TrackEntity) -> String? = { trackLabel(it, order.key) },
+    labelOf: (TrackEntity, Int) -> String? = { track, letters -> trackLabel(track, order.key, letters) },
 ) {
     if (tracks.isEmpty()) return EmptyPage(emptyText)
     // A new order starts at the top rather than following the row that was there.
@@ -67,8 +67,8 @@ fun TrackPage(
             }
         }
         val above = if (shuffleRow) 1 else 0
-        FastScroll(state, Modifier.align(Alignment.CenterEnd)) { row ->
-            labelOf(tracks[(row - above).coerceIn(0, tracks.lastIndex)])
+        FastScroll(state, Modifier.align(Alignment.CenterEnd)) { row, letters ->
+            labelOf(tracks[(row - above).coerceIn(0, tracks.lastIndex)], letters)
         }
     }
 }
@@ -83,7 +83,7 @@ fun GroupList(
     menus: Menus,
     emptyText: String,
     order: SortOrder = SortOrder(),
-    labelOf: (TrackGroup) -> String? = { groupLabel(it, order.key) },
+    labelOf: (TrackGroup, Int) -> String? = { group, letters -> groupLabel(group, order.key, letters = letters) },
     header: (@Composable () -> Unit)? = null,
 ) {
     if (groups.isEmpty() && header == null) return EmptyPage(emptyText)
@@ -103,7 +103,9 @@ fun GroupList(
             if (groups.isEmpty()) item { EmptyRow(emptyText) }
         }
         val above = if (header == null) 0 else 1
-        val label = { row: Int -> groups.getOrNull((row - above).coerceAtLeast(0))?.let(labelOf) }
+        val label = { row: Int, letters: Int ->
+            groups.getOrNull((row - above).coerceAtLeast(0))?.let { labelOf(it, letters) }
+        }
         FastScroll(state, Modifier.align(Alignment.CenterEnd), label)
     }
 }
@@ -116,7 +118,7 @@ fun AlbumGrid(
     menus: Menus,
     order: SortOrder = SortOrder(),
     emptyText: String = "No albums",
-    labelOf: (TrackGroup) -> String? = { groupLabel(it, order.key) },
+    labelOf: (TrackGroup, Int) -> String? = { group, letters -> groupLabel(group, order.key, letters = letters) },
 ) {
     if (albums.isEmpty()) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyGridState() }
@@ -137,7 +139,7 @@ fun AlbumGrid(
                 )
             }
         }
-        val label = { at: Int -> albums.getOrNull(at)?.let(labelOf) }
+        val label = { at: Int, letters: Int -> albums.getOrNull(at)?.let { labelOf(it, letters) } }
         FastScroll(state, Modifier.align(Alignment.CenterEnd), label)
     }
 }

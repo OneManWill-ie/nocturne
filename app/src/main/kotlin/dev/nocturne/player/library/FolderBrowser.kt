@@ -52,7 +52,9 @@ fun FolderTab(
     val loose =
         remember(catalog.tracks, root, view) { filterTracks(catalog.tracks.filter { it.folder == root }, view.filter) }
     val empty = if (view.filter.isOn) NOTHING_MATCHES else "No folders"
-    FolderList(folders, loose, state.currentId, actions, menus, view.order, empty) { sectionLetter(it.title) }
+    FolderList(folders, loose, state.currentId, actions, menus, view.order, empty) { track, letters ->
+        sectionLetter(track.title, letters)
+    }
 }
 
 /** One folder's page: the folders in it, then its own songs. Its buttons take in everything beneath. */
@@ -95,8 +97,8 @@ fun FolderPage(
         }
         // A new order starts at the top.
         key(sort) {
-            FolderList(folders, songs, state.currentId, actions, menus, order, "No songs") {
-                pageLabel(DetailKind.Folder, sort, it)
+            FolderList(folders, songs, state.currentId, actions, menus, order, "No songs") { track, letters ->
+                pageLabel(DetailKind.Folder, sort, track, letters)
             }
         }
     }
@@ -112,7 +114,7 @@ private fun FolderList(
     menus: Menus,
     order: SortOrder,
     emptyText: String,
-    songLabel: (TrackEntity) -> String?,
+    songLabel: (TrackEntity, Int) -> String?,
 ) {
     if (folders.isEmpty() && songs.isEmpty()) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyListState() }
@@ -140,13 +142,13 @@ private fun FolderList(
                 )
             }
         }
-        val letter = { row: Int ->
+        val letter = { row: Int, letters: Int ->
             val folder = folders.getOrNull(row)
-            if (folder != null) {
+            when {
+                folder == null -> songs.getOrNull(row - folders.size)?.let { songLabel(it, letters) }
                 // Folders are in the order of their names as written.
-                if (order.key == SortKey.Name) plainLetter(folder.name) else groupLabel(folder, order.key)
-            } else {
-                songs.getOrNull(row - folders.size)?.let(songLabel)
+                order.key == SortKey.Name -> plainLetter(folder.name, letters)
+                else -> groupLabel(folder, order.key, letters = letters)
             }
         }
         FastScroll(state, Modifier.align(Alignment.CenterEnd), letter)

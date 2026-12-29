@@ -73,10 +73,10 @@ fun RecentPage(
         }
         val nothing = if (filter.isOn) NOTHING_MATCHES else "Nothing added yet"
         if (asSongs) {
-            val label = { track: TrackEntity -> addedLabel(track) }
+            val label = { track: TrackEntity, _: Int -> addedLabel(track) }
             TrackPage(songs, state.currentId, actions, menus, nothing, labelOf = label, shuffleRow = false)
         } else {
-            AlbumGrid(albums, actions, menus, emptyText = nothing, labelOf = ::addedLabel)
+            AlbumGrid(albums, actions, menus, emptyText = nothing, labelOf = { album, _ -> addedLabel(album) })
         }
     }
 }

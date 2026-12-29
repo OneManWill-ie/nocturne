@@ -58,11 +58,12 @@ fun pageLabel(
     kind: DetailKind,
     sort: PageSort,
     track: TrackEntity,
+    letters: Int = 1,
 ): String? {
-    sort.key?.let { return trackLabel(track, it) }
+    sort.key?.let { return trackLabel(track, it, letters) }
     return when (kind) {
         DetailKind.Decade -> track.year?.toString()
-        DetailKind.Year, DetailKind.Genre -> sectionLetter(track.album.orEmpty())
+        DetailKind.Year, DetailKind.Genre -> sectionLetter(track.album.orEmpty(), letters)
         else -> null
     }
 }

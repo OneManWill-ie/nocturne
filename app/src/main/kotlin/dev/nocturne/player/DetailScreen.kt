@@ -238,7 +238,9 @@ private fun SongsPage(
         }
         // A new order starts at the top.
         key(sort) {
-            TrackPage(tracks, currentId, actions, menus, "No songs") { pageLabel(kind, sort, it) }
+            TrackPage(tracks, currentId, actions, menus, "No songs") { track, letters ->
+                pageLabel(kind, sort, track, letters)
+            }
         }
     }
 }

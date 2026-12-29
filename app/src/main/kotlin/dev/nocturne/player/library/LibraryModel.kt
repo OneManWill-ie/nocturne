@@ -138,8 +138,8 @@ class TrackActions(
     val rate: (TrackEntity, Int) -> Unit,
 )
 
-/** The fast-scroll bubble: the first letter, or '#' for anything else. */
-fun sectionLetter(title: String): String {
-    val first = NameOrder.filed(title).firstOrNull { !it.isWhitespace() } ?: return "#"
-    return if (first.isLetter()) first.uppercase() else "#"
-}
+/** The fast-scroll bubble: a name's first letter or two as it is filed, or '#' for anything else. */
+fun sectionLetter(
+    title: String,
+    letters: Int = 1,
+): String = plainLetter(NameOrder.filed(title), letters)

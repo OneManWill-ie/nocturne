@@ -63,6 +63,22 @@ private fun Vibrator.vibrateAsMedia(effect: VibrationEffect) {
     }
 }
 
+/** Whether pulling the grip out to the left goes on to second letters. */
+object SecondLetter {
+    private const val KEY = "second_letter"
+
+    fun saved(context: Context): Boolean = store(context).getBoolean(KEY, false)
+
+    fun save(
+        context: Context,
+        on: Boolean,
+    ) {
+        store(context).edit().putBoolean(KEY, on).apply()
+    }
+
+    private fun store(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+}
+
 /** Whether going from [previous] to [next] is reaching somewhere new. The first touch is not. */
 fun reachesNewLetter(
     previous: String?,
