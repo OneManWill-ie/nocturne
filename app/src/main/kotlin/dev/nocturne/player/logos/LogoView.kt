@@ -36,7 +36,13 @@ import java.io.File
  * A logo ready to draw; [whiten] if it is too dark to see as it is. [ink] is
  * what it is drawn in, null for a picture with its own background.
  */
-class Logo(val image: ImageBitmap, val whiten: Boolean, val ink: Ink?) {
+class Logo(
+    val image: ImageBitmap,
+    val whiten: Boolean,
+    val ink: Ink?,
+    /** How much of its box a drawing takes as an icon with nothing behind it. */
+    val fill: Float = 1f,
+) {
     /** Which way its drawing leans. */
     val light: Boolean? = ink?.let { it.brightness >= MIDDLE }
 
@@ -185,7 +191,21 @@ internal fun readPicture(
     val bitmap = decoded(file) ?: return null
     // Judged before the clear border goes, which is part of what says it is a drawing on nothing.
     val pixels = samples(bitmap)
-    return Logo(trimmed(bitmap).asImageBitmap(), lighten && darkOnClear(pixels), inkOf(pixels))
+    val ink = inkOf(pixels)
+    val drawn = trimmed(bitmap)
+    val fill = if (ink == null) 1f else fillOf(drawn)
+    return Logo(drawn.asImageBitmap(), lighten && darkOnClear(pixels), ink, fill)
+}
+
+/** [drawnFill] of a copy small enough to go over pixel by pixel. */
+private fun fillOf(bitmap: Bitmap): Float {
+    val shrink = minOf(1f, EDGE_SIZE.toFloat() / maxOf(bitmap.width, bitmap.height))
+    val width = (bitmap.width * shrink).toInt().coerceAtLeast(1)
+    val height = (bitmap.height * shrink).toInt().coerceAtLeast(1)
+    val small = Bitmap.createScaledBitmap(bitmap, width, height, true)
+    val pixels = IntArray(width * height)
+    small.getPixels(pixels, 0, width, 0, 0, width, height)
+    return drawnFill(pixels, width)
 }
 
 /** No larger than a screen is wide. */
@@ -217,5 +237,6 @@ private fun samples(bitmap: Bitmap): IntArray =
 private const val LOGO_PATIENCE_MS = 2_000L
 private const val WIDEST = 1000
 private const val SAMPLES = 48
+private const val EDGE_SIZE = 128
 private const val CACHE_BYTES = 24 * 1024 * 1024
 private const val PIXEL_BYTES = 4

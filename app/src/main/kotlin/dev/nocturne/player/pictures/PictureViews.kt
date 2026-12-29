@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.logos.LocalMusicRoot
 import dev.nocturne.player.logos.Logo
@@ -54,16 +55,27 @@ fun rememberIcon(subject: Subject?): Logo? {
     return icon
 }
 
-/** A picture with its own background fills the space; a drawing on nothing is set inside it. */
+/**
+ * A picture with its own background fills the space. A drawing on nothing is set
+ * inside it on a grey backing or, by choice, stands with nothing behind it.
+ */
 @Composable
 fun IconImage(
     icon: Logo,
     corner: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    // Read again when the choice changes: a list behind the settings page stays as it was drawn.
+    val clear = remember(context, PictureShelf.version) { PictureStore(context).load().clearIcons }
     val drawing = icon.ink != null
+    val backed = !(drawing && clear)
+    // Square cornered is the banner of an artist's page, where their name needs the room below.
+    val share = if (backed || corner == 0.dp) DRAWING_SHARE else icon.fill
+    val backing = MaterialTheme.colorScheme.surfaceVariant
     Box(
-        modifier = modifier.clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceVariant),
+        // Unclipped with nothing behind it, so a square drawing keeps its corners.
+        modifier = if (backed) modifier.clip(RoundedCornerShape(corner)).background(backing) else modifier,
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -71,7 +83,7 @@ fun IconImage(
             contentDescription = null,
             contentScale = if (drawing) ContentScale.Fit else ContentScale.Crop,
             colorFilter = if (icon.whiten) ColorFilter.tint(Color.White) else null,
-            modifier = Modifier.fillMaxSize(if (drawing) DRAWING_SHARE else 1f),
+            modifier = Modifier.fillMaxSize(if (drawing) share else 1f),
         )
     }
 }

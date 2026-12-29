@@ -15,6 +15,8 @@ data class PictureChoices(
     val onArtistPage: Boolean = false,
     /** The page Search the web opens, {q} standing for what is looked for. */
     val searchAddress: String = WEB_SEARCH,
+    /** Nothing behind a see-through icon, which is then sized by what is drawn in it. */
+    val clearIcons: Boolean = false,
 )
 
 class PictureStore(private val preferences: SharedPreferences) {
@@ -28,6 +30,7 @@ class PictureStore(private val preferences: SharedPreferences) {
             askToReplace = preferences.getBoolean(ASK, usual.askToReplace),
             onArtistPage = preferences.getBoolean(ON_PAGE, usual.onArtistPage),
             searchAddress = preferences.getString(SEARCH, null) ?: usual.searchAddress,
+            clearIcons = preferences.getBoolean(CLEAR, usual.clearIcons),
         )
     }
 
@@ -38,6 +41,7 @@ class PictureStore(private val preferences: SharedPreferences) {
             .putBoolean(ASK, choices.askToReplace)
             .putBoolean(ON_PAGE, choices.onArtistPage)
             .putString(SEARCH, choices.searchAddress)
+            .putBoolean(CLEAR, choices.clearIcons)
             .apply()
     }
 
@@ -47,5 +51,6 @@ class PictureStore(private val preferences: SharedPreferences) {
         const val ASK = "ask_to_replace"
         const val ON_PAGE = "icon_on_artist_page"
         const val SEARCH = "web_search"
+        const val CLEAR = "clear_icons"
     }
 }

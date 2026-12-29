@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.nocturne.player.pictures.PictureChoices
+import dev.nocturne.player.pictures.PictureShelf
 import dev.nocturne.player.pictures.PictureStore
 import dev.nocturne.player.ui.SectionTitle
 
@@ -47,6 +48,11 @@ fun PictureSettings() {
         save(choices.copy(onArtistPage = it))
     }
     SettingNote("Hold an artist or playlist to choose an icon.", note)
+    SettingSwitch("No grey behind see-through icons", choices.clearIcons) {
+        save(choices.copy(clearIcons = it))
+        PictureShelf.changed()
+    }
+    SettingNote("They are sized by what is drawn, so a round one matches the round covers.", note)
     SectionTitle("Searching the web")
     OutlinedTextField(
         value = choices.searchAddress,
