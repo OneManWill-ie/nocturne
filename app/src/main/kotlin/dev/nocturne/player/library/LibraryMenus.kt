@@ -28,8 +28,10 @@ import dev.nocturne.player.DetailKind
 import dev.nocturne.player.artists.ArtistBackingPicker
 import dev.nocturne.player.artists.ArtistColourPicker
 import dev.nocturne.player.artists.ArtistLayoutStore
+import dev.nocturne.player.logos.LogoSet
 import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoWithCounts
+import dev.nocturne.player.logos.hasMoreLogos
 import dev.nocturne.player.logos.rememberLogo
 import dev.nocturne.player.lyrics.SaveLyricsDialog
 import dev.nocturne.player.nowplaying.NowPlayingMenu
@@ -309,6 +311,9 @@ private fun GroupMenu(
             MenuChoice(Glyphs.Picture, "Choose a logo") {
                 menus.picture = PictureRequest(artistSubject(group), PictureKind.Logo)
             }.takeIf { isArtist },
+            MenuChoice(Glyphs.Shuffle, "Next logo") {
+                LogoSet.next(context, group.name, group.tracks.map { it.path }, musicRoot)
+            }.takeIf { isArtist && hasMoreLogos(group, musicRoot) },
             subject?.let {
                 MenuChoice(Glyphs.Badge, "Choose an icon") {
                     val covers = group.tracks.distinctBy { it.album }.map { it.path }

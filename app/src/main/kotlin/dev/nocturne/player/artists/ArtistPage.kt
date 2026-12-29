@@ -68,7 +68,9 @@ import dev.nocturne.player.logos.Logo
 import dev.nocturne.player.logos.LogoBacking
 import dev.nocturne.player.logos.LogoImage
 import dev.nocturne.player.logos.LogoLook
+import dev.nocturne.player.logos.LogoMenu
 import dev.nocturne.player.logos.LogoStore
+import dev.nocturne.player.logos.ShufflesLogo
 import dev.nocturne.player.logos.UnderArrow
 import dev.nocturne.player.logos.clearsArrow
 import dev.nocturne.player.logos.glowing
@@ -115,6 +117,7 @@ fun ArtistPage(
     val layout = remember { ArtistLayoutStore(context).load() }
     val look = rememberArtistLook(artist, state.musicRoot, layout.picture)
     ShowsCover(picture, look.colour)
+    ShufflesLogo(artist, state.musicRoot)
     val shownAlbums = if (layout.albums) albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
@@ -128,7 +131,7 @@ fun ArtistPage(
     DarkStatusIcons(onPale)
     val raised = !layout.picture && raisesLogo(look.logo.logo)
     val tint = if (onPale) Color.Black else LocalContentColor.current
-    UnderArrow(raised, arrow = { BackRow(actions.navigator::back, tint = tint) }) { below, list ->
+    UnderArrow(raised, arrow = { ArtistArrow(artist, state, actions, menus, tint) }) { below, list ->
         GrippedColumn(below, list) {
             item {
                 val hold = { menus.group(DetailKind.Artist, artist) }
@@ -157,6 +160,17 @@ fun ArtistPage(
         }
     }
 }
+
+/** The way back, and the three dots where there are logos to step through. */
+@Suppress("LongParameterList") // the page's own, passed on
+@Composable
+private fun ArtistArrow(
+    artist: TrackGroup,
+    state: LibraryState,
+    actions: LibraryActions,
+    menus: Menus,
+    tint: Color,
+) = BackRow(actions.navigator::back, tint = tint) { LogoMenu(artist, state.musicRoot, menus) }
 
 @Suppress("LongParameterList") // one list and what its rows do
 private fun LazyListScope.songRows(

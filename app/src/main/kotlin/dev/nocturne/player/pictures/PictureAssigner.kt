@@ -11,13 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.nocturne.library.online.anotherLogoTarget
 import dev.nocturne.library.online.iconTarget
 import dev.nocturne.library.online.imageType
 import dev.nocturne.library.online.logoTarget
 import dev.nocturne.library.online.playlistPictureTarget
 import dev.nocturne.library.online.putPicture
 import dev.nocturne.player.files.WriteGate
+import dev.nocturne.player.logos.LogoSet
 import dev.nocturne.player.logos.LogoShelf
+import dev.nocturne.player.logos.LogoStore
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -74,6 +77,7 @@ class PictureAssigner(
         val own = PictureShelf.own(context, subject, kind)
         val file = PictureShelf.beside(subject, kind, musicRoot())
         when {
+            several(context, kind) -> removeShowing(subject)
             own.isFile || file == null -> {
                 if (kind == PictureKind.Logo) {
                     LogoShelf.remove(context, subject.name, subject.paths, musicRoot())
@@ -82,16 +86,34 @@ class PictureAssigner(
                 }
                 changed(kind)
             }
-            else ->
-                asking =
-                    Question(
-                        title = "Delete ${file.name}?",
-                        text = "It is removed from your phone, in ${file.parent}.",
-                        yes = "Delete",
-                        onYes = { delete(subject, kind, file) },
-                        no = "Cancel",
-                    )
+            else -> confirmDelete(subject, kind, file)
         }
+    }
+
+    /** Where there are several, the one showing is the one that goes. */
+    private fun removeShowing(subject: Subject) {
+        val shown = LogoSet.current(context, subject.name, subject.paths, musicRoot()) ?: return
+        if (LogoSet.isOwn(context, shown)) {
+            shown.delete()
+            LogoSet.removed(context, subject.name, subject.paths, musicRoot())
+        } else {
+            confirmDelete(subject, PictureKind.Logo, shown)
+        }
+    }
+
+    private fun confirmDelete(
+        subject: Subject,
+        kind: PictureKind,
+        file: File,
+    ) {
+        asking =
+            Question(
+                title = "Delete ${file.name}?",
+                text = "It is removed from your phone, in ${file.parent}.",
+                yes = "Delete",
+                onYes = { delete(subject, kind, file) },
+                no = "Cancel",
+            )
     }
 
     /** Draws whatever is waiting to be asked; kept on screen for as long as the app is. */
@@ -119,7 +141,10 @@ class PictureAssigner(
     ) {
         val old = PictureShelf.beside(subject, kind, musicRoot())
         when {
-            old == null -> write(subject, kind, picture, target(subject, kind, picture.type), null)
+            old == null || several(context, kind) -> {
+                val target = target(context, subject, kind, musicRoot(), picture.type)
+                write(subject, kind, picture, target, null)
+            }
             !choices.askToReplace -> keep(subject, kind, picture)
             else ->
                 asking =
@@ -138,17 +163,6 @@ class PictureAssigner(
         }
     }
 
-    private fun target(
-        subject: Subject,
-        kind: PictureKind,
-        type: String,
-    ): File =
-        when {
-            kind == PictureKind.Logo -> logoTarget(subject.paths, subject.name, musicRoot(), type)
-            subject.playlist != null -> playlistPictureTarget(subject.playlist, type)
-            else -> iconTarget(subject.paths, subject.name, musicRoot(), type)
-        }
-
     private fun write(
         subject: Subject,
         kind: PictureKind,
@@ -161,8 +175,12 @@ class PictureAssigner(
             keep(subject, kind, picture)
             return
         }
-        // One kept in the app would stand in front of it.
-        PictureShelf.own(context, subject, kind).delete()
+        if (several(context, kind)) {
+            LogoSet.pick(context, subject.name, target)
+        } else {
+            // One kept in the app would stand in front of it.
+            PictureShelf.own(context, subject, kind).delete()
+        }
         changed(kind)
     }
 
@@ -171,7 +189,11 @@ class PictureAssigner(
         kind: PictureKind,
         picture: Picture,
     ) {
-        if (!putPicture(PictureShelf.own(context, subject, kind), picture.bytes)) toast(context, "Couldn't keep it.")
+        val several = several(context, kind)
+        val own =
+            if (several) LogoSet.freeOwn(context, subject.name) else PictureShelf.own(context, subject, kind)
+        if (!putPicture(own, picture.bytes)) toast(context, "Couldn't keep it.")
+        if (several) LogoSet.pick(context, subject.name, own)
         changed(kind)
     }
 
@@ -184,7 +206,11 @@ class PictureAssigner(
             if (!allowed) return@run
             if (!file.delete()) toast(context, "Couldn't delete ${file.name}.")
             // Or a fetched one would come straight back.
-            if (kind == PictureKind.Logo) LogoShelf.remove(context, subject.name, subject.paths, musicRoot())
+            if (several(context, kind)) {
+                LogoSet.removed(context, subject.name, subject.paths, musicRoot())
+            } else if (kind == PictureKind.Logo) {
+                LogoShelf.remove(context, subject.name, subject.paths, musicRoot())
+            }
             changed(kind)
         }
     }
@@ -193,6 +219,29 @@ class PictureAssigner(
         if (kind == PictureKind.Logo) LogoShelf.changed() else PictureShelf.changed()
     }
 }
+
+private fun target(
+    context: Context,
+    subject: Subject,
+    kind: PictureKind,
+    musicRoot: String,
+    type: String,
+): File {
+    val logos = LogoStore(context).load()
+    return when {
+        kind == PictureKind.Logo && logos.several ->
+            anotherLogoTarget(subject.paths, subject.name, musicRoot, logos.more, type)
+        kind == PictureKind.Logo -> logoTarget(subject.paths, subject.name, musicRoot, type)
+        subject.playlist != null -> playlistPictureTarget(subject.playlist, type)
+        else -> iconTarget(subject.paths, subject.name, musicRoot, type)
+    }
+}
+
+/** Whether choosing adds another picture of this [kind] rather than taking the place of one. */
+private fun several(
+    context: Context,
+    kind: PictureKind,
+) = kind == PictureKind.Logo && LogoStore(context).load().several
 
 private fun toast(
     context: Context,

@@ -55,7 +55,7 @@ private fun foldersAbove(
  * album and disc folders inside those, then folders called "Artist - Album".
  * A folder that only holds a song they guest on is none of these.
  */
-private fun logoFolders(
+internal fun logoFolders(
     paths: List<String>,
     artist: String,
     musicRoot: String,

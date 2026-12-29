@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.online.MORE_LOGOS
 import dev.nocturne.player.files.FileAccess
 import dev.nocturne.player.logos.LogoBacking
 import dev.nocturne.player.logos.LogoChoices
@@ -48,6 +49,7 @@ fun LogoPage(onBack: () -> Unit) {
             note,
         )
         if (choices.show) {
+            SeveralLogos(choices, save)
             SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
             SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
             BackingChoice(choices.backing) { save(choices.copy(backing = it)) }
@@ -82,6 +84,27 @@ private fun BackingChoice(
 private fun HiddenPictures() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     AllFilesRow("Not allowed, so Android hides picture files from Nocturne. Tap to allow it")
+}
+
+@Composable
+private fun SeveralLogos(
+    choices: LogoChoices,
+    save: (LogoChoices) -> Unit,
+) {
+    val note = Modifier.padding(SettingSide, 0.dp)
+    SettingSwitch("More than one logo for a band", choices.several) { save(choices.copy(several = it)) }
+    SettingNote("Choosing adds another. Step through them with Next logo, under the three dots.", note)
+    if (!choices.several) return
+    OutlinedTextField(
+        value = choices.more,
+        onValueChange = { save(choices.copy(more = it)) },
+        label = { Text("Names for the others") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(SettingSide, 4.dp),
+    )
+    SettingNote("{n} counts from 2: $MORE_LOGOS finds logo2.png, logo3.png beside logo.png.", note)
+    SettingSwitch("A different logo each time", choices.random) { save(choices.copy(random = it)) }
+    SettingNote("Another one is picked each time you leave the artist's page.", note)
 }
 
 @Composable

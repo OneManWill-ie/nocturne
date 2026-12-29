@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import dev.nocturne.library.online.libraryLogo
 import dev.nocturne.library.online.safeFileName
 import dev.nocturne.library.online.savedCopy
 import java.io.File
@@ -35,10 +34,7 @@ object LogoShelf {
         artist: String,
         paths: List<String>,
         musicRoot: String,
-    ): File? =
-        chosen(context, artist).takeIf(File::isFile)
-            ?: libraryLogo(paths, artist, musicRoot)
-            ?: fetched(context, artist).takeIf(File::isFile)
+    ): File? = LogoSet.current(context, artist, paths, musicRoot)
 
     /** Whether fetching is on and gave up on this one, or was told to leave it. */
     fun lookedInVain(

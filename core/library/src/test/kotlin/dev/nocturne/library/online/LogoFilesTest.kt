@@ -99,4 +99,55 @@ class LogoFilesTest {
         assertEquals("a_b_c_d_", safeFileName("a\\b/c:d?"))
         assertEquals("hidden", safeFileName("..hidden"))
     }
+
+    @Test
+    fun furtherLogosAreFoundInNumberOrderOncePerNumber() {
+        val lossless = file("flac/Muse/Origin/01.flac")
+        val lossy = file("opus/Muse/Origin/01.opus")
+        val songs = listOf(lossless.path, lossy.path)
+        file("flac/Muse/logo.png")
+        val tenth = file("flac/Muse/logo10.png")
+        val second = file("flac/Muse/Logo2.jpg")
+        file("opus/Muse/logo2.jpg")
+        file("flac/Muse/logo-wide.png")
+
+        assertEquals(listOf(second, tenth), moreLogos(songs, "Muse", root))
+    }
+
+    @Test
+    fun theSharedFolderNumbersAfterADot() {
+        val song = file("Various/01.flac")
+        val second = file("_logos/Blink 18.2.png")
+        file("_logos/Blink 182.png")
+
+        assertEquals(listOf(second), moreLogos(listOf(song.path), "Blink 18", root))
+    }
+
+    @Test
+    fun anotherLogoTakesTheLowestFreeNumberBesideTheFirst() {
+        val song = file("Muse/Origin/01.flac")
+        val songs = listOf(song.path)
+
+        fun next(pattern: String = MORE_LOGOS) = anotherLogoTarget(songs, "Muse", root, pattern, "png")
+
+        assertEquals(File(music.root, "Muse/logo.png"), next())
+        file("Muse/logo.png")
+        assertEquals(File(music.root, "Muse/logo2.png"), next())
+        file("Muse/logo2.png")
+        file("Muse/logo4.png")
+        assertEquals(File(music.root, "Muse/logo3.png"), next())
+        assertEquals(File(music.root, "Muse/band-2.png"), next("band-{n}"))
+        // A pattern with no number in it would write over itself.
+        assertEquals(File(music.root, "Muse/logo3.png"), next("spare"))
+    }
+
+    @Test
+    fun anotherLogoInTheSharedFolderGoesByTheArtist() {
+        val song = file("Various/01.flac")
+        file("_logos/Muse.png")
+
+        val target = anotherLogoTarget(listOf(song.path), "Muse", root, MORE_LOGOS, "jpg")
+
+        assertEquals(File(music.root, "_logos/Muse.2.jpg"), target)
+    }
 }

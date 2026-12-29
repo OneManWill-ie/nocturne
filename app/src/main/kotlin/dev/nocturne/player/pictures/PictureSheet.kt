@@ -6,18 +6,22 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +50,7 @@ import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.logos.LocalMusicRoot
 import dev.nocturne.player.logos.Logo
 import dev.nocturne.player.logos.LogoImage
+import dev.nocturne.player.logos.LogoSet
 import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoStore
 import dev.nocturne.player.logos.readPicture
@@ -105,7 +110,13 @@ private fun read(
     } ?: ByteArray(0)
 
 /** What there is of this picture now: what shows, and a squarer logo that could be used. */
-private class Found(val logo: Logo? = null, val removable: Boolean = false, val spare: File? = null)
+private class Found(
+    val logo: Logo? = null,
+    val spare: File? = null,
+    /** Every logo of an artist who has several, and which of them shows. */
+    val choices: List<Pair<File, Logo>> = emptyList(),
+    val showing: File? = null,
+)
 
 @Composable
 private fun rememberFound(request: PictureRequest): Found {
@@ -133,8 +144,42 @@ private fun look(
         }
     val artistsIcon = !logo && subject.playlist == null
     val spare = if (artistsIcon) spareIcon(subject.paths, subject.name, root) else null
-    val lighten = LogoStore(context).load().lighten
-    return Found(shown?.let { readPicture(it, lighten) }, shown != null, spare)
+    val choices = LogoStore(context).load()
+    val all = if (logo && choices.several) LogoSet.all(context, subject.name, subject.paths, root) else emptyList()
+    return Found(
+        logo = shown?.let { readPicture(it, choices.lighten) },
+        spare = spare,
+        choices = all.mapNotNull { file -> readPicture(file, choices.lighten)?.let { file to it } },
+        showing = shown,
+    )
+}
+
+/** The logos there are, the one showing outlined; tapping one shows it instead. */
+@Composable
+private fun Logos(
+    name: String,
+    found: Found,
+    onPick: (File) -> Unit,
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Side, vertical = Gap),
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        for ((file, logo) in found.choices) {
+            val chosen = file == found.showing
+            val outline = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            Box(
+                modifier =
+                    Modifier.size(TileWidth, TileHeight)
+                        .border(if (chosen) 2.dp else 1.dp, outline, RoundedCornerShape(IconCorner))
+                        .clickable { onPick(file) }
+                        .padding(Gap),
+                contentAlignment = Alignment.Center,
+            ) {
+                LogoImage(logo, name, Modifier.fillMaxSize(), Alignment.Center)
+            }
+        }
+    }
 }
 
 @Composable
@@ -146,6 +191,7 @@ private fun PictureSheet(
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var covers by remember(request) { mutableStateOf(false) }
     val found = rememberFound(request)
     val give: (ByteArray) -> Unit = { bytes ->
@@ -158,19 +204,23 @@ private fun PictureSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Gap)) {
             Current(request, found)
+            if (found.choices.size > 1) {
+                Logos(request.subject.name, found) { LogoSet.pick(context, request.subject.name, it) }
+            }
             HorizontalDivider(Modifier.padding(vertical = Gap))
             if (covers) {
                 Covers(request.covers) { path -> fromFile { coverData(Paths.get(path)) ?: ByteArray(0) } }
             } else {
-                Choice(Glyphs.Folder, "From a file", onPickFile)
+                val adding = found.choices.isNotEmpty()
+                Choice(Glyphs.Folder, if (adding) "Add one from a file" else "From a file", onPickFile)
                 if (request.kind == PictureKind.Icon && request.covers.isNotEmpty()) {
                     Choice(Glyphs.Album, "From these albums") { covers = true }
                 }
                 found.spare?.let { spare ->
                     Choice(Glyphs.Picture, "Use ${spare.name}") { fromFile { spare.readBytes() } }
                 }
-                if (found.removable) {
-                    Choice(Glyphs.Remove, "Remove it") {
+                if (found.showing != null) {
+                    Choice(Glyphs.Remove, if (found.choices.size > 1) "Remove the one showing" else "Remove it") {
                         pictures.remove(request.subject, request.kind)
                         onDismiss()
                     }
@@ -249,3 +299,5 @@ private val RowPadding = 14.dp
 private val IconSize = 112.dp
 private val IconCorner = 12.dp
 private val LogoHeight = 72.dp
+private val TileWidth = 132.dp
+private val TileHeight = 72.dp

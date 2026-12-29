@@ -2,6 +2,7 @@ package dev.nocturne.player.logos
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nocturne.library.online.MORE_LOGOS
 
 /** Whether band logos are shown, and where else they may come from. */
 data class LogoChoices(
@@ -19,6 +20,12 @@ data class LogoChoices(
     val save: Boolean = false,
     /** The user's own TheAudioDB key, if they have one; without it only Wikimedia is asked. */
     val audioDbKey: String = "",
+    /** An artist may have several, of which one shows. */
+    val several: Boolean = false,
+    /** What the ones after the first are called among the music, {n} counting from 2. */
+    val more: String = MORE_LOGOS,
+    /** Show another of them each time an artist's page is left. */
+    val random: Boolean = false,
 )
 
 class LogoStore(private val preferences: SharedPreferences) {
@@ -35,6 +42,9 @@ class LogoStore(private val preferences: SharedPreferences) {
             fetch = preferences.getBoolean(FETCH, usual.fetch),
             save = preferences.getBoolean(SAVE, usual.save),
             audioDbKey = preferences.getString(KEY, null) ?: usual.audioDbKey,
+            several = preferences.getBoolean(SEVERAL, usual.several),
+            more = preferences.getString(MORE, null) ?: usual.more,
+            random = preferences.getBoolean(RANDOM, usual.random),
         )
     }
 
@@ -56,6 +66,9 @@ class LogoStore(private val preferences: SharedPreferences) {
             .putBoolean(FETCH, choices.fetch)
             .putBoolean(SAVE, choices.save)
             .putString(KEY, choices.audioDbKey.trim())
+            .putBoolean(SEVERAL, choices.several)
+            .putString(MORE, choices.more)
+            .putBoolean(RANDOM, choices.random)
             .apply()
     }
 
@@ -69,5 +82,8 @@ class LogoStore(private val preferences: SharedPreferences) {
         const val FETCH = "fetch"
         const val SAVE = "save"
         const val KEY = "audiodb_key"
+        const val SEVERAL = "several"
+        const val MORE = "more_names"
+        const val RANDOM = "random"
     }
 }
