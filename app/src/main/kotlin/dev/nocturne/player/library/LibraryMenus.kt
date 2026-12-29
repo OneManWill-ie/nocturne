@@ -28,13 +28,17 @@ import dev.nocturne.player.DetailKind
 import dev.nocturne.player.artists.ArtistBackingPicker
 import dev.nocturne.player.artists.ArtistColourPicker
 import dev.nocturne.player.artists.ArtistLayoutStore
-import dev.nocturne.player.logos.LogoPicker
 import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoWithCounts
 import dev.nocturne.player.logos.rememberLogo
 import dev.nocturne.player.lyrics.SaveLyricsDialog
 import dev.nocturne.player.nowplaying.NowPlayingMenu
 import dev.nocturne.player.nowplaying.displayArtist
+import dev.nocturne.player.pictures.PictureHost
+import dev.nocturne.player.pictures.PictureKind
+import dev.nocturne.player.pictures.PictureRequest
+import dev.nocturne.player.pictures.artistSubject
+import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.playlists.AddToPlaylistDialog
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalAppearance
@@ -59,8 +63,8 @@ class GroupTarget(val kind: DetailKind, val group: TrackGroup)
 class Menus {
     var track by mutableStateOf<TrackTarget?>(null)
 
-    /** An artist whose logo the user is about to pick a picture for. */
-    var logoFor by mutableStateOf<String?>(null)
+    /** A logo or icon the user is about to choose. */
+    var picture by mutableStateOf<PictureRequest?>(null)
 
     /** An artist whose page the user is about to pick a colour for. */
     var colourFor by mutableStateOf<TrackGroup?>(null)
@@ -194,7 +198,7 @@ fun MenuHost(
     menus.playing?.let { NowPlayingMenu(it, menus, actions, state, onNavigate) }
     SaveLyricsDialog(menus)
     menus.group?.let { GroupMenu(it, menus, actions, state.musicRoot, onNavigate) }
-    LogoPicker(menus)
+    PictureHost(menus.picture, actions.pictures) { menus.picture = null }
     ArtistColourPicker(menus, state.musicRoot)
     ArtistBackingPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
@@ -291,6 +295,7 @@ private fun GroupMenu(
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = group.tracks },
         )
     val logo = if (isArtist) rememberLogo(group, musicRoot) else null
+    val subject = subjectOf(group, isArtist)
     // Nothing goes behind a logo that has the cover picture behind it.
     val plainPage = remember(context) { !ArtistLayoutStore(context).load().picture }
     val rows =
@@ -301,13 +306,18 @@ private fun GroupMenu(
                     onNavigate()
                 }
             },
-            MenuChoice(Glyphs.Picture, "Choose a logo image") { menus.logoFor = group.name }.takeIf { isArtist },
+            MenuChoice(Glyphs.Picture, "Choose a logo") {
+                menus.picture = PictureRequest(artistSubject(group), PictureKind.Logo)
+            }.takeIf { isArtist },
+            subject?.let {
+                MenuChoice(Glyphs.Badge, "Choose an icon") {
+                    val covers = group.tracks.distinctBy { it.album }.map { it.path }
+                    menus.picture = PictureRequest(it, PictureKind.Icon, covers)
+                }
+            },
             MenuChoice(Glyphs.Colour, "Choose a page colour") { menus.colourFor = group }.takeIf { isArtist },
             MenuChoice(Glyphs.LogoBackground, "Choose the logo background") { menus.backingFor = group.name }
                 .takeIf { logo != null && plainPage },
-            MenuChoice(Glyphs.Remove, "Remove logo") {
-                LogoShelf.remove(context, group.name, group.tracks.map { it.path }, musicRoot)
-            }.takeIf { isArtist && LogoShelf.removable(context, group.name) },
             MenuChoice(Glyphs.Search, "Look for a logo again") { LogoShelf.lookAgain(context, group.name) }
                 .takeIf { isArtist && logo == null && LogoShelf.lookedInVain(context, group.name) },
         )
@@ -318,7 +328,7 @@ private fun GroupMenu(
                 LogoWithCounts(logo, group.name, group.detail, centred = true)
             }
         } else {
-            SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail)
+            SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail, subject)
         }
     }
     MenuSheet({ menus.group = null }, header, buttons, rows)

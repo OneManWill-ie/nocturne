@@ -98,7 +98,7 @@ private fun isComplaint(body: ByteArray): Boolean =
     body.firstOrNull() == '{'.code.toByte() && Json.parse(body.decodeToString())["error"].exists
 
 /** png, jpg or webp by how the file starts; null for anything else. */
-internal fun imageType(bytes: ByteArray): String? {
+fun imageType(bytes: ByteArray): String? {
     val start = bytes.take(SIGNATURE).joinToString("") { "%02x".format(it) }
     return when {
         start.startsWith("89504e47") -> "png"

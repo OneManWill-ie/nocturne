@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.online.dropPlaylistPicture
+import dev.nocturne.library.online.movePlaylistPicture
 import dev.nocturne.library.playlist.M3u
 import dev.nocturne.library.playlist.PlaylistChange
 import dev.nocturne.library.playlist.PlaylistEdit
@@ -16,11 +18,13 @@ import dev.nocturne.library.playlist.PlaylistLine
 import dev.nocturne.library.playlist.changed
 import dev.nocturne.library.playlist.loadPlaylists
 import dev.nocturne.player.files.WriteGate
+import dev.nocturne.player.pictures.PictureShelf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -143,13 +147,17 @@ class PlaylistShelf(
     ) {
         allowed {
             save(
-                work = { PlaylistEditor.rename(Paths.get(playlist.key), name) },
+                work = {
+                    PlaylistEditor.rename(Paths.get(playlist.key), name)
+                        ?.also { movePlaylistPicture(File(playlist.key), it.toFile()) }
+                },
                 failed = "Couldn't rename it. There may already be a playlist of that name.",
                 onSaved = { file ->
                     val key = file.toString()
                     val shown = file.fileName.toString().substringBeforeLast('.')
                     playlists = playlists?.map { if (it.key == playlist.key) it.copy(key = key, name = shown) else it }
                     if (favoritesKey == playlist.key) favoritesKey = key
+                    PictureShelf.renamed(context, File(playlist.key), File(key))
                     onRenamed(key)
                 },
             )
@@ -162,7 +170,10 @@ class PlaylistShelf(
     ) {
         allowed {
             save(
-                work = { if (PlaylistEditor.delete(Paths.get(playlist.key))) playlist else null },
+                work = {
+                    playlist.takeIf { PlaylistEditor.delete(Paths.get(playlist.key)) }
+                        ?.also { dropPlaylistPicture(File(playlist.key)) }
+                },
                 failed = "Couldn't delete it.",
                 onSaved = {
                     playlists = playlists?.filterNot { it.key == playlist.key }

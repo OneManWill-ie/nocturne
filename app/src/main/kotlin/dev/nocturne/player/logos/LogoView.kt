@@ -6,8 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +26,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.player.asked
-import dev.nocturne.player.library.Menus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,7 +45,7 @@ class Logo(val image: ImageBitmap, val whiten: Boolean, val ink: Ink?) {
 }
 
 /** Logos already drawn, so a list doesn't read them again as it scrolls. */
-private object LogoCache {
+internal object LogoCache {
     private class Kept(val logo: Logo?)
 
     private val kept =
@@ -179,10 +174,18 @@ private fun load(
     choices: LogoChoices,
 ): Logo? {
     val file = LogoShelf.find(context, artist.name, artist.tracks.map { it.path }, musicRoot)
-    val bitmap = file?.let(::decoded) ?: return null
+    return file?.let { readPicture(it, choices.lighten) }
+}
+
+/** The picture in [file] ready to draw, or null if it can't be read. */
+internal fun readPicture(
+    file: File,
+    lighten: Boolean,
+): Logo? {
+    val bitmap = decoded(file) ?: return null
     // Judged before the clear border goes, which is part of what says it is a drawing on nothing.
     val pixels = samples(bitmap)
-    return Logo(trimmed(bitmap).asImageBitmap(), choices.lighten && darkOnClear(pixels), inkOf(pixels))
+    return Logo(trimmed(bitmap).asImageBitmap(), lighten && darkOnClear(pixels), inkOf(pixels))
 }
 
 /** No larger than a screen is wide. */
@@ -210,23 +213,6 @@ private fun samples(bitmap: Bitmap): IntArray =
         val y = (it / SAMPLES) * bitmap.height / SAMPLES
         bitmap.getPixel(x, y)
     }
-
-/** Fetches the chosen picture whenever a menu asks for one. */
-@Composable
-fun LogoPicker(menus: Menus) {
-    val context = LocalContext.current
-    var artist by rememberSaveable { mutableStateOf("") }
-    val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) LogoShelf.choose(context, artist, uri)
-        }
-    val asked = menus.logoFor ?: return
-    LaunchedEffect(asked) {
-        artist = asked
-        picker.launch("image/*")
-        menus.logoFor = null
-    }
-}
 
 private const val LOGO_PATIENCE_MS = 2_000L
 private const val WIDEST = 1000

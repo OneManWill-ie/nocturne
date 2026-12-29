@@ -1,0 +1,45 @@
+package dev.nocturne.player.settings
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.nocturne.player.pictures.PictureChoices
+import dev.nocturne.player.pictures.PictureStore
+import dev.nocturne.player.ui.SectionTitle
+
+/** Icons of artists and playlists, and where a chosen picture is saved. */
+@Composable
+fun PictureSettings() {
+    val context = LocalContext.current
+    val store = remember(context) { PictureStore(context) }
+    var choices by remember { mutableStateOf(store.load()) }
+    val save = { next: PictureChoices ->
+        choices = next
+        store.save(next)
+    }
+    val note = Modifier.padding(SettingSide, 0.dp)
+    SectionTitle("Saving")
+    SettingSwitch("Save artists' pictures in their folders", choices.artistsBeside) {
+        save(choices.copy(artistsBeside = it))
+    }
+    SettingNote("As icon.png or logo.png, so they travel with a sync. Off, only Nocturne has them.", note)
+    SettingSwitch("Save playlists' pictures beside them", choices.playlistsBeside) {
+        save(choices.copy(playlistsBeside = it))
+    }
+    SettingNote("Named as the playlist file is. Off, only Nocturne has them.", note)
+    SettingSwitch("Ask before replacing a picture file", choices.askToReplace) {
+        save(choices.copy(askToReplace = it))
+    }
+    SettingNote("Off, the file is left alone and the new picture is kept in Nocturne.", note)
+    SectionTitle("Icons")
+    SettingSwitch("Use an artist's icon at the top of their page", choices.onArtistPage) {
+        save(choices.copy(onArtistPage = it))
+    }
+    SettingNote("Hold an artist or playlist to choose an icon.", note)
+}

@@ -78,8 +78,7 @@ fun NocturneApp(
     val navigator = rememberNavigator()
     ShowPageOnRequest(opening, navigator, playerSheet, queueSheet)
     val context = LocalContext.current.applicationContext
-    val menus = remember { Menus() }
-    val selection = remember { Selection() }
+    val (menus, selection) = remember { Menus() to Selection() }
     val shelf = library.playlists
     val marked = rememberMarkedLibrary(shelf, tracks)
     val byId = remember(marked.tracks) { marked.tracks.associateBy { it.id.toString() } }
@@ -95,6 +94,7 @@ fun NocturneApp(
                 library.track,
                 navigator,
                 shelf,
+                library.pictures,
                 announce,
             ) { playerSheet.show(true) }
         }

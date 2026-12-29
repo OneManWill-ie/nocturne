@@ -30,6 +30,9 @@ import dev.nocturne.player.logos.LogoRow
 import dev.nocturne.player.logos.rememberListLogo
 import dev.nocturne.player.nowplaying.displayArtist
 import dev.nocturne.player.nowplaying.formatTime
+import dev.nocturne.player.pictures.GroupArt
+import dev.nocturne.player.pictures.Subject
+import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.picked
 import dev.nocturne.player.ui.rowTaps
@@ -47,6 +50,8 @@ private fun MediaRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     selected: Boolean = false,
+    /** Whose icon goes in place of the cover, where they have one. */
+    subject: Subject? = null,
     /** The title is a song's, so carries its marks. */
     song: Boolean = false,
     trailing: @Composable () -> Unit = {},
@@ -63,7 +68,7 @@ private fun MediaRow(
         horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         Box(Modifier.size(Thumbnail), contentAlignment = Alignment.Center) {
-            AlbumArt(path = artPath, sizePx = thumbnailPx, corner = corner, modifier = Modifier.size(Thumbnail))
+            GroupArt(subject, artPath, thumbnailPx, corner, Modifier.size(Thumbnail))
             if (selected) PickedMark(Modifier.size(Thumbnail), corner)
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -190,6 +195,7 @@ fun GroupRow(
     } else {
         MediaRow(
             artPath = group.tracks.firstOrNull()?.path,
+            subject = subjectOf(group, round),
             corner = if (round) Thumbnail / 2 else RowCorner,
             title = group.name,
             subtitle = subtitle,

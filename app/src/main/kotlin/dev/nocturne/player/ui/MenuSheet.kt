@@ -30,9 +30,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.library.MenuChoice
 import dev.nocturne.player.library.MenuSection
+import dev.nocturne.player.pictures.GroupArt
+import dev.nocturne.player.pictures.Subject
 import kotlinx.coroutines.launch
 
 /**
@@ -136,6 +137,8 @@ fun SheetHeader(
     artPath: String?,
     title: String,
     detail: String,
+    /** Whose icon goes in place of the cover, where they have one. */
+    subject: Subject? = null,
     /** Kept last, so that a block written after the call is this one. */
     extra: @Composable () -> Unit = {},
 ) {
@@ -144,8 +147,9 @@ fun SheetHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HeaderSide),
     ) {
-        AlbumArt(
-            path = artPath,
+        GroupArt(
+            subject = subject,
+            artPath = artPath,
             sizePx = with(LocalDensity.current) { HeaderArt.roundToPx() },
             corner = HeaderCorner,
             modifier = Modifier.size(HeaderArt),

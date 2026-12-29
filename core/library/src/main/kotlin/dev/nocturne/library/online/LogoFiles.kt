@@ -6,7 +6,7 @@ import java.io.File
 const val LOGO_FOLDER = "_logos"
 
 private val logoNames = listOf("logo", "clearlogo")
-private val imageTypes = listOf("png", "webp", "jpg", "jpeg")
+internal val imageTypes = listOf("png", "webp", "jpg", "jpeg")
 
 private const val ALBUM_MARK = " - "
 

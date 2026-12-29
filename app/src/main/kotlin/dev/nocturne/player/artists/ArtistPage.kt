@@ -53,7 +53,6 @@ import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.LocalCovered
-import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.art.LocalPageCover
 import dev.nocturne.player.art.PageCover
 import dev.nocturne.player.art.ShadeGoneAt
@@ -76,6 +75,9 @@ import dev.nocturne.player.logos.glowing
 import dev.nocturne.player.logos.needsGlow
 import dev.nocturne.player.logos.rememberGlow
 import dev.nocturne.player.logos.washBehind
+import dev.nocturne.player.pictures.GroupArt
+import dev.nocturne.player.pictures.PictureStore
+import dev.nocturne.player.pictures.artistSubject
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.DarkStatusIcons
 import dev.nocturne.player.ui.Glyphs
@@ -259,12 +261,10 @@ private fun Banner(
                 .aspectRatio(if (isWide()) WIDE_BANNER_SHAPE else BANNER_SHAPE)
                 .combinedClickable(onClick = {}, onLongClick = onHold),
     ) {
-        AlbumArt(
-            path = picture,
-            sizePx = BANNER_PX,
-            corner = 0.dp,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val context = LocalContext.current
+        val wanted = remember(context) { PictureStore(context).load().onArtistPage }
+        val subject = remember(artist.key, wanted) { artistSubject(artist).takeIf { wanted } }
+        GroupArt(subject, picture, BANNER_PX, 0.dp, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Scrim))))
         Column(Modifier.align(Alignment.BottomStart).padding(Side)) {
             ArtistTitle(logo, artist.name, LogoHeight) {

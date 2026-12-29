@@ -1,7 +1,6 @@
 package dev.nocturne.player.logos
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -9,7 +8,6 @@ import dev.nocturne.library.online.libraryLogo
 import dev.nocturne.library.online.safeFileName
 import dev.nocturne.library.online.savedCopy
 import java.io.File
-import java.io.IOException
 
 /** Where band logos are kept: the one picked by hand, then one among the music, then one fetched. */
 object LogoShelf {
@@ -21,7 +19,8 @@ object LogoShelf {
         version++
     }
 
-    private fun chosen(
+    /** Nocturne's own copy of one chosen by hand. */
+    fun chosen(
         context: Context,
         artist: String,
     ) = File(context.filesDir, "logos/chosen/${safeFileName(artist.lowercase())}")
@@ -41,12 +40,6 @@ object LogoShelf {
             ?: libraryLogo(paths, artist, musicRoot)
             ?: fetched(context, artist).takeIf(File::isFile)
 
-    /** Whether there is one here that Nocturne can take away again. */
-    fun removable(
-        context: Context,
-        artist: String,
-    ) = chosen(context, artist).isFile || fetched(context, artist).isFile
-
     /** Whether fetching is on and gave up on this one, or was told to leave it. */
     fun lookedInVain(
         context: Context,
@@ -57,25 +50,6 @@ object LogoShelf {
         context: Context,
         artist: String,
     ) {
-        LogoMisses(context).forget(artist)
-        changed()
-    }
-
-    /** Takes a copy of the picture at [from] as [artist]'s logo. */
-    fun choose(
-        context: Context,
-        artist: String,
-        from: Uri,
-    ) {
-        val target = chosen(context, artist)
-        target.parentFile?.mkdirs()
-        try {
-            context.contentResolver.openInputStream(from)?.use { input ->
-                target.outputStream().use(input::copyTo)
-            }
-        } catch (ignored: IOException) {
-            target.delete()
-        }
         LogoMisses(context).forget(artist)
         changed()
     }

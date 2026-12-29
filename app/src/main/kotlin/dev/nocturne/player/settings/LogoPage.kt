@@ -36,18 +36,20 @@ fun LogoPage(onBack: () -> Unit) {
         store.save(next)
     }
     val note = Modifier.padding(SettingSide, 0.dp)
-    SettingsColumn("Band logos", onBack) {
+    SettingsColumn("Artist and playlist pictures", onBack) {
+        PictureSettings()
+        SettingSwitch("Draw black logos and icons in white", choices.lighten) { save(choices.copy(lighten = it)) }
+        SectionTitle("Band logos")
+        HiddenPictures()
         SettingSwitch("Show logos in place of artists' names", choices.show) { save(choices.copy(show = it)) }
         SettingNote(
             "On an artist's page and in their hold menu. Put logo.png or clearlogo.png in the artist's " +
-                "folder, or hold the artist and choose a logo image.",
+                "folder, or hold the artist and choose a logo.",
             note,
         )
         if (choices.show) {
-            HiddenPictures()
             SettingSwitch("Logos in the lists of artists", choices.inList) { save(choices.copy(inList = it)) }
             SettingNote("A logo stands in for the picture and name. Artists without one keep both.", note)
-            SettingSwitch("Draw black logos in white", choices.lighten) { save(choices.copy(lighten = it)) }
             BackingChoice(choices.backing) { save(choices.copy(backing = it)) }
             SettingSwitch("Narrow logos up beside the back arrow", choices.raise) { save(choices.copy(raise = it)) }
             SettingNote("On the same page, for a logo that wouldn't run into the arrow there.", note)
@@ -79,7 +81,7 @@ private fun BackingChoice(
 @Composable
 private fun HiddenPictures() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    AllFilesRow("Not allowed, so Android hides logo.png files from Nocturne. Tap to allow it")
+    AllFilesRow("Not allowed, so Android hides picture files from Nocturne. Tap to allow it")
 }
 
 @Composable

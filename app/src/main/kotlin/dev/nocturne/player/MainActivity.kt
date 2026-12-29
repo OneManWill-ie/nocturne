@@ -38,8 +38,11 @@ import dev.nocturne.player.library.LibraryScan
 import dev.nocturne.player.library.RatingSaver
 import dev.nocturne.player.library.TrackActions
 import dev.nocturne.player.library.setInFavorites
+import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.nowplaying.NowPlaying
 import dev.nocturne.player.nowplaying.shownArtistMark
+import dev.nocturne.player.pictures.PictureAssigner
+import dev.nocturne.player.pictures.PictureShelf
 import dev.nocturne.player.playlists.PlaylistShelf
 import dev.nocturne.player.ui.NocturneTheme
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private val keeper: LibraryKeeper = LibraryKeeper(this, ::onFolderChanged)
     private val writeGate = WriteGate(this)
     private val shelf = PlaylistShelf(this, writeGate) { keeper.musicDir.toPath() }
+    private val pictures = PictureAssigner(this, writeGate) { keeper.musicDir.path }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -99,10 +103,12 @@ class MainActivity : ComponentActivity() {
                                 chooseFolder = keeper::chooseFolder,
                                 track = TrackActions(::setFavorite, ::rate),
                                 playlists = shelf,
+                                pictures = pictures,
                                 musicRoot = keeper.musicDir.path,
                             ),
                     )
                     writeGate.Prompt()
+                    pictures.Prompt()
                     AllFilesPrompt(hasLibrary = tracks.isNotEmpty() || keeper.status != null)
                 }
             }
@@ -132,6 +138,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // The files may have been edited while we were away.
         if (shelf.playlists != null) shelf.reload()
+        LogoShelf.changed()
+        PictureShelf.changed()
     }
 
     override fun onDestroy() {

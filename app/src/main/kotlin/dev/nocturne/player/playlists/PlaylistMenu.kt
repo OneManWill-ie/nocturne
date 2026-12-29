@@ -15,10 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.library.online.playlistPicture
 import dev.nocturne.library.playlist.PathStyle
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.ui.Glyphs
+import java.io.File
 
 private enum class Asking { Nothing, Menu, Name, Delete }
 
@@ -76,7 +78,10 @@ private fun DeleteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete ${playlist.name}?") },
-        text = { Text("$file is removed from your phone for good. The songs in it stay.") },
+        text = {
+            val picture = playlistPicture(File(playlist.key))?.let { " Its picture goes with it." }.orEmpty()
+            Text("$file is removed from your phone for good. The songs in it stay.$picture")
+        },
         confirmButton = {
             TextButton(onClick = {
                 onDelete()

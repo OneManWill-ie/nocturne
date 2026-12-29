@@ -50,7 +50,8 @@ import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.count
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.playlist.PlaylistChange
-import dev.nocturne.player.art.AlbumArt
+import dev.nocturne.player.pictures.GroupArt
+import dev.nocturne.player.pictures.playlistSubject
 import dev.nocturne.player.settings.SettingNote
 import dev.nocturne.player.ui.EmptyRow
 import dev.nocturne.player.ui.Glyphs
@@ -208,8 +209,9 @@ private fun TickRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PanelSide),
     ) {
-        AlbumArt(
-            path = playlist.tracks.firstOrNull()?.path,
+        GroupArt(
+            subject = playlistSubject(playlist),
+            artPath = playlist.tracks.firstOrNull()?.path,
             sizePx = with(LocalDensity.current) { Art.roundToPx() },
             corner = ArtCorner,
             modifier = Modifier.size(Art),

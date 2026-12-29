@@ -15,6 +15,7 @@ import dev.nocturne.playback.playNext
 import dev.nocturne.player.Destination
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.Navigator
+import dev.nocturne.player.pictures.PictureAssigner
 import dev.nocturne.player.playlists.PlaylistShelf
 import dev.nocturne.player.queue.QueueUndo
 import dev.nocturne.player.queue.playAll
@@ -43,6 +44,7 @@ class LibraryActions(
     val track: TrackActions,
     val navigator: Navigator,
     val playlists: PlaylistShelf,
+    val pictures: PictureAssigner,
     /** Says what has happened, where nothing on screen would show it. */
     private val announce: (String) -> Unit,
     /** Brings Now Playing up. */
@@ -117,6 +119,7 @@ class AppLibrary(
     val chooseFolder: () -> Unit,
     val track: TrackActions,
     val playlists: PlaylistShelf,
+    val pictures: PictureAssigner,
     val musicRoot: String,
 )
 

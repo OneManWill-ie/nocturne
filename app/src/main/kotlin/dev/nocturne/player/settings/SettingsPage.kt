@@ -164,7 +164,7 @@ private fun LayoutSettings(actions: LibraryActions) {
     Setting("Artist page", "Albums, songs, and how many covers in a row") {
         actions.navigator.open(DetailKind.ArtistLayout, "")
     }
-    Setting("Band logos", "A logo in place of an artist's name, where there is one") {
+    Setting("Artist and playlist pictures", "Band logos, icons, and where they are saved") {
         actions.navigator.open(DetailKind.Logos, "")
     }
     Setting("Widgets", "How the home-screen cover widget looks") {

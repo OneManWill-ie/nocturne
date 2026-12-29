@@ -22,6 +22,7 @@ internal val SettingsFiles =
         "lyrics",
         "marks",
         "now_buttons",
+        "pictures",
         "playback",
         "replaygain",
         "sleep",

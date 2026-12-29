@@ -7,13 +7,12 @@ import dev.nocturne.library.online.HttpWeb
 import dev.nocturne.library.online.LogoLookup
 import dev.nocturne.library.online.libraryLogo
 import dev.nocturne.library.online.logoTarget
+import dev.nocturne.library.online.putPicture
 import dev.nocturne.library.online.taggedArtistId
 import dev.nocturne.playback.lastfm.SongTagReader
 import dev.nocturne.player.files.FileAccess
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.File
-import java.io.IOException
 
 // One at a time: a page and the menu over it want the same logo.
 private val fetching = Mutex()
@@ -32,7 +31,7 @@ suspend fun fetchLogo(
             val albums = artist.tracks.mapNotNull { it.album }.distinct()
             val id = taggedArtistId(artist.name, tags)
             when (val found = LogoLookup(HttpWeb).find(artist.name, id, albums, choices.audioDbKey)) {
-                is FoundLogo.Image -> write(kept, found.bytes)
+                is FoundLogo.Image -> putPicture(kept, found.bytes)
                 FoundLogo.None -> misses.miss(artist.name)
                 FoundLogo.Unreachable -> Unit
             }
@@ -55,22 +54,7 @@ fun keepWithMusic(
     if (libraryLogo(paths, artist.name, musicRoot) != null) return
     val bytes = fetched.readBytes()
     val type = if (bytes.firstOrNull() == PNG_START) "png" else "jpg"
-    write(logoTarget(paths, artist.name, musicRoot, type), bytes)
-}
-
-private fun write(
-    file: File,
-    bytes: ByteArray,
-) {
-    try {
-        file.parentFile?.mkdirs()
-        // Written aside first, so a half-written picture is never found.
-        val part = File(file.parentFile, "${file.name}.part")
-        part.writeBytes(bytes)
-        if (!part.renameTo(file)) part.delete()
-    } catch (ignored: IOException) {
-        // A folder that can't be written to just keeps what it had.
-    }
+    putPicture(logoTarget(paths, artist.name, musicRoot, type), bytes)
 }
 
 private const val PNG_START = 0x89.toByte()
