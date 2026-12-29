@@ -23,6 +23,39 @@ object LyricsTagWriter {
             }
     }
 
+    /**
+     * True if [text] is now what [name] holds, in place of whatever it held.
+     * False, with the file untouched, if it couldn't be written safely.
+     */
+    fun replace(
+        file: Path,
+        name: String,
+        text: String,
+    ): Boolean {
+        val words = text.trim()
+        // Never over a tag that is something else, such as the title.
+        val ours = lyrics(file, name)?.isNotEmpty() == true || !holds(file, name)
+        return words.isNotEmpty() && ours &&
+            SafeRewrite.apply(file, TagEdit.Lyrics(name, words)) { old, new ->
+                unchangedBut(name, old, new) && words in LyricsExtractor.extract(new, setOf(name))
+            }
+    }
+
+    /**
+     * True if the lyrics under [name] were removed, whatever they said. Not
+     * done if [keeping], lyrics written under another name, would go with them.
+     */
+    fun clear(
+        file: Path,
+        name: String,
+        keeping: String? = null,
+    ): Boolean =
+        lyrics(file, name)?.isNotEmpty() == true &&
+            SafeRewrite.apply(file, TagEdit.Lyrics(name, null)) { old, new ->
+                unchangedBut(name, old, new) &&
+                    (keeping == null || keeping in LyricsExtractor.extract(new))
+            }
+
     /** True if the tag [name] held exactly [text] and was removed. */
     fun remove(
         file: Path,

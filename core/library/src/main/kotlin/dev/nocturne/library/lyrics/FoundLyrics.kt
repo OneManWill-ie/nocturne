@@ -29,17 +29,14 @@ class KeptLyrics(private val folder: File) {
 
 private fun extension(wordByWord: Boolean): String = if (wordByWord) "elrc" else "lrc"
 
-/**
- * Puts looked-up lyrics for [track] into [kept]. Null when the song has lyrics
- * already, or nothing could be written.
- */
-fun keepFoundLyrics(
+/** Puts [text] in [kept] as [track]'s looked-up lyrics, in place of any there. */
+fun replaceKeptLyrics(
     track: Path,
     text: String,
     wordByWord: Boolean,
     kept: KeptLyrics,
 ): Path? {
-    if (readLyrics(track, LyricPreference.MostDetailed, kept) != null) return null
+    for (old in kept.files(track)) runCatching { Files.deleteIfExists(old) }
     return writeNew(kept.file(track, wordByWord), text)
 }
 

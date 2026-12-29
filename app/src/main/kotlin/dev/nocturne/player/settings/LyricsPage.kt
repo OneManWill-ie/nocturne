@@ -43,6 +43,7 @@ fun LyricsPage(onBack: () -> Unit) {
         TextButton(onClick = { store.save(settings.copy(lineDelayMs = 0, wordDelayMs = 0)) }) {
             Text("Reset timing")
         }
+        NudgeChoices(settings.nudgeMs) { store.save(settings.copy(nudgeMs = it)) }
         ElrcAccess()
         FindingChoices(settings, store::save)
     }
@@ -65,6 +66,24 @@ private fun FindingChoices(
     }
     SavingChoices(settings, save)
 }
+
+/** For the buttons under lyrics that can still be saved, which change the lyrics themselves. */
+@Composable
+private fun NudgeChoices(
+    stepMs: Int,
+    onPick: (Int) -> Unit,
+) {
+    SectionTitle("A tap of Sooner or Later moves the lyrics by")
+    SettingNote(
+        "The buttons are under lyrics that have been searched for, or after \"Adjust lyric timing\" " +
+            "in the player's menu. Holding one moves a whole second.",
+        Modifier.padding(horizontal = SettingSide),
+    )
+    PageChoices(NUDGE_STEPS, stepMs, { "$it ms" }, onSelect = onPick)
+}
+
+@Suppress("MagicNumber") // the choices themselves
+private val NUDGE_STEPS = listOf(10, 50, 100, 250, 500)
 
 private fun preferenceLabel(preference: LyricPreference): String =
     when (preference) {

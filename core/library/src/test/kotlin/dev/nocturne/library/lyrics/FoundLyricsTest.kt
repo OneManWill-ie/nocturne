@@ -26,7 +26,7 @@ class FoundLyricsTest {
     @Test
     fun whatIsFoundIsKeptInsideTheApp() {
         val track = song()
-        keepFoundLyrics(track, "[00:01.00]<00:01.00>la", wordByWord = true, kept())
+        replaceKeptLyrics(track, "[00:01.00]<00:01.00>la", wordByWord = true, kept())
         assertEquals(emptyList<Path>(), lyricFiles(track))
         assertEquals(listOf("la"), shown(track, kept()))
         assertEquals(kept().file(track, wordByWord = true), unsavedLyrics(track, kept()))
@@ -44,7 +44,6 @@ class FoundLyricsTest {
     fun nothingIsEverReplaced() {
         val track = song()
         val own = track.resolveSibling("song.lrc").toFile().apply { writeText("mine") }
-        assertNull(keepFoundLyrics(track, "theirs", wordByWord = false, kept()))
         assertNull(writeLyricFile(track, "theirs", wordByWord = false))
         assertEquals("mine", own.readText())
     }
@@ -52,7 +51,7 @@ class FoundLyricsTest {
     @Test
     fun aFileOfTheUsersOwnOutranksOneKept() {
         val track = song()
-        keepFoundLyrics(track, "[00:01.00]<00:01.00>found", wordByWord = true, kept())
+        replaceKeptLyrics(track, "[00:01.00]<00:01.00>found", wordByWord = true, kept())
         track.resolveSibling("song.lrc").toFile().writeText("mine")
         assertEquals(listOf("mine"), shown(track, kept()))
         assertNull(unsavedLyrics(track, kept()))

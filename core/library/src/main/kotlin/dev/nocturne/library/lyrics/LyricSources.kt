@@ -2,8 +2,6 @@
 
 package dev.nocturne.library.lyrics
 
-import dev.nocturne.library.tags.FileTagSource
-import dev.nocturne.library.tags.LyricsExtractor
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -38,17 +36,43 @@ fun lyricFiles(track: Path): List<Path> {
     return listOf("elrc", "lrc").map { track.resolveSibling("$name.$it") }.filter(Files::exists)
 }
 
+/** Lyrics that can be read, with where they are and what is written there. */
+private class Read(val held: HeldLyrics, val lyrics: Lyrics)
+
+/** Of two files the more detailed counts, the .elrc on a tie. */
+private fun bestFile(files: List<Path>): Read? =
+    files.mapNotNull { file ->
+        val text = textOf(file) ?: return@mapNotNull null
+        parseLyrics(text)?.let { Read(HeldLyrics(LyricPlace.InFile(file), text), it) }
+    }.maxWithOrNull { one, other -> byDetail.compare(one.lyrics, other.lyrics) }
+
+private fun bestTag(track: Path): Read? =
+    taggedLyrics(track).mapNotNull { tag ->
+        parseLyrics(tag.text)?.let { Read(HeldLyrics(LyricPlace.InTag(tag.name), tag.text), it) }
+    }.maxWithOrNull { one, other -> byDetail.compare(one.lyrics, other.lyrics) }
+
+private fun own(
+    track: Path,
+    preference: LyricPreference,
+): Read? {
+    val tag = bestTag(track)
+    val file = bestFile(lyricFiles(track))
+    val chosen = chooseLyrics(tag?.lyrics, file?.lyrics, preference) ?: return null
+    return if (file?.lyrics === chosen) file else tag
+}
+
+/** The song's own lyrics that would be shown, as written and where. */
+fun shownLyrics(
+    track: Path,
+    preference: LyricPreference,
+): HeldLyrics? = own(track, preference)?.held
+
 /** Looked-up lyrics in [kept] count only for a song with none of its own. */
 fun readLyrics(
     track: Path,
     preference: LyricPreference,
     kept: KeptLyrics? = null,
-): Lyrics? {
-    // Of two files the more detailed counts, the .elrc on a tie.
-    fun best(files: List<Path>) = files.mapNotNull(::readFile).maxWithOrNull(byDetail)
-    return chooseLyrics(readEmbedded(track), best(lyricFiles(track)), preference)
-        ?: kept?.let { best(it.files(track)) }
-}
+): Lyrics? = own(track, preference)?.lyrics ?: kept?.let { bestFile(it.files(track))?.lyrics }
 
 /**
  * Every line of every version of [track]'s lyrics, each said once: searching
@@ -59,26 +83,18 @@ fun allLyricLines(
     kept: KeptLyrics? = null,
 ): List<String> {
     val files = lyricFiles(track) + kept?.files(track).orEmpty()
-    val versions = files.mapNotNull(::readFile) + listOfNotNull(readEmbedded(track))
+    val embedded = bestTag(track)?.lyrics
+    val versions = files.mapNotNull { textOf(it)?.let(::parseLyrics) } + listOfNotNull(embedded)
     return versions.flatMap { lyrics -> lyrics.lines.map { it.text } }.filter { it.isNotBlank() }.distinct()
 }
 
-private fun readFile(path: Path): Lyrics? =
+/** A lyric file's text, whatever it is encoded in; null when it can't be read. */
+fun textOf(file: Path): String? =
     try {
-        parseLyrics(decode(Files.readAllBytes(path)))
+        decode(Files.readAllBytes(file))
     } catch (_: IOException) {
         null
     } catch (_: SecurityException) {
-        null
-    }
-
-private fun readEmbedded(track: Path): Lyrics? =
-    try {
-        FileTagSource(track).use(LyricsExtractor::extract).mapNotNull(::parseLyrics).maxWithOrNull(byDetail)
-    } catch (_: IOException) {
-        null
-    } catch (_: RuntimeException) {
-        // A damaged tag only means this file has no readable lyrics.
         null
     }
 

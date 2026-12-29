@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.nocturne.library.lyrics.USUAL_SWEARS
 import dev.nocturne.player.lyrics.LyricSaveAs
 import dev.nocturne.player.lyrics.LyricSettings
 import dev.nocturne.player.lyrics.LyricTagNames
@@ -23,8 +25,9 @@ internal fun SavingChoices(
     SectionTitle("Saving what is found")
     SettingNote(
         "Found lyrics are kept inside Nocturne until saved: with the save button beside the menu " +
-            "while they are on screen, or from that menu. Saving needs \"All files access\", " +
-            "and never replaces lyrics a song already has.",
+            "while they are on screen, or from that menu. Saving needs \"All files access\". " +
+            "Lyrics a song already has are only written over by saving a search or a change of " +
+            "timing, and you are asked first.",
         note,
     )
     PageChoices(LyricSaveAs.entries, settings.saveAs, ::saveAsLabel) { save(settings.copy(saveAs = it)) }
@@ -35,6 +38,36 @@ internal fun SavingChoices(
         save(settings.copy(saveButton = it))
     }
     if (settings.saveAs != LyricSaveAs.File) TagNames(settings.tagNames) { save(settings.copy(tagNames = it)) }
+    CensoredWords(settings, save)
+}
+
+@Composable
+private fun CensoredWords(
+    settings: LyricSettings,
+    save: (LyricSettings) -> Unit,
+) {
+    val note = Modifier.padding(SettingSide, 4.dp)
+    SectionTitle("Censored words")
+    SettingSwitch("Put them back when saving (f*** and the like)", settings.restoreWords) {
+        save(settings.copy(restoreWords = it))
+    }
+    if (!settings.restoreWords) return
+    SettingNote(
+        "What will change is listed before anything is written, and lyrics with such words are " +
+            "never saved by themselves. A word is matched by the letters still showing and its length; " +
+            "where several fit, the first in this list wins.",
+        note,
+    )
+    OutlinedTextField(
+        value = settings.swears ?: USUAL_SWEARS.joinToString(", "),
+        onValueChange = { save(settings.copy(swears = it)) },
+        label = { Text("Words, likeliest first") },
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().padding(SettingSide, 4.dp),
+    )
+    if (settings.swears != null) {
+        TextButton(onClick = { save(settings.copy(swears = null)) }) { Text("Use the usual list") }
+    }
 }
 
 @Composable

@@ -27,41 +27,55 @@ sealed interface LyricsAnswer {
  */
 class LyricsLookup(private val web: Web) {
     fun find(song: LyricsQuery): LyricsAnswer {
-        var answer: LyricsAnswer = LyricsAnswer.None
+        val found = all(song) ?: return LyricsAnswer.Unreachable
+        return found.firstOrNull() ?: LyricsAnswer.None
+    }
+
+    /**
+     * Every different set of words that fits, best first; null if LRCLIB can't
+     * be reached. With [furtherMs] above two seconds, ones that run that much
+     * longer or shorter follow those that fit properly.
+     */
+    fun all(
+        song: LyricsQuery,
+        furtherMs: Long = MOST_APART_MS,
+    ): List<LyricsAnswer.Found>? {
+        var found: List<LyricsAnswer.Found>? = emptyList()
         val titles = listOf(song.title, unfeatured(song.title)).distinct().iterator()
         // The second asking, without its guests, only if the first found nothing.
-        while (answer == LyricsAnswer.None && titles.hasNext()) answer = asked(titles.next(), song)
-        return answer
+        while (found?.isEmpty() == true && titles.hasNext()) found = asked(titles.next(), song, furtherMs)
+        return found
     }
 
     private fun asked(
         title: String,
         song: LyricsQuery,
-    ): LyricsAnswer {
+        furtherMs: Long,
+    ): List<LyricsAnswer.Found>? {
         val body = web.get("$SEARCH?track_name=${encoded(title)}&artist_name=${encoded(song.artist)}")
-        return if (body == null) {
-            LyricsAnswer.Unreachable
-        } else {
-            best(Json.parse(body.decodeToString()).list, song) ?: LyricsAnswer.None
-        }
+        return body?.let { ranked(Json.parse(it.decodeToString()).list, song, furtherMs) }
     }
 
     /** The most finely timed of the records that fit, the song's own album first among equals. */
-    private fun best(
+    private fun ranked(
         records: List<Json>,
         song: LyricsQuery,
-    ): LyricsAnswer.Found? {
+        furtherMs: Long,
+    ): List<LyricsAnswer.Found> {
         val order =
             compareBy<Pair<Json, LyricsAnswer.Found>>(
+                { apart(it.first, song) > MOST_APART_MS },
                 { rank(it.second) },
                 { plain(it.first["albumName"].string.orEmpty()) != plain(song.album.orEmpty()) },
                 { apart(it.first, song) },
             )
         return records
-            .filter { fits(it, song) }
+            .filter { apart(it, song) <= furtherMs && fits(it, song) }
             .mapNotNull { record -> lyricsOf(record)?.let { record to it } }
-            .minWithOrNull(order)
-            ?.second
+            .sortedWith(order)
+            .map { it.second }
+            // Many records are copies of one another, spaced differently.
+            .distinctBy { found -> found.text.lines().map { it.trim() }.filter { it.isNotEmpty() } }
     }
 
     private fun fits(
@@ -70,8 +84,7 @@ class LyricsLookup(private val web: Web) {
     ): Boolean {
         val theirs = plain(record["artistName"].string.orEmpty())
         val ours = plain(song.artist)
-        return apart(record, song) <= MOST_APART_MS &&
-            plain(unfeatured(record["trackName"].string.orEmpty())) == plain(unfeatured(song.title)) &&
+        return plain(unfeatured(record["trackName"].string.orEmpty())) == plain(unfeatured(song.title)) &&
             theirs.isNotEmpty() && (ours in theirs || theirs in ours)
     }
 

@@ -54,6 +54,7 @@ import dev.nocturne.library.lyrics.LyricSync
 import dev.nocturne.library.lyrics.LyricWord
 import dev.nocturne.library.lyrics.Lyrics
 import dev.nocturne.library.lyrics.momentAt
+import dev.nocturne.library.lyrics.parseLyrics
 import dev.nocturne.library.lyrics.readLyrics
 import dev.nocturne.library.lyrics.seekTarget
 import dev.nocturne.player.art.cachedBackdrop
@@ -83,9 +84,13 @@ fun LyricsCover(
     val path = track?.path
     var access by remember { mutableStateOf(FileAccess.canWrite(context)) }
     var found by remember(path, settings.preference, access) { mutableStateOf<Found?>(null) }
-    LaunchedEffect(path, settings.preference, access, LyricShelf.version) {
+    val trial = path?.let { LyricDrafts.of(it) }?.text
+    LaunchedEffect(path, settings.preference, access, LyricShelf.version, trial) {
         val kept = LyricShelf.kept(context)
-        val read = withContext(Dispatchers.IO) { path?.let { readLyrics(Paths.get(it), settings.preference, kept) } }
+        val read =
+            withContext(Dispatchers.IO) {
+                trial?.let(::parseLyrics) ?: path?.let { readLyrics(Paths.get(it), settings.preference, kept) }
+            }
         found = Found(read)
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -93,27 +98,45 @@ fun LyricsCover(
         val read = found ?: return@Box
         val lyrics = read.lyrics
         if (lyrics == null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No lyrics found", color = Color.White)
-                if (settings.offerFind && track != null) {
-                    FindOnline(track) { if (isCurrent) player.duration else 0L }
-                }
-                ElrcAccess { access = it }
-            }
+            NoLyrics(track, player, isCurrent, settings) { access = it }
         } else {
             // Under the words rather than over them.
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f)) {
                     when {
-                        // Nothing to read out: the cover is about to be shown clear.
-                        lyrics.instrumental -> Unit
+                        // Nothing to read out: the cover is about to be shown clear,
+                        // unless this is only something on trial.
+                        lyrics.instrumental ->
+                            if (trial != null) {
+                                Text("LRCLIB says it is an instrumental", Modifier.align(Alignment.Center), Color.White)
+                            }
                         lyrics.sync == LyricSync.None -> PlainLyrics(lyrics)
                         else -> SyncedLyrics(lyrics, player, isCurrent, settings)
                     }
                 }
-                if (path != null) RemoveFound(path)
+                if (track != null && isCurrent) LyricTools(track, lyrics, settings.nudgeMs)
             }
         }
+    }
+}
+
+/** In place of lyrics when the song has none. */
+@Composable
+private fun NoLyrics(
+    track: TrackEntity?,
+    player: Player,
+    isCurrent: Boolean,
+    settings: LyricSettings,
+    onAccess: (Boolean) -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("No lyrics found", color = Color.White)
+        if (track != null && LyricDrafts.searching == track.path) {
+            Text("Looking…", color = Color.White)
+        } else if (settings.offerFind && track != null) {
+            FindOnline(track) { if (isCurrent) player.duration else 0L }
+        }
+        ElrcAccess(onAccess)
     }
 }
 
@@ -189,7 +212,9 @@ private fun SyncedLyrics(
             }
         }
     }
-    val list = remember(lyrics) { LazyListState() }
+    // Kept when only the times change, or every nudge would jump the list to the top.
+    val words = remember(lyrics) { lyrics.lines.map { it.text } }
+    val list = remember(words) { LazyListState() }
     Following(list, moment.line)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Room above and below, so the first and last lines can sit in the middle.

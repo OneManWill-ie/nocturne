@@ -56,7 +56,9 @@ fun CoverOrLyrics(
     cover: @Composable () -> Unit,
     lyrics: @Composable () -> Unit,
 ) {
-    val instrumental = rememberInstrumental(path, settings)
+    // Lyrics on trial are shown whatever the song's own say.
+    val onTrial = path != null && LyricDrafts.of(path) != null
+    val instrumental = rememberInstrumental(path, settings) && !onTrial
     Box(modifier, contentAlignment = Alignment.BottomCenter) {
         val words = settings.shown && !instrumental
         Crossfade(targetState = words, modifier = Modifier.fillMaxSize(), label = "lyrics") {

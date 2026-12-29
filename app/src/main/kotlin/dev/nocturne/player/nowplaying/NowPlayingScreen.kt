@@ -45,6 +45,7 @@ import dev.nocturne.player.art.coverPose
 import dev.nocturne.player.art.pose
 import dev.nocturne.player.library.TrackActions
 import dev.nocturne.player.lyrics.CoverOrLyrics
+import dev.nocturne.player.lyrics.LyricDrafts
 import dev.nocturne.player.lyrics.LyricSettings
 import dev.nocturne.player.lyrics.LyricsCover
 import dev.nocturne.player.lyrics.SaveLyricsButton
@@ -71,7 +72,7 @@ fun NowPlayingScreen(
     onMenu: (TrackEntity) -> Unit,
     /** The menu in the corner, about where the song belongs. */
     onMore: (TrackEntity) -> Unit,
-    /** Asks where the song's looked-up lyrics should be saved. */
+    /** Saves the song's lyrics, asking whatever needs to be asked first. */
     onAskSave: (TrackEntity) -> Unit,
     /** The library's albums, for the album buttons to move through. */
     albums: List<TrackGroup>,
@@ -81,8 +82,10 @@ fun NowPlayingScreen(
     val onTitles = remember { MutableInteractionSource() }
     val buttons = rememberRowButtons()
     val saved = rememberLyricSettings()
-    // Without its button there would be no way to put lyrics away.
-    val lyrics = if (NowButton.Lyrics in buttons) saved else saved.copy(shown = false)
+    // Without its button there would be no way to put lyrics away, so they only
+    // show while there is something on trial.
+    val onTrial = track != null && LyricDrafts.of(track.path) != null
+    val lyrics = if (NowButton.Lyrics in buttons || onTrial) saved else saved.copy(shown = false)
     val parts =
         PlayerParts(
             onClose = onClose,

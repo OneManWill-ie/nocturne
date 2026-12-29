@@ -1,5 +1,7 @@
 package dev.nocturne.library.tags
 
+import dev.nocturne.library.lyrics.LyricPlace
+import dev.nocturne.library.lyrics.replaceLyrics
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -143,6 +145,37 @@ class LyricsTagWriterTest {
         val path = file("g.flac", flac("LYRICS=changed since"))
         assertFalse(LyricsTagWriter.remove(path, "LYRICS", WORDS))
         assertEquals(listOf("changed since"), lyrics(path))
+    }
+
+    @Test
+    fun lyricsCanBeReplacedWhenAskedTo() {
+        val path = file("i.flac", flac("TITLE=Yoru", "LYRICS=old"))
+        val before = parsed(path)
+        assertTrue(LyricsTagWriter.replace(path, "LYRICS", "new"))
+        assertEquals(listOf("new"), lyrics(path))
+        assertEquals(before, parsed(path))
+        assertFalse(LyricsTagWriter.replace(path, "TITLE", "words"))
+    }
+
+    @Test
+    fun replacingEverythingLeavesOneSetInAnMp3() {
+        val path = file("j.mp3", mp3(4))
+        assertTrue(LyricsTagWriter.write(path, "UNSYNCEDLYRICS", "old"))
+        // The same frame under its other name, which must not be cleared away again.
+        val replaced = replaceLyrics(path, "new", wordByWord = false, tag = "LYRICS")!!
+        assertEquals(LyricPlace.InTag("LYRICS"), replaced.place)
+        assertTrue(replaced.stayed.isEmpty())
+        assertEquals(listOf("new"), lyrics(path))
+    }
+
+    @Test
+    fun replacingInTagsTakesTheOtherTagAndTheFile() {
+        val path = file("k.flac", flac("TITLE=Yoru", "UNSYNCEDLYRICS=old"))
+        val beside = file("k.lrc", "[00:01.00]old".toByteArray())
+        val replaced = replaceLyrics(path, "[00:01.00]new", wordByWord = false, tag = "LYRICS")!!
+        assertTrue(replaced.stayed.isEmpty())
+        assertEquals(listOf("[00:01.00]new"), lyrics(path))
+        assertFalse(Files.exists(beside))
     }
 
     @Test

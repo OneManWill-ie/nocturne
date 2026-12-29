@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.lyrics.LyricPreference
+import dev.nocturne.library.lyrics.USUAL_SWEARS
 import dev.nocturne.library.tags.LyricsExtractor
 import java.util.Locale
 
@@ -49,7 +50,15 @@ data class LyricSettings(
     /** Now Playing shows a save button while lyrics on screen are only Nocturne's. */
     val saveButton: Boolean = true,
     val tagNames: LyricTagNames = LyricTagNames(),
-)
+    /** How far one tap of a timing button moves lyrics. */
+    val nudgeMs: Int = 100,
+    /** "f***" and the like are written out when lyrics are saved. */
+    val restoreWords: Boolean = false,
+    /** The words looked for behind stars, as typed; null for the usual ones. */
+    val swears: String? = null,
+) {
+    fun swearList(): List<String> = swears?.split(',', '\n', ' ')?.filter { it.isNotBlank() } ?: USUAL_SWEARS
+}
 
 class LyricStore(context: Context) {
     private val preferences = context.getSharedPreferences("lyrics", Context.MODE_PRIVATE)
@@ -71,6 +80,9 @@ class LyricStore(context: Context) {
             autoSave = preferences.getBoolean(AUTO_SAVE, false),
             saveButton = preferences.getBoolean(SAVE_BUTTON, true),
             tagNames = tagNames(),
+            nudgeMs = preferences.getInt(NUDGE, LyricSettings().nudgeMs),
+            restoreWords = preferences.getBoolean(RESTORE, false),
+            swears = preferences.getString(SWEARS, null),
         )
     }
 
@@ -114,6 +126,9 @@ class LyricStore(context: Context) {
             .putString(PLAIN_TAG, settings.tagNames.plain)
             .putString(LINE_TAG, settings.tagNames.lines)
             .putString(WORD_TAG, settings.tagNames.words)
+            .putInt(NUDGE, settings.nudgeMs)
+            .putBoolean(RESTORE, settings.restoreWords)
+            .putString(SWEARS, settings.swears)
             .apply()
         readTagsUnderChosenNames()
     }
@@ -143,6 +158,9 @@ class LyricStore(context: Context) {
         const val LINE_TAG = "line_tag"
         const val WORD_TAG = "word_tag"
         const val USED_TAGS = "used_tags"
+        const val NUDGE = "nudge_ms"
+        const val RESTORE = "restore_words"
+        const val SWEARS = "swear_words"
     }
 }
 

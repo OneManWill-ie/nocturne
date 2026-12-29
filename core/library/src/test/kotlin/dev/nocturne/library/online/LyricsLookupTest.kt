@@ -28,6 +28,22 @@ class LyricsLookupTest {
     }
 
     @Test
+    fun everyDifferentSetOfWordsIsOfferedBestFirst() {
+        fun words(text: String) = "\"syncedLyrics\":\"[00:01.00] $text\""
+        val web =
+            answering(
+                record(seconds = 207, rest = words("further")),
+                record(rest = "\"plainLyrics\":\"plain\""),
+                record(rest = words("la")),
+                record(album = "Other", rest = words("la  ")),
+                record(seconds = 260, rest = words("far off")),
+            )
+        val texts = LyricsLookup(web).all(song, furtherMs = 10_000)!!.map { it.text }
+        assertEquals(listOf("[00:01.00] la", "plain", "[00:01.00] further"), texts)
+        assertEquals(2, LyricsLookup(web).all(song)!!.size)
+    }
+
+    @Test
     fun anotherVersionOrSongIsNot() {
         assertEquals(LyricsAnswer.None, found(record(seconds = 203)))
         assertEquals(LyricsAnswer.None, found(record(title = "Test Song Live")))

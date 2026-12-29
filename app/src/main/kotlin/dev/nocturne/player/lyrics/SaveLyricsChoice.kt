@@ -2,7 +2,6 @@
 
 package dev.nocturne.player.lyrics
 
-import android.content.Context
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -13,88 +12,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.db.TrackEntity
-import dev.nocturne.player.library.ActionDialog
-import dev.nocturne.player.library.MenuAction
 import dev.nocturne.player.library.MenuChoice
 import dev.nocturne.player.library.Menus
-import dev.nocturne.player.library.RatingSaver
 import dev.nocturne.player.ui.Glyphs
-import kotlinx.coroutines.launch
 
-/** Whether [path] has looked-up lyrics that are still only Nocturne's. */
+/** Whether there is anything about [track]'s lyrics to save. */
 @Composable
-private fun rememberCanSave(path: String): Boolean {
+private fun rememberCanSave(track: TrackEntity): Boolean {
     val context = LocalContext.current.applicationContext
-    var can by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path, LyricShelf.version) { can = LyricSaver.canSave(context, path) }
+    val restore = rememberLyricSettings().restoreWords
+    var can by remember(track.path) { mutableStateOf(false) }
+    LaunchedEffect(track.path, LyricShelf.version, LyricDrafts.of(track.path), restore) {
+        can = LyricSaver.pending(context, track) != null
+    }
     return can
 }
 
-/** The menu row for saving [track]'s looked-up lyrics, while there are any to save. */
+/** The menu row for saving [track]'s lyrics, while there is anything to save. */
 @Composable
 fun saveLyricsChoice(
     track: TrackEntity,
     menus: Menus,
 ): MenuChoice? {
-    val context = LocalContext.current.applicationContext
-    val can = rememberCanSave(track.path)
+    val can = rememberCanSave(track)
     val saveAs = rememberLyricSettings().saveAs
+    val retimed = LyricDrafts.of(track.path)?.kind == DraftKind.Retimed
     if (!can) return null
-    return MenuChoice(Glyphs.Note, "Save lyrics", detail = whereTo(saveAs)) {
+    return MenuChoice(Glyphs.Note, "Save lyrics", detail = if (retimed) "Where they came from" else whereTo(saveAs)) {
         menus.playing = null
-        saveAsChosen(context, track, saveAs) { menus.savingLyrics = track }
+        menus.savingLyrics = track
     }
 }
 
-/**
- * The same as a button, for over the player while [track]'s lyrics are on
- * screen. [onAsk] is for "ask each time".
- */
+/** The same as a button, for over the player while [track]'s lyrics are on screen. */
 @Composable
 fun SaveLyricsButton(
     track: TrackEntity,
-    onAsk: (TrackEntity) -> Unit,
+    onSave: (TrackEntity) -> Unit,
 ) {
-    val context = LocalContext.current.applicationContext
     val settings = rememberLyricSettings()
-    if (!settings.shown || !settings.saveButton || !rememberCanSave(track.path)) return
-    IconButton(onClick = { saveAsChosen(context, track, settings.saveAs) { onAsk(track) } }) {
+    if (!settings.shown || !settings.saveButton || !rememberCanSave(track)) return
+    IconButton(onClick = { onSave(track) }) {
         Icon(Glyphs.Save, contentDescription = "Save lyrics")
     }
-}
-
-private fun saveAsChosen(
-    context: Context,
-    track: TrackEntity,
-    saveAs: LyricSaveAs,
-    ask: () -> Unit,
-) {
-    if (saveAs == LyricSaveAs.Ask) ask() else save(context, track, toTags = saveAs == LyricSaveAs.Tags)
-}
-
-/** For "ask each time": the file beside the song, or its tags. */
-@Composable
-fun SaveLyricsDialog(menus: Menus) {
-    val track = menus.savingLyrics ?: return
-    val context = LocalContext.current.applicationContext
-    ActionDialog(
-        title = "Save lyrics",
-        actions =
-            listOf(
-                MenuAction("As a file beside the song") { save(context, track, toTags = false) },
-                MenuAction("In the song's tags") { save(context, track, toTags = true) },
-            ),
-        onDismiss = { menus.savingLyrics = null },
-    )
-}
-
-private fun save(
-    context: Context,
-    track: TrackEntity,
-    toTags: Boolean,
-) {
-    // Outlives the menu it was chosen from.
-    RatingSaver.scope.launch { LyricSaver.save(context, track, toTags) }
 }
 
 private fun whereTo(saveAs: LyricSaveAs): String =

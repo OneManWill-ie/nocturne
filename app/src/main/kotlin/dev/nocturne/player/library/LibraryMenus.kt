@@ -78,7 +78,7 @@ class Menus {
     /** A song whose tags and file are being looked at. */
     var info by mutableStateOf<TrackEntity?>(null)
 
-    /** A song whose lyrics are to be saved, once it is said where. */
+    /** A song whose lyrics are to be saved, after whatever needs asking. */
     var savingLyrics by mutableStateOf<TrackEntity?>(null)
 
     /** The song Now Playing's own menu is up for. */

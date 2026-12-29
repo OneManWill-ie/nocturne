@@ -28,7 +28,7 @@ internal object Id3Lyrics {
         val kept =
             frames.filterNot { frame ->
                 if (unsynced) {
-                    id(frame) == "USLT"
+                    id(frame) == "USLT" || isCopy(frame, name)
                 } else {
                     id(frame) == "TXXX" && described(frame).equals(name, ignoreCase = true)
                 }
@@ -41,6 +41,12 @@ internal object Id3Lyrics {
     }
 
     private fun id(frame: ByteArray) = String(frame, 0, 4, Charsets.ISO_8859_1)
+
+    /** A user-text frame of the same name, which would go on saying the old words. */
+    private fun isCopy(
+        frame: ByteArray,
+        name: String,
+    ) = id(frame) == "TXXX" && frame[9].toInt() == 0 && described(frame).equals(name, ignoreCase = true)
 
     private fun described(frame: ByteArray): String? {
         val payload = frame.copyOfRange(HEADER, frame.size)

@@ -43,7 +43,7 @@ fun FindOnline(
                     if (length > 0) {
                         looking = true
                         scope.launch {
-                            came = LyricShelf.find(context, track, length)
+                            came = LyricSearch.find(context, track, length)
                             looking = false
                         }
                     }
@@ -102,6 +102,6 @@ fun LyricAutoFind(
         // Songs skipped past are not asked about.
         delay(SETTLE_MS)
         val length = track.durationMs ?: player?.duration ?: 0L
-        if (length > 0 && LyricShelf.wanted(context, track.path)) LyricShelf.find(context, track, length)
+        if (length > 0 && LyricSearch.wanted(context, track.path)) LyricSearch.find(context, track, length)
     }
 }
