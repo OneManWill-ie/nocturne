@@ -31,7 +31,8 @@ internal val SettingsFiles =
     )
 
 /** Those that only hold what can be found out again, or is about this phone's files. */
-internal val CacheFiles = setOf("logo_misses", "logo_picks", "lyrics_found", "lyrics_missed", "translations")
+internal val CacheFiles =
+    setOf("logo_misses", "logo_picks", "lyrics_found", "lyrics_missed", "picture_search", "translations")
 
 /** What belongs to this phone or is just where things were left, and never travels. */
 private val staysHere =

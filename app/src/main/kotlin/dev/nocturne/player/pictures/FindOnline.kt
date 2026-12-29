@@ -242,7 +242,7 @@ private fun Tile(
 ) {
     var picture by remember(offer.preview) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(offer.preview) {
-        picture = withContext(Dispatchers.IO) { HttpWeb.get(offer.preview)?.let(::small) }
+        picture = withContext(Dispatchers.IO) { HttpWeb.get(offer.preview)?.let(::previewOf) }
     }
     Column(modifier.clickable(onClick = onClick)) {
         Box(
@@ -272,7 +272,8 @@ private fun Tile(
     }
 }
 
-private fun small(bytes: ByteArray): Bitmap? {
+/** A picture small enough to show in a list; null if it can't be read. */
+internal fun previewOf(bytes: ByteArray): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1

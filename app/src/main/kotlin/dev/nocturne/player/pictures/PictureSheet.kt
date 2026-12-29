@@ -217,6 +217,10 @@ private fun PictureSheet(
                 val adding = found.choices.isNotEmpty()
                 Choice(Glyphs.Folder, if (adding) "Add one from a file" else "From a file", onPickFile)
                 if (request.subject.playlist == null) Choice(Glyphs.Search, "Find online") { online = true }
+                Choice(Glyphs.Globe, "Search the web") {
+                    onDismiss()
+                    searchTheWeb(context, request)
+                }
                 if (request.kind == PictureKind.Icon && request.covers.isNotEmpty()) {
                     Choice(Glyphs.Album, "From these albums") { covers = true }
                 }

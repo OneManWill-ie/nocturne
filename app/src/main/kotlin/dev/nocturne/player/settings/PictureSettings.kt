@@ -1,6 +1,10 @@
 package dev.nocturne.player.settings
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.nocturne.player.pictures.PictureChoices
 import dev.nocturne.player.pictures.PictureStore
@@ -42,4 +47,14 @@ fun PictureSettings() {
         save(choices.copy(onArtistPage = it))
     }
     SettingNote("Hold an artist or playlist to choose an icon.", note)
+    SectionTitle("Searching the web")
+    OutlinedTextField(
+        value = choices.searchAddress,
+        onValueChange = { save(choices.copy(searchAddress = it)) },
+        label = { Text("Search with") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+        modifier = Modifier.fillMaxWidth().padding(SettingSide, 8.dp),
+    )
+    SettingNote("An https address with {q} where the words go. Emptied, Google Images is used.", note)
 }

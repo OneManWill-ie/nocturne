@@ -45,6 +45,9 @@ class PictureAssigner(
 ) {
     private var asking by mutableStateOf<Question?>(null)
 
+    /** Called once a picture has been dealt with, or the question about it put away. */
+    var onSettled: () -> Unit = {}
+
     fun assign(
         subject: Subject,
         kind: PictureKind,
@@ -53,6 +56,7 @@ class PictureAssigner(
         val picture = readable(bytes)
         if (picture == null) {
             toast(context, "That isn't a picture Nocturne can read.")
+            onSettled()
             return
         }
         val choices = PictureStore(context).load()
@@ -125,7 +129,10 @@ class PictureAssigner(
             then()
         }
         AlertDialog(
-            onDismissRequest = { asking = null },
+            onDismissRequest = {
+                asking = null
+                onSettled()
+            },
             title = { Text(question.title) },
             text = { Text(question.text) },
             confirmButton = { TextButton(onClick = { answer(question.onYes) }) { Text(question.yes) } },
@@ -217,6 +224,7 @@ class PictureAssigner(
 
     private fun changed(kind: PictureKind) {
         if (kind == PictureKind.Logo) LogoShelf.changed() else PictureShelf.changed()
+        onSettled()
     }
 }
 

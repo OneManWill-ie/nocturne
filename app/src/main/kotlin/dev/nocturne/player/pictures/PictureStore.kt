@@ -13,6 +13,8 @@ data class PictureChoices(
     val askToReplace: Boolean = true,
     /** The artist's icon as the picture at the top of their page. */
     val onArtistPage: Boolean = false,
+    /** The page Search the web opens, {q} standing for what is looked for. */
+    val searchAddress: String = WEB_SEARCH,
 )
 
 class PictureStore(private val preferences: SharedPreferences) {
@@ -25,6 +27,7 @@ class PictureStore(private val preferences: SharedPreferences) {
             playlistsBeside = preferences.getBoolean(PLAYLISTS, usual.playlistsBeside),
             askToReplace = preferences.getBoolean(ASK, usual.askToReplace),
             onArtistPage = preferences.getBoolean(ON_PAGE, usual.onArtistPage),
+            searchAddress = preferences.getString(SEARCH, null) ?: usual.searchAddress,
         )
     }
 
@@ -34,6 +37,7 @@ class PictureStore(private val preferences: SharedPreferences) {
             .putBoolean(PLAYLISTS, choices.playlistsBeside)
             .putBoolean(ASK, choices.askToReplace)
             .putBoolean(ON_PAGE, choices.onArtistPage)
+            .putString(SEARCH, choices.searchAddress)
             .apply()
     }
 
@@ -42,5 +46,6 @@ class PictureStore(private val preferences: SharedPreferences) {
         const val PLAYLISTS = "playlists_beside"
         const val ASK = "ask_to_replace"
         const val ON_PAGE = "icon_on_artist_page"
+        const val SEARCH = "web_search"
     }
 }
