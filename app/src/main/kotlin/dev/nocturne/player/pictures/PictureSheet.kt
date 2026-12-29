@@ -193,6 +193,7 @@ private fun PictureSheet(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var covers by remember(request) { mutableStateOf(false) }
+    var online by remember(request) { mutableStateOf(false) }
     val found = rememberFound(request)
     val give: (ByteArray) -> Unit = { bytes ->
         pictures.assign(request.subject, request.kind, bytes)
@@ -208,11 +209,14 @@ private fun PictureSheet(
                 Logos(request.subject.name, found) { LogoSet.pick(context, request.subject.name, it) }
             }
             HorizontalDivider(Modifier.padding(vertical = Gap))
-            if (covers) {
+            if (online) {
+                FindOnline(request, request.albums, give)
+            } else if (covers) {
                 Covers(request.covers) { path -> fromFile { coverData(Paths.get(path)) ?: ByteArray(0) } }
             } else {
                 val adding = found.choices.isNotEmpty()
                 Choice(Glyphs.Folder, if (adding) "Add one from a file" else "From a file", onPickFile)
+                if (request.subject.playlist == null) Choice(Glyphs.Search, "Find online") { online = true }
                 if (request.kind == PictureKind.Icon && request.covers.isNotEmpty()) {
                     Choice(Glyphs.Album, "From these albums") { covers = true }
                 }

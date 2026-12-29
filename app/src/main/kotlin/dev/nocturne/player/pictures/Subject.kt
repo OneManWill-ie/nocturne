@@ -21,11 +21,23 @@ class PictureRequest(
     val subject: Subject,
     val kind: PictureKind,
     val covers: List<String> = emptyList(),
+    /** The names of their albums, which say which band they are. */
+    val albums: List<String> = emptyList(),
 )
 
 fun artistSubject(artist: TrackGroup): Subject {
     val folders = artist.tracks.map { it.path }.distinctBy { File(it).parent }
     return Subject(artist.name, folders)
+}
+
+/** A choice of [kind] of picture for [artist], with what their songs say about them. */
+fun artistRequest(
+    artist: TrackGroup,
+    kind: PictureKind,
+): PictureRequest {
+    // One song from each album.
+    val songs = artist.tracks.distinctBy { it.album }
+    return PictureRequest(artistSubject(artist), kind, songs.map { it.path }, songs.mapNotNull { it.album })
 }
 
 fun playlistSubject(playlist: TrackGroup): Subject {

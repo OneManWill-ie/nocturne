@@ -39,7 +39,8 @@ import dev.nocturne.player.nowplaying.displayArtist
 import dev.nocturne.player.pictures.PictureHost
 import dev.nocturne.player.pictures.PictureKind
 import dev.nocturne.player.pictures.PictureRequest
-import dev.nocturne.player.pictures.artistSubject
+import dev.nocturne.player.pictures.Subject
+import dev.nocturne.player.pictures.artistRequest
 import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.playlists.AddToPlaylistDialog
 import dev.nocturne.player.ui.Glyphs
@@ -309,15 +310,14 @@ private fun GroupMenu(
                 }
             },
             MenuChoice(Glyphs.Picture, "Choose a logo") {
-                menus.picture = PictureRequest(artistSubject(group), PictureKind.Logo)
+                menus.picture = artistRequest(group, PictureKind.Logo)
             }.takeIf { isArtist },
             MenuChoice(Glyphs.Shuffle, "Next logo") {
                 LogoSet.next(context, group.name, group.tracks.map { it.path }, musicRoot)
             }.takeIf { isArtist && hasMoreLogos(group, musicRoot) },
             subject?.let {
                 MenuChoice(Glyphs.Badge, "Choose an icon") {
-                    val covers = group.tracks.distinctBy { it.album }.map { it.path }
-                    menus.picture = PictureRequest(it, PictureKind.Icon, covers)
+                    menus.picture = iconRequest(group, it, isArtist)
                 }
             },
             MenuChoice(Glyphs.Colour, "Choose a page colour") { menus.colourFor = group }.takeIf { isArtist },
@@ -341,3 +341,13 @@ private fun GroupMenu(
 
 private val LogoSide = 24.dp
 private val LogoGap = 12.dp
+
+private fun iconRequest(
+    group: TrackGroup,
+    subject: Subject,
+    isArtist: Boolean,
+): PictureRequest {
+    if (isArtist) return artistRequest(group, PictureKind.Icon)
+    val covers = group.tracks.distinctBy { it.album }.map { it.path }
+    return PictureRequest(subject, PictureKind.Icon, covers)
+}

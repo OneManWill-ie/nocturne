@@ -26,6 +26,10 @@ data class LogoChoices(
     val more: String = MORE_LOGOS,
     /** Show another of them each time an artist's page is left. */
     val random: Boolean = false,
+    /** The user's own fanart.tv key; without it that site isn't asked. */
+    val fanartKey: String = "",
+    /** Sites a search leaves out. */
+    val skipped: Set<String> = emptySet(),
 )
 
 class LogoStore(private val preferences: SharedPreferences) {
@@ -45,6 +49,8 @@ class LogoStore(private val preferences: SharedPreferences) {
             several = preferences.getBoolean(SEVERAL, usual.several),
             more = preferences.getString(MORE, null) ?: usual.more,
             random = preferences.getBoolean(RANDOM, usual.random),
+            fanartKey = preferences.getString(FANART_KEY, null) ?: usual.fanartKey,
+            skipped = preferences.getStringSet(SKIPPED, null)?.toSet() ?: usual.skipped,
         )
     }
 
@@ -69,6 +75,8 @@ class LogoStore(private val preferences: SharedPreferences) {
             .putBoolean(SEVERAL, choices.several)
             .putString(MORE, choices.more)
             .putBoolean(RANDOM, choices.random)
+            .putString(FANART_KEY, choices.fanartKey.trim())
+            .putStringSet(SKIPPED, choices.skipped)
             .apply()
     }
 
@@ -85,5 +93,7 @@ class LogoStore(private val preferences: SharedPreferences) {
         const val SEVERAL = "several"
         const val MORE = "more_names"
         const val RANDOM = "random"
+        const val FANART_KEY = "fanart_key"
+        const val SKIPPED = "skipped_sources"
     }
 }

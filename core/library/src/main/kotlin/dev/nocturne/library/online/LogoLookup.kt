@@ -13,9 +13,9 @@ sealed interface FoundLogo {
 }
 
 /**
- * Finds a band's logo: MusicBrainz says which band it is, Wikidata points at a
- * picture on Wikimedia Commons, and TheAudioDB is tried after it if the user
- * has a key for it.
+ * Finds a band's logo: MusicBrainz says which band it is, then fanart.tv if the
+ * user has a key for it, then the picture Wikidata points at on Wikimedia
+ * Commons, then TheAudioDB with a key of theirs.
  */
 class LogoLookup(private val web: Web) {
     fun find(
@@ -23,16 +23,24 @@ class LogoLookup(private val web: Web) {
         knownId: String?,
         albums: List<String>,
         audioDbKey: String,
+        fanartKey: String = "",
     ): FoundLogo {
         var reached = true
         val ask = Web { url -> web.get(url)?.takeUnless(::isComplaint).also { if (it == null) reached = false } }
         val id = knownId ?: identify(ask, artist, albums)
-        val image = id?.let { wikimedia(ask, it) ?: audioDb(ask, it, audioDbKey) }
+        // fanart.tv has far the most, so it is asked first where there is a key for it.
+        val image = id?.let { fanart(ask, it, fanartKey) ?: wikimedia(ask, it) ?: audioDb(ask, it, audioDbKey) }
         return image ?: if (reached) FoundLogo.None else FoundLogo.Unreachable
     }
 
+    private fun fanart(
+        web: Web,
+        id: String,
+        key: String,
+    ): FoundLogo.Image? = fanartOffers(web, id, icons = false, key = key).firstOrNull()?.let { picture(web, it.full) }
+
     /** MusicBrainz's id for [artist], settled by an album of theirs so a namesake isn't taken for them. */
-    private fun identify(
+    internal fun identify(
         web: Web,
         artist: String,
         albums: List<String>,
@@ -124,3 +132,10 @@ fun taggedArtistId(
             // Only when names and ids pair off; otherwise which is whose is a guess.
             listed.getOrNull(at)?.takeIf { listed.size == named.size }
         }
+
+/** MusicBrainz's id for [artist] where one of their [albums] settles which band it is. */
+fun bandByAlbum(
+    web: Web,
+    artist: String,
+    albums: List<String>,
+): String? = LogoLookup(web).identify(web, artist, albums)

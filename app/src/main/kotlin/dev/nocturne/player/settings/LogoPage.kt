@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.online.MORE_LOGOS
+import dev.nocturne.library.online.PictureSource
 import dev.nocturne.player.files.FileAccess
 import dev.nocturne.player.logos.LogoBacking
 import dev.nocturne.player.logos.LogoChoices
@@ -57,6 +58,7 @@ fun LogoPage(onBack: () -> Unit) {
             SettingNote("On the same page, for a logo that wouldn't run into the arrow there.", note)
             LogoOnline(choices, save)
         }
+        SearchSites(choices, save)
     }
 }
 
@@ -112,35 +114,61 @@ private fun LogoOnline(
     choices: LogoChoices,
     save: (LogoChoices) -> Unit,
 ) {
-    val context = LocalContext.current
     val note = Modifier.padding(SettingSide, 0.dp)
     SectionTitle("Looking online")
     SettingSwitch("Fetch missing logos", choices.fetch) { save(choices.copy(fetch = it)) }
     SettingNote(
         "Sends an artist's name and an album of theirs to musicbrainz.org to tell which band it is, then " +
-            "asks Wikimedia. Many bands have no logo there.",
+            "asks fanart.tv (with your key), Wikimedia and TheAudioDB (with your key).",
         note,
     )
     if (!choices.fetch) return
     SettingSwitch("Save fetched logos into the music folder", choices.save) { save(choices.copy(save = it)) }
     SettingNote("In the artist's folder, or in _logos when they have none.", note)
     if (choices.save) WriteAccess()
+}
+
+/** The sites Find online asks, for logos and icons alike, and the user's keys for them. */
+@Composable
+private fun SearchSites(
+    choices: LogoChoices,
+    save: (LogoChoices) -> Unit,
+) {
+    val context = LocalContext.current
+    val note = Modifier.padding(SettingSide, 0.dp)
+    SectionTitle("Finding pictures online")
+    SettingNote("Hold an artist, choose a logo or an icon, then Find online.", note)
+    for (source in PictureSource.entries) {
+        SettingSwitch("Search ${source.label}", source.name !in choices.skipped) { on ->
+            val skipped = if (on) choices.skipped - source.name else choices.skipped + source.name
+            save(choices.copy(skipped = skipped))
+        }
+    }
+    val keyed = { next: LogoChoices ->
+        save(next)
+        // Those not found before may be at the new source.
+        LogoMisses(context).retry()
+    }
+    KeyField("Your fanart.tv key", choices.fanartKey) { keyed(choices.copy(fanartKey = it)) }
+    SettingNote("fanart.tv has by far the most. A personal key is free at fanart.tv/get-an-api-key.", note)
+    KeyField("Your TheAudioDB key (optional)", choices.audioDbKey) { keyed(choices.copy(audioDbKey = it)) }
+    SettingNote("Its free test key is meant for development, so use a key of your own.", note)
+    SettingNote("Logos and photos belong to their bands and whoever made them.", note)
+}
+
+@Composable
+private fun KeyField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
-        value = choices.audioDbKey,
-        onValueChange = {
-            save(choices.copy(audioDbKey = it))
-            // Those not found before may be at the new source.
-            LogoMisses(context).retry()
-        },
-        label = { Text("Your TheAudioDB key (optional)") },
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().padding(SettingSide, 8.dp),
-    )
-    SettingNote(
-        "Adds theaudiodb.com as a second place to look. Its free test key is meant for development, " +
-            "so use a key of your own. Logos belong to their bands.",
-        note,
     )
 }
 

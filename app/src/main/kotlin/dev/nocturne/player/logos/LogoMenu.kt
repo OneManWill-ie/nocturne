@@ -17,8 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.pictures.PictureKind
-import dev.nocturne.player.pictures.PictureRequest
-import dev.nocturne.player.pictures.artistSubject
+import dev.nocturne.player.pictures.artistRequest
 import dev.nocturne.player.ui.Glyphs
 
 /** Whether [artist] has a second logo to go to. */
@@ -60,7 +59,7 @@ fun LogoMenu(
                 text = { Text("All logos") },
                 onClick = {
                     open = false
-                    menus.picture = PictureRequest(artistSubject(artist), PictureKind.Logo)
+                    menus.picture = artistRequest(artist, PictureKind.Logo)
                 },
             )
         }

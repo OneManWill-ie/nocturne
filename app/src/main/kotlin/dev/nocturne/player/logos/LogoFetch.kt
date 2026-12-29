@@ -30,7 +30,8 @@ suspend fun fetchLogo(
             val tags = SongTagReader(context).read(artist.tracks.first().path, emptyMap())
             val albums = artist.tracks.mapNotNull { it.album }.distinct()
             val id = taggedArtistId(artist.name, tags)
-            when (val found = LogoLookup(HttpWeb).find(artist.name, id, albums, choices.audioDbKey)) {
+            val lookup = LogoLookup(HttpWeb)
+            when (val found = lookup.find(artist.name, id, albums, choices.audioDbKey, choices.fanartKey)) {
                 is FoundLogo.Image -> putPicture(kept, found.bytes)
                 FoundLogo.None -> misses.miss(artist.name)
                 FoundLogo.Unreachable -> Unit

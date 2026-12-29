@@ -48,7 +48,13 @@ object HttpWeb : Web {
                 connection.readTimeout = TIMEOUT_MS
                 connection.setRequestProperty("User-Agent", name)
                 val status = connection.responseCode
-                val body = if (status == HttpURLConnection.HTTP_OK) connection.inputStream.use(::capped) else null
+                val body =
+                    when {
+                        status == HttpURLConnection.HTTP_OK -> connection.inputStream.use(::capped)
+                        // "Nothing on that band" is how fanart.tv answers, not a failure.
+                        status == HttpURLConnection.HTTP_NOT_FOUND && url.startsWith(FANART) -> ByteArray(0)
+                        else -> null
+                    }
                 if (status == TOO_MANY) holdOff(connection.getHeaderField("Retry-After"))
                 // Busy is worth asking again; anything else is an answer of sorts.
                 Answer(body, status == HttpURLConnection.HTTP_UNAVAILABLE || status == TOO_MANY)
@@ -95,6 +101,7 @@ object HttpWeb : Web {
         Thread.sleep(pause)
     }
 
+    private const val FANART = "https://webservice.fanart.tv/"
     private const val TRIES = 5
     private const val TOO_MANY = 429
     private const val BUSY_MS = 1_500L

@@ -42,7 +42,7 @@ private val staysHere =
     )
 
 /** The user's own keys for other services; exported only when asked for. */
-private val apiKeys = mapOf("lastfm" to setOf("api_key", "secret"), "logos" to setOf("audiodb_key"))
+private val apiKeys = mapOf("lastfm" to setOf("api_key", "secret"), "logos" to setOf("audiodb_key", "fanart_key"))
 
 private const val APP = "Nocturne"
 private const val FORMAT = 1
