@@ -2,17 +2,8 @@ package dev.nocturne.player.settings
 
 import android.content.Context
 import android.content.SharedPreferences
-import dev.nocturne.library.tags.FolderArt
 import dev.nocturne.playback.log.EventLog
 import dev.nocturne.player.art.forgetCovers
-import dev.nocturne.player.library.AlbumArtistLine
-import dev.nocturne.player.library.BrowseFolders
-import dev.nocturne.player.library.DiscTitles
-import dev.nocturne.player.library.KeepFileDates
-import dev.nocturne.player.library.SearchFilters
-import dev.nocturne.player.library.SongParts
-import dev.nocturne.player.library.SortWords
-import dev.nocturne.player.ui.AppearanceStore
 import java.io.File
 
 /** Reads every setting for export, and puts imported ones in place. */
@@ -41,15 +32,8 @@ internal object SettingsBackup {
             change.put.forEach { (key, value) -> edit.put(key, value) }
             edit.apply()
         }
-        // These two are held in memory; the rest is read afresh when the screen restarts.
-        SortWords.load(context)
-        BrowseFolders.load(context)
-        SearchFilters.load(context)
-        AlbumArtistLine.load(context)
-        DiscTitles.load(context)
-        KeepFileDates.load(context)
-        SongParts.load(context)
-        FolderArt.enabled = AppearanceStore(context).load().folderArt
+        // Some are held in memory; the rest is read afresh when the screen restarts.
+        applyHeldSettings(context)
         EventLog.load(context)
         forgetCovers()
     }

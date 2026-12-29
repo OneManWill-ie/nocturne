@@ -62,7 +62,7 @@ fun BackupPage(
         SectionTitle("Export")
         SettingSwitch("Include API keys", withKeys) { withKeys = it }
         SettingNote(
-            "Your Last.fm key and secret and TheAudioDB key. Anyone with the file can read them.",
+            "Your Last.fm key and secret, and your TheAudioDB and fanart.tv keys. Anyone with the file can read them.",
             Modifier.padding(SettingSide, 0.dp),
         )
         Setting("Export settings", "Save them to a file") { save.launch("nocturne-settings.json") }
@@ -71,7 +71,7 @@ fun BackupPage(
         Setting("Import settings", "Replace these with the ones in a file") { load.launch(arrayOf("*/*")) }
         SettingNote(
             "Not included: the music folder, the Last.fm sign-in, play history, ratings, " +
-                "the queue and logo pictures you chose.",
+                "the queue, and logos and pictures you chose in the app.",
             Modifier.padding(SettingSide, 0.dp),
         )
     }

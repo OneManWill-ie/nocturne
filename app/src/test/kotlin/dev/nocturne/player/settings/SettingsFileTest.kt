@@ -88,6 +88,30 @@ class SettingsFileTest {
     }
 
     @Test
+    fun aRecordOfWhatWasDoneIsAddedToNotReplaced() {
+        val now = mapOf("used_tags" to setOf("MINE"))
+
+        val named = changeFor("lyrics", now, mapOf("used_tags" to setOf("THEIRS"))) { true }
+        val unnamed = changeFor("lyrics", now, emptyMap()) { true }
+
+        assertEquals(setOf("MINE", "THEIRS"), named.put["used_tags"])
+        assertEquals(SettingsChange(emptySet(), emptyMap()), unnamed)
+    }
+
+    @Test
+    fun everySettingHeldInMemoryIsAppliedAfterAnImport() {
+        val holder = Regex("""(?m)^(?:internal )?object (\w+)[^\n]*\{(?:\n(?!\}).*)*?\n\s+fun load\(context: Context\)""")
+        val held =
+            File("src/main").walk().filter { it.extension == "kt" }
+                .flatMap { holder.findAll(it.readText().replace("\r", "")).map { match -> match.groupValues[1] } }
+                .toSet()
+        val applied = File("src/main/kotlin/dev/nocturne/player/settings/HeldSettings.kt").readText()
+
+        assertTrue("AlbumVersions" in held)
+        assertEquals(emptySet<String>(), held.filterNot { "$it.load(context)" in applied }.toSet())
+    }
+
+    @Test
     fun everyPreferenceFileInTheAppIsAccountedFor() {
         val named = Regex("""getSharedPreferences\("([a-z_]+)"""")
         val found =

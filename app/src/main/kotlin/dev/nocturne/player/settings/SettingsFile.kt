@@ -45,6 +45,9 @@ private val staysHere =
 /** The user's own keys for other services; exported only when asked for. */
 private val apiKeys = mapOf("lastfm" to setOf("api_key", "secret"), "logos" to setOf("audiodb_key", "fanart_key"))
 
+/** A record of what has been done, so importing adds to it rather than replacing it. */
+private val addedTo = setOf("lyrics" to "used_tags")
+
 private const val APP = "Nocturne"
 private const val FORMAT = 1
 
@@ -134,8 +137,8 @@ internal data class SettingsChange(
 
 /**
  * Turns what [file] holds [now] into what's [wanted]. A setting the import
- * doesn't name goes back to usual, except an API key, and Favorites is left
- * alone if its playlist isn't on this phone.
+ * doesn't name goes back to usual, except an API key or a record of what has
+ * been done here, and Favorites is left alone if its playlist isn't on this phone.
  */
 internal fun changeFor(
     file: String,
@@ -147,12 +150,20 @@ internal fun changeFor(
     val keep = if (missing) setOf(FAVORITES_KEY) else emptySet()
     val remove =
         now.keys.filterTo(mutableSetOf()) {
-            travels(file, it) && it !in keep && it !in wanted && !isApiKey(file, it)
+            travels(file, it) && it !in keep && it !in wanted && !isApiKey(file, it) && file to it !in addedTo
         }
     // A value of another kind than the one held would crash whatever reads it.
-    val put = wanted.filter { (key, value) -> key !in keep && sameKind(now[key], value) }
+    val put =
+        wanted
+            .filter { (key, value) -> key !in keep && sameKind(now[key], value) }
+            .mapValues { (key, value) -> if (file to key in addedTo) joined(now[key], value) else value }
     return SettingsChange(remove, put)
 }
+
+private fun joined(
+    held: Any?,
+    value: Any,
+): Any = if (held is Set<*> && value is Set<*>) (held + value).filterNotNull().toSet() else value
 
 private fun sameKind(
     held: Any?,
