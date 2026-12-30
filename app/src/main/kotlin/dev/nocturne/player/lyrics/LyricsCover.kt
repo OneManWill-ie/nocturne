@@ -1,5 +1,6 @@
 package dev.nocturne.player.lyrics
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,6 +61,7 @@ import dev.nocturne.library.lyrics.seekTarget
 import dev.nocturne.player.art.cachedBackdrop
 import dev.nocturne.player.art.loadBackdrop
 import dev.nocturne.player.files.FileAccess
+import dev.nocturne.player.ui.FullRate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -244,17 +246,21 @@ private fun Following(
             held = false
         }
     }
+    val context = LocalContext.current
     LaunchedEffect(list, line, held) {
-        if (!held) list.centre(line.coerceAtLeast(0))
+        if (!held) list.centre(context, line.coerceAtLeast(0))
     }
 }
 
-private suspend fun LazyListState.centre(index: Int) {
+private suspend fun LazyListState.centre(
+    context: Context,
+    index: Int,
+) {
     fun shown() = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
     if (shown() == null) scrollToItem(index)
     val item = shown() ?: return
     val middle = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-    animateScrollBy((item.offset + item.size / 2 - middle).toFloat())
+    FullRate.during(context) { animateScrollBy((item.offset + item.size / 2 - middle).toFloat()) }
 }
 
 /**

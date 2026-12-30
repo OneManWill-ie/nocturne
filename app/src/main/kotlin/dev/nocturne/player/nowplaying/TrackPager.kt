@@ -1,5 +1,6 @@
 package dev.nocturne.player.nowplaying
 
+import android.content.Context
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.scrollable
@@ -22,8 +23,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.media3.common.Player
+import dev.nocturne.player.ui.FullRate
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -115,6 +118,7 @@ private fun KeepInStep(
     nowPlaying: NowPlaying,
     elsewhere: InteractionSource?,
 ) {
+    val context = LocalContext.current
     val finger = remember(pager) { Finger() }
     val playing by rememberUpdatedState(nowPlaying.index)
     val version by rememberUpdatedState(nowPlaying.queueVersion)
@@ -140,7 +144,7 @@ private fun KeepInStep(
                 player.seekToDefaultPosition(skipTo)
             } else {
                 // Its own scope: a finger interrupting the scroll must not end the watching.
-                coroutineScope { launch { pager.follow(player.currentMediaItemIndex) } }
+                coroutineScope { launch { pager.follow(context, player.currentMediaItemIndex) } }
             }
         }
     }
@@ -187,9 +191,16 @@ fun swipedTo(
     count: Int,
 ): Int? = page.takeIf { from != null && it != from && it != playing && it < count }
 
-private suspend fun PagerState.follow(index: Int) {
+private suspend fun PagerState.follow(
+    context: Context,
+    index: Int,
+) {
     if (index == currentPage || index !in 0 until pageCount) return
-    if (abs(index - currentPage) == 1) animateScrollToPage(index) else scrollToPage(index)
+    if (abs(index - currentPage) == 1) {
+        FullRate.during(context) { animateScrollToPage(index) }
+    } else {
+        scrollToPage(index)
+    }
 }
 
 private const val AT_REST = 0.01f

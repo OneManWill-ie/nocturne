@@ -39,6 +39,7 @@ import dev.nocturne.player.nowplaying.Titles
 import dev.nocturne.player.playlists.SWIPE_REMOVE
 import dev.nocturne.player.ui.Appearance
 import dev.nocturne.player.ui.BackRow
+import dev.nocturne.player.ui.FullRate
 import dev.nocturne.player.ui.SWIPE_BACK
 import dev.nocturne.player.ui.SectionTitle
 import dev.nocturne.player.ui.TextTabs
@@ -212,6 +213,11 @@ private fun LayoutSettings(actions: LibraryActions) {
     }
     PreferenceSwitch("Swipe right to go back from a page", SWIPE_BACK)
     PreferenceSwitch("Swipe a song sideways to remove it from a playlist", SWIPE_REMOVE)
+    PreferenceSwitch("Full refresh rate for moving lyrics and song changes", FullRate.KEY, default = true)
+    SettingNote(
+        "Some phones slow the screen down when it isn't being touched, which makes these look less smooth.",
+        Modifier.padding(SettingSide, 0.dp),
+    )
     ScrollingChoices()
 }
 
@@ -219,10 +225,11 @@ private fun LayoutSettings(actions: LibraryActions) {
 private fun PreferenceSwitch(
     title: String,
     key: String,
+    default: Boolean = false,
 ) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    var on by remember { mutableStateOf(preferences.getBoolean(key, false)) }
+    var on by remember { mutableStateOf(preferences.getBoolean(key, default)) }
     SettingSwitch(title, on) {
         on = it
         preferences.edit().putBoolean(key, it).apply()
