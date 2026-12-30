@@ -50,6 +50,7 @@ import dev.nocturne.library.online.Offer
 import dev.nocturne.library.online.Offers
 import dev.nocturne.library.online.PictureSearch
 import dev.nocturne.library.online.PictureSource
+import dev.nocturne.library.online.PixelSize
 import dev.nocturne.library.online.SearchKeys
 import dev.nocturne.library.online.bandByAlbum
 import dev.nocturne.library.online.bandsNamed
@@ -245,6 +246,11 @@ private fun Tile(
     LaunchedEffect(offer.preview) {
         picture = withContext(Dispatchers.IO) { HttpWeb.get(offer.preview)?.let(::previewOf) }
     }
+    // Of the one that would be kept, which the preview is often a smaller copy of.
+    var size by remember(offer.full) { mutableStateOf<PixelSize?>(null) }
+    LaunchedEffect(offer.full) {
+        size = withContext(Dispatchers.IO) { HttpWeb.pictureSize(offer.full) }
+    }
     Column(modifier.clickable(onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth()
@@ -264,14 +270,21 @@ private fun Tile(
                 )
             }
         }
-        Text(
-            listOf(offer.source.label, offer.note).filter(String::isNotEmpty).joinToString(" · "),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Blank until known, so nothing moves when it is.
+        Caption(size?.let { "${it.width} × ${it.height}" }.orEmpty())
+        Caption(listOf(offer.source.label, offer.note).filter(String::isNotEmpty).joinToString(" · "))
     }
+}
+
+@Composable
+private fun Caption(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** A picture small enough to show in a list; null if it can't be read. */

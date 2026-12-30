@@ -38,15 +38,39 @@ object HttpWeb : Web {
         return answer.body
     }
 
+    /**
+     * How big the picture at [url] is, reading no more of it than says so; null
+     * if that can't be had. Not tried again: it is only worth knowing.
+     */
+    fun pictureSize(url: String): PixelSize? =
+        try {
+            val connection = open(url)
+            try {
+                connection.setRequestProperty("Range", "bytes=0-${HEADER_MOST - 1}")
+                val status = connection.responseCode
+                val sent = status == HttpURLConnection.HTTP_OK || status == HttpURLConnection.HTTP_PARTIAL
+                if (sent) connection.inputStream.use(::sizeFrom) else null
+            } finally {
+                connection.disconnect()
+            }
+        } catch (ignored: IOException) {
+            null
+        }
+
+    private fun open(url: String): HttpURLConnection {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = TIMEOUT_MS
+        connection.readTimeout = TIMEOUT_MS
+        connection.setRequestProperty("User-Agent", name)
+        return connection
+    }
+
     private class Answer(val body: ByteArray? = null, val busy: Boolean = true)
 
     private fun attempt(url: String): Answer =
         try {
-            val connection = URL(url).openConnection() as HttpURLConnection
+            val connection = open(url)
             try {
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.setRequestProperty("User-Agent", name)
                 val status = connection.responseCode
                 val body =
                     when {
