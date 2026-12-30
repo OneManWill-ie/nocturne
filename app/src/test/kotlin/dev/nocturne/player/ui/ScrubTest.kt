@@ -124,6 +124,89 @@ class ScrubTest {
         assertNull(step.run)
     }
 
+    // A letter is a small part of a long list: four rows of 64, C from row 40.
+    private val long =
+        List(20) { "Abba" } + List(20) { "Beck" } + listOf("Cake", "Can", "Cell", "Chic") + List(20) { "Doors" }
+
+    private val onCan = TRACK * 41.5f / 63
+
+    private fun longScrub(): Scrub {
+        val rows =
+            object : ScrubList {
+                override val total = long.size
+                override val label: RowLabel = { row, letters -> sectionLetter(long[row], letters) }
+
+                override fun place() = 0f
+
+                override fun centreRow() = 41
+            }
+        return Scrub(rows, ScrubSizes(56f, 24f, 24f, 32f, 200f, 48f), true)
+    }
+
+    private fun leaning(x: Float): Pair<Scrub, ScrubStep> {
+        val scrub = longScrub()
+        scrub.move(BACK, onCan, TRACK)
+        return scrub to scrub.move(x, onCan, TRACK)
+    }
+
+    @Test
+    fun theLettersAreaGrowsTheFurtherTheFingerLeans() {
+        val lengths =
+            listOf(-1f, -20f, -40f, -55f).map { x ->
+                val step = leaning(x).second
+                assertEquals("C", step.label)
+                assertEquals(false, step.pulled)
+                assertEquals(ScrubTo.Stay, step.to)
+                step.run!!.endInclusive - step.run!!.start
+            }
+
+        assertEquals(lengths.sorted(), lengths)
+        assertEquals(true, lengths.last() > 2 * lengths.first())
+    }
+
+    @Test
+    fun aWobbleWhileLeaningDoesNotChangeTheLetter() {
+        val straight = longScrub()
+        straight.move(BACK, onCan, TRACK)
+        assertEquals("B", straight.move(BACK, onCan - 30f, TRACK).label)
+
+        val scrub = leaning(-50f).first
+
+        assertEquals("C", scrub.move(-50f, onCan - 30f, TRACK).label)
+    }
+
+    @Test
+    fun goingWellPastItWhileLeaningStillChangesLetter() {
+        val (scrub, start) = leaning(-20f)
+        val top = start.run!!.start
+
+        val step = scrub.move(-20f, top - 1f, TRACK)
+
+        assertEquals("B" to ScrubTo.Row(39), step.label to step.to)
+        // And it takes a move back of its own to undo.
+        assertEquals("B", scrub.move(-20f, top, TRACK).label)
+    }
+
+    @Test
+    fun rightOutTakesTheLetterItWasLeaningOn() {
+        val (scrub, _) = leaning(-40f)
+
+        val step = scrub.move(PULLED, onCan, TRACK)
+
+        assertEquals(true, step.pulled)
+        assertEquals("CA" to ScrubTo.Stay, step.label to step.to)
+    }
+
+    @Test
+    fun backInTheStripItCarriesOnWithoutAJump() {
+        val (scrub, _) = leaning(-40f)
+
+        val back = scrub.move(BACK, onCan, TRACK)
+
+        assertEquals(ScrubTo.Stay, back.to)
+        assertNull(back.run)
+    }
+
     @Test
     fun aStretchSqueezedAgainstAnEndStillReachesIt() {
         val stretch = stretchAround(finger = 10f, value = 0.5f, length = 400f, track = 1000f, room = 48f)

@@ -141,14 +141,14 @@ private fun Grip(
         val now = held
         Bar(track, now, { position }, Modifier.align(Alignment.TopEnd))
         // Pulled out, the hand is over the right side: a second bar goes down the left.
-        if (now?.step?.run != null) {
+        if (now?.step?.pulled == true) {
             Bar(track, now, { position }, Modifier.align(Alignment.TopStart).offset { IntOffset(-across, 0) })
         }
         if (now != null) HeldBubble(now, track, across)
     }
 }
 
-/** The grip on its track, with the letter's own stretch of it while pulled out. */
+/** The grip on its track, with the letter's own stretch of it while it is held to one. */
 @Composable
 private fun Bar(
     track: Dp,
@@ -199,7 +199,7 @@ private fun BoxScope.HeldBubble(
     across: Int,
 ) {
     val label = held.step.label ?: return
-    if (held.step.run == null) {
+    if (!held.step.pulled) {
         val down = (track - GripHeight) * held.step.grip
         Bubble(label, Modifier.align(Alignment.TopEnd).offset(x = -TouchWidth - Gap, y = down))
     } else {

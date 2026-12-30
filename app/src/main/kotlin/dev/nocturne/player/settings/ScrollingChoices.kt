@@ -32,7 +32,8 @@ fun ScrollingChoices() {
     }
     SettingNote(
         "While dragging the grip, move your finger left to go through CA, CE, CO within the letter. " +
-            "A second bar shows down the left meanwhile. Move back to carry on as before.",
+            "The further left you go, the harder it is to slip onto another first letter. " +
+            "A second bar shows down the left once right out. Move back to carry on as before.",
         Modifier.padding(SettingSide, 0.dp),
     )
     if (second) {
