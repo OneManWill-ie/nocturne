@@ -1,8 +1,10 @@
 name: ci
 
+# Not on every push: the same build is run before each commit, and on a private
+# repository each run comes out of the month's Actions minutes.
 on:
-  push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
