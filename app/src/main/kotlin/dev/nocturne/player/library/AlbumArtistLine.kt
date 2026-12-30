@@ -34,21 +34,29 @@ object AlbumArtistLine {
         track: TrackEntity,
         albumArtist: String,
         after: (String) -> String? = { null },
-    ): String? {
-        val owners = tagValues(track.albumArtist).ifEmpty { listOf(albumArtist) }
-        val whole = !hidden || track.artist == null
-        if (whole && displayArtist(track.artist) == albumArtist) return null
-        val names = if (whole) track.artist else artistsBesides(track.artist, owners)
-        val owned = owners.map(String::lowercase)
-        val said =
-            tagValues(names).joinToString(";") { name ->
-                val more = if (name.lowercase() in owned) null else after(name)
-                if (more == null) name else "$name $more"
-            }
-        return if (whole || said.isNotEmpty()) displayArtist(said.ifEmpty { null }) else null
-    }
+    ): String? = albumArtistUnder(hidden, track, albumArtist, after)
 
     private fun preferences(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
     private const val KEY = "hide_album_artist"
+}
+
+/** [AlbumArtistLine.under] with the setting passed in. */
+internal fun albumArtistUnder(
+    hidden: Boolean,
+    track: TrackEntity,
+    albumArtist: String,
+    after: (String) -> String? = { null },
+): String? {
+    val owners = tagValues(track.albumArtist).ifEmpty { listOf(albumArtist) }
+    val whole = !hidden || track.artist == null
+    if (whole && displayArtist(track.artist) == albumArtist) return null
+    val names = if (whole) track.artist else artistsBesides(track.artist, owners)
+    val owned = owners.map(String::lowercase)
+    val said =
+        tagValues(names).joinToString(";") { name ->
+            val more = if (name.lowercase() in owned) null else after(name)
+            if (more == null) name else "$name $more"
+        }
+    return if (whole || said.isNotEmpty()) displayArtist(said.ifEmpty { null }) else null
 }
