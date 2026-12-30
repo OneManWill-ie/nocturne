@@ -5,6 +5,7 @@ import dev.nocturne.library.tags.FolderArt
 import dev.nocturne.playback.wake.applyPlayButtonStart
 import dev.nocturne.player.library.AlbumArtistLine
 import dev.nocturne.player.library.AlbumVersions
+import dev.nocturne.player.library.BandChoices
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
 import dev.nocturne.player.library.KeepFileDates
@@ -27,6 +28,7 @@ internal fun applyHeldSettings(context: Context) {
     DiscTitles.load(context)
     KeepFileDates.load(context)
     AlbumVersions.load(context)
+    BandChoices.load(context)
     SongParts.load(context)
     LyricStore(context).readTagsUnderChosenNames()
     FolderArt.enabled = AppearanceStore(context).load().folderArt

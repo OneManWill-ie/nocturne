@@ -157,7 +157,7 @@ object Id3v2Parser {
             "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK",
             "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK",
             "REPLAYGAIN_REFERENCE_LOUDNESS",
-            "DISCNAME", "DISCSUBTITLE",
+            "DISCNAME", "DISCSUBTITLE", "BANDMEMBERS",
             -> builder.apply(key, value.substringBefore('\u0000').trim())
         }
     }

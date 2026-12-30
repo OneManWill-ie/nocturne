@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.nocturne.library.browse.AlbumVersion
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
 import dev.nocturne.library.browse.count
@@ -38,6 +37,9 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.art.AlbumArt
 import dev.nocturne.player.art.ShowsCover
+import dev.nocturne.player.artists.BandRows
+import dev.nocturne.player.artists.memberActivity
+import dev.nocturne.player.artists.rememberAlbumBands
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.GrippedColumn
@@ -53,20 +55,19 @@ import dev.nocturne.player.ui.rowTaps
 @Composable
 fun AlbumPage(
     album: TrackGroup,
-    currentId: String?,
+    state: LibraryState,
     actions: LibraryActions,
     menus: Menus,
-    versions: List<AlbumVersion> = emptyList(),
 ) {
+    val currentId = state.currentId
+    val bands = rememberAlbumBands(album, BandRows(state, actions, menus), BandChoices.settings)
     val tracks = album.tracks
     val selection = LocalSelection.current
     val named = DiscTitles.shown
     val headings = remember(tracks, named) { discHeadings(tracks, named) }
     ShowsCover(tracks.firstOrNull()?.path)
     val parts = rememberPartRows(tracks)
-    val others: @Composable () -> Unit = {
-        VersionPicker(versions, album.key) { actions.navigator.replace(DetailKind.Album, it) }
-    }
+    val others: @Composable () -> Unit = { OtherVersions(album, state, actions) }
     val rows: LazyListScope.() -> Unit = {
         // No songs until their parts are known, or titles would change under the eye.
         if (parts != null) {
@@ -78,6 +79,7 @@ fun AlbumPage(
                         title = parts[index]?.title ?: track.title,
                         shape = shape,
                         albumArtist = album.detail,
+                        after = { bands.after(it, track) },
                         isCurrent = currentId == track.id.toString(),
                         onClick = { actions.play(tracks, index) },
                         onLongClick = {
@@ -88,6 +90,7 @@ fun AlbumPage(
                     )
                 }
             }
+            memberActivity(bands.activity, bands.rows)
         }
     }
     if (isWide()) {
@@ -114,6 +117,17 @@ fun AlbumPage(
             }
         }
     }
+}
+
+/** The way to this album's other versions, where it has any. */
+@Composable
+private fun OtherVersions(
+    album: TrackGroup,
+    state: LibraryState,
+    actions: LibraryActions,
+) {
+    val versions = state.catalog.versions[album.key].orEmpty()
+    VersionPicker(versions, album.key) { actions.navigator.replace(DetailKind.Album, it) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -187,6 +201,7 @@ private fun NumberedRow(
     title: String,
     shape: RowShape,
     albumArtist: String,
+    after: (String) -> String?,
     isCurrent: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -220,13 +235,14 @@ private fun NumberedRow(
                 )
             }
             // Only worth a line when it isn't simply the album's artist.
-            val artist = AlbumArtistLine.under(track, albumArtist)
+            val artist = AlbumArtistLine.under(track, albumArtist, after)
             if (artist != null) {
                 Text(
                     artist,
                     style = MaterialTheme.typography.bodySmall,
                     color = quiet,
-                    maxLines = 1,
+                    // "(of Band)" makes for a long line.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

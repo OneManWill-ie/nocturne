@@ -43,6 +43,7 @@ enum class DetailKind {
     History,
     Year,
     Decade,
+    BandMembers,
 }
 
 /** A page of its own, held by key so it follows rescans. */

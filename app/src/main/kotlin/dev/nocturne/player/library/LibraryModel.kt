@@ -89,6 +89,11 @@ class LibraryState(
     /** Null until the files have been read. */
     val playlists: List<TrackGroup>?,
 ) {
+    private val artistNames by lazy { (catalog.artists + catalog.albumArtists).mapTo(HashSet()) { it.key } }
+
+    /** Whether there is a page to go to for [name]. */
+    fun hasArtist(name: String): Boolean = name.lowercase() in artistNames
+
     /** The rated lists first, then the files. */
     val allPlaylists: List<TrackGroup> get() = catalog.smart + playlists.orEmpty()
 

@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import dev.nocturne.player.ui.BackRow
 
@@ -67,15 +68,18 @@ fun <T> PageChoices(
 fun SettingSwitch(
     title: String,
     on: Boolean,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
+    val row = Modifier.fillMaxWidth().toggleable(on, enabled = enabled, onValueChange = onChange)
     Row(
-        modifier = Modifier.fillMaxWidth().toggleable(on, onValueChange = onChange).padding(SettingSide, ChoiceGap),
+        modifier = row.padding(SettingSide, ChoiceGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RadioGap),
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = null)
+        val words = if (enabled) Modifier.weight(1f) else Modifier.weight(1f).alpha(GREYED)
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = words)
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -110,3 +114,4 @@ fun SettingNote(
 val SettingSide = 16.dp
 private val ChoiceGap = 8.dp
 private val RadioGap = 12.dp
+private const val GREYED = 0.4f

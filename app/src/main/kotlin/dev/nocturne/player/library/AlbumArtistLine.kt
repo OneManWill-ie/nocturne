@@ -26,14 +26,26 @@ object AlbumArtistLine {
         hidden = value
     }
 
-    /** The artists to name under [track] on a page headed [albumArtist], or null for no line. */
+    /**
+     * The artists to name under [track] on a page headed [albumArtist], or null
+     * for no line. [after] is said after the name of anyone but the album artist.
+     */
     fun under(
         track: TrackEntity,
         albumArtist: String,
+        after: (String) -> String? = { null },
     ): String? {
-        if (!hidden || track.artist == null) return displayArtist(track.artist).takeIf { it != albumArtist }
         val owners = tagValues(track.albumArtist).ifEmpty { listOf(albumArtist) }
-        return artistsBesides(track.artist, owners)?.let(::displayArtist)
+        val whole = !hidden || track.artist == null
+        if (whole && displayArtist(track.artist) == albumArtist) return null
+        val names = if (whole) track.artist else artistsBesides(track.artist, owners)
+        val owned = owners.map(String::lowercase)
+        val said =
+            tagValues(names).joinToString(";") { name ->
+                val more = if (name.lowercase() in owned) null else after(name)
+                if (more == null) name else "$name $more"
+            }
+        return if (whole || said.isNotEmpty()) displayArtist(said.ifEmpty { null }) else null
     }
 
     private fun preferences(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)

@@ -296,7 +296,8 @@ private fun GroupMenu(
             MenuChoice(Glyphs.Next, "Play next", "Next") { actions.playNext(group.tracks) },
             MenuChoice(Glyphs.QueueAdd, "Add to queue", "Queue") { actions.addToQueue(group.tracks) },
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = group.tracks },
-        )
+            // A band member named only in a tag has no songs to do any of this with.
+        ).takeIf { group.tracks.isNotEmpty() }.orEmpty()
     val logo = if (isArtist) rememberLogo(group, musicRoot) else null
     val subject = subjectOf(group, isArtist)
     // Nothing goes behind a logo that has the cover picture behind it.

@@ -23,6 +23,8 @@ data class ParsedTags(
     val rgAlbumPeak: Double? = null,
     val rgReferenceLoudness: Double? = null,
     val ratingStars: Int = 0,
+    /** The raw BANDMEMBERS field, lines and all; see [dev.nocturne.library.browse.parseBandMembers]. */
+    val bandMembers: String? = null,
 )
 
 /** ReplayGain gain/peak string parsing ("−6.51 dB", "0.978151", etc.). */

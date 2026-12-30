@@ -181,6 +181,9 @@ private fun LayoutSettings(actions: LibraryActions) {
     Setting("Artist page", "Albums, songs, and how many covers in a row") {
         actions.navigator.open(DetailKind.ArtistLayout, "")
     }
+    Setting("Band members", "Who is in a group, from BANDMEMBERS tags") {
+        actions.navigator.open(DetailKind.BandMembers, "")
+    }
     Setting("Artist and playlist pictures", "Band logos, icons, and where they are saved") {
         actions.navigator.open(DetailKind.Logos, "")
     }

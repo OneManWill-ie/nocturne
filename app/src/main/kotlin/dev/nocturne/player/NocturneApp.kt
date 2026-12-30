@@ -34,6 +34,7 @@ import dev.nocturne.player.files.ScanCard
 import dev.nocturne.player.info.MenusAndInfo
 import dev.nocturne.player.library.AlbumVersions
 import dev.nocturne.player.library.AppLibrary
+import dev.nocturne.player.library.BandChoices
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.LibraryScan
 import dev.nocturne.player.library.LibraryScreen
@@ -155,10 +156,13 @@ private fun rememberCatalog(
     val history = rememberPlayHistory()
     val stars = LocalAppearance.current.stars
     val versions = AlbumVersions.settings
-    LaunchedEffect(marked, musicRoot, history, stars, SortWords.ignored, versions) {
+    // Only what changes the catalogue, so ticking who is listed doesn't build it again.
+    val bandInfo = BandChoices.settings.info()
+    LaunchedEffect(marked, musicRoot, history, stars, SortWords.ignored, versions, bandInfo) {
         catalog =
             withContext(Dispatchers.Default) {
-                val built = buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder, versions.grouping())
+                val built =
+                    buildCatalog(marked.tracks, musicRoot, marked.favoriteOrder, versions.grouping(), bandInfo)
                 built.copy(smart = built.smart.filter { stars || !it.key.startsWith(RATED) }).withPlays(history)
             }
     }

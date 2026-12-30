@@ -39,6 +39,7 @@ object TagParser {
             trackNumber = trackNumber ?: other.trackNumber,
             year = year ?: other.year,
             genre = genre ?: other.genre,
+            bandMembers = bandMembers ?: other.bandMembers,
         )
 
     /**

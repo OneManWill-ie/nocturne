@@ -14,6 +14,7 @@ internal val SettingsFiles =
         "artist_backings",
         "artist_colours",
         "artists",
+        "bands",
         "history",
         "holds",
         "lastfm",

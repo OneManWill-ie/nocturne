@@ -42,6 +42,7 @@ import dev.nocturne.player.playlists.PlaylistPage
 import dev.nocturne.player.settings.AppearancePage
 import dev.nocturne.player.settings.ArtistsPage
 import dev.nocturne.player.settings.BackupPage
+import dev.nocturne.player.settings.BandsPage
 import dev.nocturne.player.settings.ButtonRowPage
 import dev.nocturne.player.settings.CarStartPage
 import dev.nocturne.player.settings.LastFmPage
@@ -121,9 +122,7 @@ private fun SettingsPageOf(
         DetailKind.Tabs -> TabsPage(tabs, back)
         DetailKind.Favorites -> FavoritesPage(state, actions)
         DetailKind.LastFm -> LastFmPage(back)
-        DetailKind.Artists -> ArtistsPage(back)
-        DetailKind.ArtistLayout -> ArtistLayoutPage(back)
-        DetailKind.Logos -> LogoPage(back)
+        in ArtistPages -> ArtistSettingsOf(kind, back)
         DetailKind.Widgets -> WidgetsPage(back)
         DetailKind.Appearance -> AppearancePage(back)
         DetailKind.Backup -> BackupPage(state.musicRoot, back)
@@ -131,6 +130,23 @@ private fun SettingsPageOf(
         DetailKind.AlbumVersions -> VersionsPage(back)
         in PlayerPages -> PlayerPageOf(kind, back)
         else -> SettingsPage(state, actions)
+    }
+}
+
+private val ArtistPages =
+    setOf(DetailKind.Artists, DetailKind.ArtistLayout, DetailKind.BandMembers, DetailKind.Logos)
+
+/** The settings that are about artists. */
+@Composable
+private fun ArtistSettingsOf(
+    kind: DetailKind,
+    back: () -> Unit,
+) {
+    when (kind) {
+        DetailKind.Artists -> ArtistsPage(back)
+        DetailKind.ArtistLayout -> ArtistLayoutPage(back)
+        DetailKind.BandMembers -> BandsPage(back)
+        else -> LogoPage(back)
     }
 }
 
@@ -188,10 +204,7 @@ private fun GroupPage(
     }
     when (destination.kind) {
         DetailKind.Artist, DetailKind.AlbumArtist -> ArtistPage(group, state, actions, menus)
-        DetailKind.Album -> {
-            val versions = state.catalog.versions[group.key].orEmpty()
-            AlbumPage(group, state.currentId, actions, menus, versions)
-        }
+        DetailKind.Album -> AlbumPage(group, state, actions, menus)
         DetailKind.Playlist ->
             if (group.lines != null) {
                 PlaylistPage(group, state, actions, menus)

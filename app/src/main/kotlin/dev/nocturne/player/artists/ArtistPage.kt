@@ -1,13 +1,11 @@
 package dev.nocturne.player.artists
 
-import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,14 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,7 +21,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,9 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.library.browse.albumYear
-import dev.nocturne.library.browse.count
-import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.LocalCovered
 import dev.nocturne.player.art.LocalPageCover
@@ -58,11 +44,10 @@ import dev.nocturne.player.art.PageCover
 import dev.nocturne.player.art.ShadeGoneAt
 import dev.nocturne.player.art.ShowsCover
 import dev.nocturne.player.art.shadeStrength
-import dev.nocturne.player.library.AlbumTile
+import dev.nocturne.player.library.BandChoices
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.LibraryState
 import dev.nocturne.player.library.Menus
-import dev.nocturne.player.library.TrackRow
 import dev.nocturne.player.logos.ArtistTitle
 import dev.nocturne.player.logos.Logo
 import dev.nocturne.player.logos.LogoBacking
@@ -82,14 +67,9 @@ import dev.nocturne.player.pictures.PictureStore
 import dev.nocturne.player.pictures.artistSubject
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.DarkStatusIcons
-import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.GrippedColumn
 import dev.nocturne.player.ui.LocalSelection
-import dev.nocturne.player.ui.PlayButtons
-import dev.nocturne.player.ui.SectionTitle
-import dev.nocturne.player.ui.Selection
 import dev.nocturne.player.ui.isWide
-import dev.nocturne.player.ui.picks
 
 /** A name, over a picture or not, the artist's albums in a grid, then every song. */
 @Composable
@@ -100,18 +80,14 @@ fun ArtistPage(
     menus: Menus,
 ) {
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
-    var byName by remember { mutableStateOf(preferences.getBoolean(BY_NAME, false)) }
-    var descending by remember { mutableStateOf(preferences.getBoolean(DESCENDING, false)) }
-    val shown = rememberArtistShown(artist, state.catalog, byName, descending)
+    val sort = rememberAlbumSort()
+    val shown = rememberArtistShown(artist, state.catalog, sort.byName, sort.descending)
     val albums = shown.albums
     val songs = shown.songs
-    val sort: (Boolean, Boolean) -> Unit = { name, down ->
-        byName = name
-        descending = down
-        preferences.edit().putBoolean(BY_NAME, name).putBoolean(DESCENDING, down).apply()
-    }
     val selection = LocalSelection.current
+    val bandSettings = BandChoices.settings
+    val bands = rememberBandParts(artist, state.catalog, bandSettings)
+    val rows = BandRows(state, actions, menus)
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
     val layout = remember { ArtistLayoutStore(context).load() }
@@ -121,7 +97,6 @@ fun ArtistPage(
     val shownAlbums = if (layout.albums) albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
-    val heading: @Composable (String) -> Unit = { title -> SortedHeading(title, byName, descending, sort) }
     val page = LocalPageCover.current
     val goneAt = with(LocalDensity.current) { ShadeGoneAt.toPx() }
     // A pale shade behind the arrow and the clock wants them dark.
@@ -131,33 +106,44 @@ fun ArtistPage(
     DarkStatusIcons(onPale)
     val raised = !look.picture && raisesLogo(look.logo.logo, look.tall)
     val tint = if (onPale) Color.Black else LocalContentColor.current
-    UnderArrow(raised, arrow = { ArtistArrow(artist, state, actions, menus, tint) }) { below, list ->
+    val arrow: @Composable () -> Unit = { ArtistArrow(artist, state, actions, menus, tint, bands.listed != null) }
+    UnderArrow(raised, arrow) { below, list ->
+        val jump = jumpToActivity(list, bands.activity)
         GrippedColumn(below, list) {
             item {
-                val hold = { menus.group(DetailKind.Artist, artist) }
-                if (look.picture) {
-                    Banner(artist, picture, shown.totals, look.logo, hold)
-                } else {
-                    PlainHeader(artist, shown.totals, look, raised, hold)
-                }
+                // A member with no songs of their own has nothing to count.
+                val totals = if (artist.tracks.isEmpty()) artist.detail else shown.totals
+                ArtistHeader(artist, totals, picture, look, raised) { menus.group(DetailKind.Artist, artist) }
             }
-            item {
-                PlayButtons(
-                    onPlay = { actions.play(songs) },
-                    onShuffle = { actions.shuffle(songs) },
-                    onQueue = { actions.addToQueue(songs) },
+            val contents =
+                ArtistContents(
+                    albums = shownAlbums,
+                    perRow = perRow,
+                    own = songs,
+                    listSongs = layout.songsShown(shownAlbums.size),
+                    bands = bands,
+                    jump = jump,
                 )
-            }
-            if (shownAlbums.isNotEmpty()) {
-                item { heading("Albums") }
-                albumGrid(shownAlbums, perRow, actions, menus)
-            }
-            if (layout.songsShown(shownAlbums.size)) {
-                // Whichever section comes first carries the sort button.
-                item { if (shownAlbums.isEmpty()) heading("All songs") else SectionTitle("All songs") }
-                songRows(songs, state.currentId, actions, menus, selection)
-            }
+            artistSections(contents, rows, selection) { SortButton(sort) }
         }
+    }
+}
+
+/** The artist's name or logo, over their picture or on its own. */
+@Suppress("LongParameterList") // what either header shows
+@Composable
+private fun ArtistHeader(
+    artist: TrackGroup,
+    totals: String,
+    picture: String?,
+    look: ArtistLook,
+    raised: Boolean,
+    onHold: () -> Unit,
+) {
+    if (look.picture) {
+        Banner(artist, picture, totals, look.logo, onHold)
+    } else {
+        PlainHeader(artist, totals, look, raised, onHold)
     }
 }
 
@@ -170,93 +156,8 @@ private fun ArtistArrow(
     actions: LibraryActions,
     menus: Menus,
     tint: Color,
-) = BackRow(actions.navigator::back, tint = tint) { LogoMenu(artist, state.musicRoot, menus) }
-
-@Suppress("LongParameterList") // one list and what its rows do
-private fun LazyListScope.songRows(
-    songs: List<TrackEntity>,
-    currentId: String?,
-    actions: LibraryActions,
-    menus: Menus,
-    selection: Selection,
-) {
-    itemsIndexed(songs, key = { _, t -> t.id }) { index, track ->
-        TrackRow(
-            track = track,
-            isCurrent = currentId == track.id.toString(),
-            onClick = { actions.play(songs, index) },
-            onLongClick = {
-                menus.track(track, rest = songs.drop(index)) {
-                    selection.start(picks(songs), track.id.toString())
-                }
-            },
-        )
-    }
-}
-
-/** Rows of covers, scrolling with the rest of the page. */
-private fun LazyListScope.albumGrid(
-    albums: List<TrackGroup>,
-    perRow: Int,
-    actions: LibraryActions,
-    menus: Menus,
-) {
-    items(albums.chunked(perRow), key = { "albums:${it.first().key}" }) { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = GridPadding)) {
-            for (album in row) {
-                Box(Modifier.weight(1f)) {
-                    AlbumTile(
-                        album = album,
-                        onClick = { actions.navigator.open(DetailKind.Album, album.key) },
-                        onLongClick = { menus.group(DetailKind.Album, album) },
-                        subtitle = albumYear(album)?.toString() ?: count(album.tracks.size, "song"),
-                    )
-                }
-            }
-            // A short last row keeps its covers the same size as the others.
-            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
-/** A section's name, with how the albums and the songs under them are ordered. */
-@Composable
-private fun SortedHeading(
-    title: String,
-    byName: Boolean,
-    descending: Boolean,
-    onSort: (byName: Boolean, descending: Boolean) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-
-    @Composable
-    fun choice(
-        label: String,
-        chosen: Boolean,
-        pick: () -> Unit,
-    ) = DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = { if (chosen) Icon(Glyphs.Check, contentDescription = "Chosen") },
-        onClick = {
-            open = false
-            pick()
-        },
-    )
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { SectionTitle(title) }
-        Box {
-            IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = "Sort albums") }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                choice("Year", !byName) { onSort(false, descending) }
-                choice("Name", byName) { onSort(true, descending) }
-                HorizontalDivider()
-                choice("Ascending", !descending) { onSort(byName, false) }
-                choice("Descending", descending) { onSort(byName, true) }
-            }
-        }
-    }
-}
+    memberList: Boolean,
+) = BackRow(actions.navigator::back, tint = tint) { LogoMenu(artist, state.musicRoot, menus, memberList) }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -396,15 +297,12 @@ private val CountGap = 8.dp
 private val RaisedEdge = 16.dp
 private const val HALF_SHADE = 0.5f
 private val WideWashEdge = 8.dp
-private const val BY_NAME = "artist_albums_by_name"
-private const val DESCENDING = "artist_albums_descending"
 private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
 private const val WIDE_BANNER_SHAPE = 4.5f
 private val Scrim = Color.Black.copy(alpha = 0.85f)
 private val Side = 16.dp
 private val LogoHeight = 72.dp
-private val GridPadding = 10.dp
 
 private fun paleShadeShowing(
     page: PageCover,

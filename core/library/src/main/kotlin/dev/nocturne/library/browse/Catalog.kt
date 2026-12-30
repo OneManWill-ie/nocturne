@@ -36,13 +36,15 @@ data class Catalog(
     val grouping: VersionGrouping? = null,
     /** Each album with other versions, by key, to all of them. */
     val versions: Map<String, List<AlbumVersion>> = emptyMap(),
+    /** Who is in which band, when the user wants to know and any tag says. */
+    val bands: BandLibrary? = null,
 ) {
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
     }
 }
 
-private val byName =
+internal val byName =
     Comparator<String> { a, b -> String.CASE_INSENSITIVE_ORDER.compare(NameOrder.filed(a), NameOrder.filed(b)) }
 internal val albumOrder =
     compareBy<TrackEntity>({ it.discNumber ?: 1 }, { it.trackNumber ?: Int.MAX_VALUE })
@@ -53,12 +55,14 @@ internal val albumOrder =
  * [musicRoot] is stripped from folder names. Favorites follow [favoriteOrder]
  * when given, a playlist's order, and title order otherwise. With [grouping],
  * versions of an album are noted, and counted once for artists where grouped.
+ * With [bandInfo], band members are worked out from the tags.
  */
 fun buildCatalog(
     tracks: List<TrackEntity>,
     musicRoot: String,
     favoriteOrder: List<TrackEntity>? = null,
     grouping: VersionGrouping? = null,
+    bandInfo: BandInfo? = null,
 ): Catalog {
     // Title order comes from the database, which knows nothing of passing over words.
     val songs = if (NameOrder.skipped.isNotEmpty()) tracks.sortedWith(compareBy(byName) { it.title }) else tracks
@@ -67,14 +71,19 @@ fun buildCatalog(
     val folders = foldersOf(songs, musicRoot)
     val versions = grouping?.let { versionFamilies(albums, VersionReader(it.rules)) }.orEmpty()
     val totals: (List<TrackEntity>) -> String = { artistTotals(it, versions, grouping) }
+    val tagged = tagGroups(songs, totals) { tagValues(it.artist) }
+    val albumArtists = tagGroups(songs, totals) { albumArtistsOf(it, albumLabels) }
+    val bands = bandInfo?.let { bandsIn(songs) }?.takeIf { it.byBand.isNotEmpty() }
+    val artists =
+        if (bands != null && bandInfo.membersAsArtists) withMembers(tagged, albumArtists, bands) else tagged
     return Catalog(
         tracks = songs,
         favorites = favorites(songs, favoriteOrder),
         albums = albums,
         recentAlbums = albums.sortedByDescending { album -> album.tracks.maxOf { it.arrivedMs } },
-        artists = tagGroups(songs, totals) { tagValues(it.artist) },
+        artists = artists,
         genres = tagGroups(songs) { tagValues(it.genre) },
-        albumArtists = tagGroups(songs, totals) { albumArtistsOf(it, albumLabels) },
+        albumArtists = albumArtists,
         folders = folders,
         folderTree = folderTree(folders, musicRoot),
         years = yearGroups(songs),
@@ -86,6 +95,7 @@ fun buildCatalog(
             ),
         grouping = grouping,
         versions = versions,
+        bands = bands?.let { BandLibrary(it, artists, albumArtists, albums) },
     )
 }
 

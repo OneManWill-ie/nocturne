@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TrackEntity::class, QueueItemEntity::class, PlaybackStateEntity::class, PlayEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -23,6 +23,7 @@ abstract class LibraryDatabase : RoomDatabase() {
         private const val WITH_PLAYS = 3
         private const val WITH_DISC_NAMES = 4
         private const val WITH_ARRIVALS = 5
+        private const val WITH_BAND_MEMBERS = 6
 
         /** v1 -> v2: queue persistence tables (spec-queue §3). */
         private val MIGRATION_1_2: Migration =
@@ -68,6 +69,14 @@ abstract class LibraryDatabase : RoomDatabase() {
                 }
             }
 
+        /** v5 -> v6: who is in a band, as the file's tag says. */
+        private val MIGRATION_5_6: Migration =
+            object : Migration(WITH_ARRIVALS, WITH_BAND_MEMBERS) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `tracks` ADD COLUMN `bandMembers` TEXT")
+                }
+            }
+
         fun getInstance(context: Context): LibraryDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -75,7 +84,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     LibraryDatabase::class.java,
                     "nocturne-library.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { instance = it }
             }

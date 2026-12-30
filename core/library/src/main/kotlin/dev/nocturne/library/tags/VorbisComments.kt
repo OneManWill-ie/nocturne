@@ -61,6 +61,7 @@ object VorbisComments {
             ((b[at + 3].toLong() and 0xFF) shl 24)
     }
 
+    internal const val BAND_MEMBERS = "BANDMEMBERS"
     private val YEAR = Regex("""\d{4}""")
     private val SEVERAL = setOf("ARTIST", "ALBUMARTIST", "ALBUM ARTIST", "GENRE")
     private const val R128_STEPS_PER_DB = 256.0
@@ -78,6 +79,11 @@ object VorbisComments {
         ) {
             if (key.isEmpty() || value.isNullOrEmpty()) return
             val name = key.uppercase()
+            // One field of many lines: the first one given counts, not the last.
+            if (name == BAND_MEMBERS) {
+                fields.putIfAbsent(name, value.substringBefore('\u0000'))
+                return
+            }
             // Several names come as repeated fields or NUL-separated; they are kept joined with ';'.
             fields[name] =
                 if (name in SEVERAL) joined(fields[name], value) else value.substringBefore('\u0000')
@@ -151,6 +157,7 @@ object VorbisComments {
                 rgAlbumPeak = db("REPLAYGAIN_ALBUM_PEAK"),
                 rgReferenceLoudness = db("REPLAYGAIN_REFERENCE_LOUDNESS"),
                 ratingStars = rating,
+                bandMembers = text(BAND_MEMBERS),
             )
         }
     }

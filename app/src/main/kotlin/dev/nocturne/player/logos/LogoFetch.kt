@@ -27,7 +27,9 @@ suspend fun fetchLogo(
         val kept = LogoShelf.fetched(context, artist.name)
         val misses = LogoMisses(context)
         if (!kept.isFile && !misses.missed(artist.name)) {
-            val tags = SongTagReader(context).read(artist.tracks.first().path, emptyMap())
+            // A band member may be on no song at all.
+            val song = artist.tracks.firstOrNull()
+            val tags = song?.let { SongTagReader(context).read(it.path, emptyMap()) }.orEmpty()
             val albums = artist.tracks.mapNotNull { it.album }.distinct()
             val id = taggedArtistId(artist.name, tags)
             val lookup = LogoLookup(HttpWeb)

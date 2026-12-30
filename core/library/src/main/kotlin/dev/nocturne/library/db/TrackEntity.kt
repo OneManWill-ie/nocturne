@@ -46,6 +46,8 @@ data class TrackEntity(
     val discName: String? = null,
     /** When the song arrived, once its file has changed since; see [arrivedMs]. */
     val addedMs: Long? = null,
+    /** The BANDMEMBERS tag as the file has it; member data is worked out from these each time. */
+    val bandMembers: String? = null,
 )
 
 /** What "Recently added" goes by: editing a song's tags doesn't make it new. */

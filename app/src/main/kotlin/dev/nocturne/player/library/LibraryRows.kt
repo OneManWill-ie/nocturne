@@ -43,7 +43,7 @@ import dev.nocturne.player.ui.rowTaps
 @OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongParameterList") // what a row shows and what it does
 @Composable
-private fun MediaRow(
+internal fun MediaRow(
     artPath: String?,
     corner: Dp,
     title: String,
@@ -266,7 +266,7 @@ private const val MISSING_ALPHA = 0.55f
 private val RowSide = 16.dp
 private val RowPadding = 8.dp
 private val RowGap = 12.dp
-private val Thumbnail = 52.dp
-private val RowCorner = 8.dp
+internal val Thumbnail = 52.dp
+internal val RowCorner = 8.dp
 private val TileCorner = 12.dp
 private val TilePadding = 6.dp
