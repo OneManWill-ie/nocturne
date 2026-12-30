@@ -264,6 +264,8 @@ class LibraryScanner(
             rgAlbumPeak = tags.rgAlbumPeak,
             rating = tags.ratingStars,
             favorite = existing?.favorite ?: false,
+            // Lengths are measured apart from the tags, and slowly: the same file is still as long.
+            durationMs = existing?.takeIf { isUnchanged(it, attrs) }?.durationMs,
             dateScannedMs = nowMs,
             addedMs = existing?.arrivedMs,
         )

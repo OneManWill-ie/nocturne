@@ -20,6 +20,10 @@ interface LibraryDao {
     @Update
     suspend fun update(track: TrackEntity)
 
+    // The reads of the whole table are transactions: a long result is fetched a window
+    // at a time, and rows removed in between (as a scan does) would crash the read.
+
+    @Transaction
     @Query("SELECT path FROM tracks")
     suspend fun allPaths(): List<String>
 
@@ -29,6 +33,7 @@ interface LibraryDao {
     @Query("SELECT COUNT(*) FROM tracks")
     suspend fun count(): Int
 
+    @Transaction
     @Query("SELECT * FROM tracks ORDER BY path")
     suspend fun all(): List<TrackEntity>
 
@@ -36,10 +41,12 @@ interface LibraryDao {
     @Query("SELECT * FROM tracks WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<TrackEntity>
 
+    @Transaction
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
     suspend fun allByTitle(): List<TrackEntity>
 
     /** Re-emits whenever the table changes. */
+    @Transaction
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
     fun observeAllByTitle(): Flow<List<TrackEntity>>
 

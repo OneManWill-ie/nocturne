@@ -5,6 +5,7 @@ import dev.nocturne.library.db.arrivedMs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -139,6 +140,22 @@ class LibraryScannerTest {
         }
 
     @Test
+    fun aScanIsNotFinishedWhileLengthsAreStillBeingRead() {
+        val read = ScanStatus("Music").copy(done = 5, total = 5)
+
+        val first = read.measuring(1, 3, "a.opus")
+        val second = first.measuring(2, 3, "b.opus")
+
+        assertTrue(second.running)
+        assertEquals("Reading song lengths", second.doing)
+        assertEquals(2, second.done)
+        assertEquals(3, second.total)
+        assertEquals("b.opus", second.current)
+        // Said once, however many files there are.
+        assertEquals(read.log + "Reading the length of 3 audio files", second.log)
+    }
+
+    @Test
     fun anEmptyScanSaysWhatWasThereInstead() =
         runBlocking {
             write("song.wma", "?".toByteArray())
@@ -197,6 +214,24 @@ class LibraryScannerTest {
             val edited = store.byPath(path)!!
             assertTrue(edited.lastModifiedMs > first.lastModifiedMs)
             assertEquals(first.arrivedMs, edited.arrivedMs)
+        }
+
+    @Test
+    fun rereadingAFileThatHasNotChangedKeepsItsLength() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 0))
+            scanner.scan(dir, store)
+            val path = store.allPaths().single()
+            store.upsert(store.byPath(path)!!.copy(durationMs = 25_000L))
+
+            scanner.scan(dir, store, rereadAll = true)
+            assertEquals(25_000L, store.byPath(path)!!.durationMs)
+
+            // A file that has changed is measured afresh.
+            write("a.mp3", id3File("Song A, the longer one", rating = 0))
+            touch("a.mp3")
+            scanner.scan(dir, store)
+            assertNull(store.byPath(path)!!.durationMs)
         }
 
     @Test

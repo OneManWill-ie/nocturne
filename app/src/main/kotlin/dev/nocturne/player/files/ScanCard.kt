@@ -46,7 +46,7 @@ fun ScanCard(
 private fun Running(status: ScanStatus) {
     val counting = status.total == 0
     val count = if (counting) "Looking... ${status.done} found" else "${status.done} of ${status.total}"
-    Text("Scanning library · $count", style = MaterialTheme.typography.bodyMedium)
+    Text("${status.doing} · $count", style = MaterialTheme.typography.bodyMedium)
     if (counting) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else {

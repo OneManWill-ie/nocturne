@@ -13,6 +13,7 @@ import dev.nocturne.library.scan.ScanStatus
 import dev.nocturne.library.scan.after
 import dev.nocturne.library.scan.finished
 import dev.nocturne.library.scan.isInside
+import dev.nocturne.library.scan.measuring
 import dev.nocturne.player.ScanService
 import dev.nocturne.player.asked
 import dev.nocturne.player.lyrics.LyricReading
@@ -128,10 +129,13 @@ object Scans {
                     scanner.scan(dir.toPath(), store, rereadAll = rereadAll, onProgress = { progress ->
                         telling?.say(progress)
                     })
-                telling?.end(report)
                 context.getSharedPreferences("library", Context.MODE_PRIVATE)
                     .edit().putInt(TAGS_KEY, LibraryContract.TAGS_VERSION).apply()
-                if (report.filesParsed > 0) Durations.fill(context, database.dao())
+                // Said to be finished only after this: it can take minutes, and the spinner turns all the while.
+                if (report.filesParsed > 0) {
+                    Durations.fill(context, database.dao()) { nth, total, path -> telling?.measure(nth, total, path) }
+                }
+                telling?.end(report)
                 LyricReading.readAhead(context)
             }
             lastLook = SystemClock.elapsedRealtime()
@@ -147,7 +151,18 @@ object Scans {
         }
 
         fun say(progress: LibraryScanner.ScanProgress) {
-            val next = status?.after(progress) ?: return
+            status?.after(progress)?.let(::move)
+        }
+
+        fun measure(
+            nth: Int,
+            total: Int,
+            path: String,
+        ) {
+            status?.measuring(nth, total, File(path).name)?.let(::move)
+        }
+
+        private fun move(next: ScanStatus) {
             status = next
             val now = SystemClock.elapsedRealtime()
             // Android drops notifications that come too fast.

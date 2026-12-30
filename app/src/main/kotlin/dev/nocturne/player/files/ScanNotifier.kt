@@ -37,7 +37,7 @@ class ScanNotifier(private val context: Context) {
         val builder =
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle(if (status.running) "Scanning library" else "Library scan finished")
+                .setContentTitle(if (status.running) status.doing else "Library scan finished")
                 .setStyle(NotificationCompat.BigTextStyle().bigText(log))
                 .setOnlyAlertOnce(true)
                 .setOngoing(status.running)

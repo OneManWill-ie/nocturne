@@ -13,13 +13,28 @@ data class ScanStatus(
     val log: List<String> = listOf("Looking for music in $root"),
     /** Something went wrong or nothing was there: worth leaving on screen. */
     val troubled: Boolean = false,
-)
+    /** The tags are read and the song lengths Android didn't know are being read. */
+    val measuring: Boolean = false,
+) {
+    /** What the scan is busy with, while it runs. */
+    val doing: String get() = if (measuring) "Reading song lengths" else "Scanning library"
+}
 
 private const val LISTED = 5
 
 fun ScanStatus.after(progress: LibraryScanner.ScanProgress): ScanStatus {
     val found = if (total == 0 && progress.total > 0) log + "Found ${songs(progress.total)}" else log
     return copy(done = progress.filesSeen, total = progress.total, current = progress.current, log = found)
+}
+
+/** The [done]th of [total] files is being opened for its length. */
+fun ScanStatus.measuring(
+    done: Int,
+    total: Int,
+    current: String,
+): ScanStatus {
+    val said = if (measuring) log else log + "Reading the length of ${songs(total)}"
+    return copy(done = done, total = total, current = current, log = said, measuring = true)
 }
 
 fun ScanStatus.finished(report: LibraryScanner.ScanReport): ScanStatus {
@@ -38,7 +53,7 @@ fun ScanStatus.finished(report: LibraryScanner.ScanReport): ScanStatus {
     lines += listed("Couldn't open", report.unreadable)
     lines += listed("Couldn't read", report.errors)
     val troubled = report.filesSeen == 0 || report.unreadable.isNotEmpty() || report.errors.isNotEmpty()
-    return copy(running = false, current = "", log = log + lines, troubled = troubled)
+    return copy(running = false, current = "", log = log + lines, troubled = troubled, measuring = false)
 }
 
 private fun listed(

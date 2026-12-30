@@ -15,10 +15,14 @@ import java.io.File
 object Durations {
     private const val SAVE_EVERY = 100
 
-    /** Call off the main thread, with permission to read music. */
+    /**
+     * Call off the main thread, with permission to read music. [onOpening] is
+     * told of each file Android knew no length for, as it is about to be opened.
+     */
     suspend fun fill(
         context: Context,
         dao: LibraryDao,
+        onOpening: (nth: Int, total: Int, path: String) -> Unit = { _, _, _ -> },
     ) {
         val tracks = dao.all()
         if (tracks.none { it.durationMs == null }) return
@@ -26,8 +30,13 @@ object Durations {
         if (found.isNotEmpty()) dao.setDurations(found)
         // Some phones' indexes leave many files out; those are opened one at a time.
         val missed = tracks.filter { it.durationMs == null && it.id !in found }
+        var opened = 0
         for (some in missed.chunked(SAVE_EVERY)) {
-            val read = durationsFromFiles(some, ::lengthOf)
+            val read =
+                durationsFromFiles(some) { path ->
+                    onOpening(++opened, missed.size, path)
+                    lengthOf(path)
+                }
             if (read.isNotEmpty()) dao.setDurations(read)
         }
     }
