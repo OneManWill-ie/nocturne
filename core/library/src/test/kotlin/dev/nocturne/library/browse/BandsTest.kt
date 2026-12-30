@@ -132,6 +132,17 @@ class BandsTest {
     }
 
     @Test
+    fun membersListTheGroupsOwnAlbumsFromTheirYears() {
+        val library = catalog(library()).bands!!
+
+        fun albums(person: String) = library.albumsWith(library.bands.byPerson.getValue(person).single()).map { it.name }
+
+        // "Split" has one of the group's songs on it, but it is another act's album.
+        assertEquals(listOf("First", "Last"), albums("john smith"))
+        assertEquals(listOf("First", "Middle"), albums("sam lee"))
+    }
+
+    @Test
     fun everyMemberIsAnArtistOnce() {
         val names = catalog(library()).artists.map { it.name }
         assertEquals(1, names.count { it == "John Smith" })

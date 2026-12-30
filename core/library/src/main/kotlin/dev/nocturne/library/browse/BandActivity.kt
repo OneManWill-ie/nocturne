@@ -135,6 +135,13 @@ class BandLibrary(
     }
 }
 
+/** The group's own albums from [membership]'s time in it, for the person's list of albums. */
+fun BandLibrary.albumsWith(membership: Membership): List<TrackGroup> =
+    songsWith(membership)
+        .mapNotNull(::album)
+        .distinctBy { it.key }
+        .filter { membership.band.key in owners(it) }
+
 /** The members a stopped band ended with. */
 fun lastLineUp(band: Band): List<Member> {
     val end = band.members.maxOfOrNull { it.lastYear } ?: return emptyList()

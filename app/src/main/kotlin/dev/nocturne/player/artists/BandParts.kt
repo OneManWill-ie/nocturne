@@ -11,6 +11,7 @@ import dev.nocturne.library.browse.Catalog
 import dev.nocturne.library.browse.MemberActivity
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumYear
+import dev.nocturne.library.browse.albumsWith
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.library.BandSettings
 import dev.nocturne.player.ui.Pick
@@ -22,6 +23,8 @@ class BandParts(
     /** The group itself, when its members are to be listed. */
     val listed: Band?,
     val times: List<BandTime>,
+    /** The bands' own albums from those times, listed with the person's. */
+    val albums: List<TrackGroup>,
     val activity: List<MemberActivity>,
 )
 
@@ -40,7 +43,8 @@ fun rememberBandParts(
                 .filter { settings.showsAsArtists && it.band.key != artist.key }
                 .map { BandTime(it, library!!.songsWith(it)) }
         val activity = if (settings.showsActivity && band != null) library!!.activity(band) else emptyList()
-        BandParts(band.takeIf { settings.showsList }, times, activity)
+        val albums = times.flatMap { library!!.albumsWith(it.membership) }.distinctBy { it.key }
+        BandParts(band.takeIf { settings.showsList }, times, albums, activity)
     }
 
 /** A way down to the members' other work, which is last on the page; null when there is none. */

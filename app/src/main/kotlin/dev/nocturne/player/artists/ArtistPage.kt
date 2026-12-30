@@ -81,20 +81,19 @@ fun ArtistPage(
 ) {
     val context = LocalContext.current
     val sort = rememberAlbumSort()
-    val shown = rememberArtistShown(artist, state.catalog, sort.byName, sort.descending)
-    val albums = shown.albums
-    val songs = shown.songs
-    val selection = LocalSelection.current
     val bandSettings = BandChoices.settings
     val bands = rememberBandParts(artist, state.catalog, bandSettings)
+    val shown = rememberArtistShown(artist, state.catalog, sort.byName, sort.descending, bands.albums)
+    val songs = shown.songs
+    val selection = LocalSelection.current
     val rows = BandRows(state, actions, menus)
     // We have no artist pictures, so a cover of theirs stands in.
-    val picture = (albums.lastOrNull()?.tracks ?: artist.tracks).firstOrNull()?.path
+    val picture = shown.cover
     val layout = remember { ArtistLayoutStore(context).load() }
     val look = rememberArtistLook(artist, state.musicRoot, layout)
     ShowsCover(picture, look.colour)
     ShufflesLogo(artist, state.musicRoot)
-    val shownAlbums = if (layout.albums) albums else emptyList()
+    val shownAlbums = if (layout.albums) shown.albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
     val page = LocalPageCover.current
@@ -120,7 +119,8 @@ fun ArtistPage(
                     albums = shownAlbums,
                     perRow = perRow,
                     own = songs,
-                    listSongs = layout.songsShown(shownAlbums.size),
+                    // A band's albums don't stand in for a list of their own songs.
+                    listSongs = layout.songsShown(if (layout.albums) shown.own else 0),
                     bands = bands,
                     jump = jump,
                 )
