@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -208,7 +209,8 @@ private fun SyncedLyrics(
     val moment by remember(lyrics, isCurrent, settings) {
         derivedStateOf {
             if (isCurrent) {
-                lyrics.momentAt(position.longValue, settings.lineDelayMs, settings.wordDelayMs)
+                val now = lyrics.momentAt(position.longValue, settings.lineDelayMs, settings.wordDelayMs)
+                now.copy(over = now.over && settings.rests)
             } else {
                 NOT_STARTED
             }
@@ -217,12 +219,13 @@ private fun SyncedLyrics(
     // Kept when only the times change, or every nudge would jump the list to the top.
     val words = remember(lyrics) { lyrics.lines.map { it.text } }
     val list = remember(words) { LazyListState() }
-    Following(list, moment.line)
+    Following(list, moment.line, moment.over)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Room above and below, so the first and last lines can sit in the middle.
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(horizontal = Inset, vertical = maxHeight / 2)) {
             itemsIndexed(lyrics.lines) { index, line ->
-                SyncedLine(line, moment.takeIf { it.line == index }, settings.tap == LyricTap.Word) { word ->
+                val lit = moment.takeIf { it.line == index && !it.over }
+                SyncedLine(line, lit, settings.tap == LyricTap.Word) { word ->
                     if (isCurrent) player.seekTo(line.seekTarget(word, settings.lineDelayMs, settings.wordDelayMs))
                 }
             }
@@ -230,11 +233,15 @@ private fun SyncedLyrics(
     }
 }
 
-/** Keeps [line] in the middle, standing aside for a while after a finger scrolls. */
+/**
+ * Keeps [line] in the middle, or once it is [over] the space under it; stands
+ * aside for a while after a finger scrolls.
+ */
 @Composable
 private fun Following(
     list: LazyListState,
     line: Int,
+    over: Boolean,
 ) {
     var held by remember(list) { mutableStateOf(false) }
     val dragged by list.interactionSource.collectIsDraggedAsState()
@@ -247,20 +254,24 @@ private fun Following(
         }
     }
     val context = LocalContext.current
-    LaunchedEffect(list, line, held) {
-        if (!held) list.centre(context, line.coerceAtLeast(0))
+    LaunchedEffect(list, line, over, held) {
+        if (!held) list.centre(context, line.coerceAtLeast(0), over)
     }
 }
 
 private suspend fun LazyListState.centre(
     context: Context,
     index: Int,
+    after: Boolean,
 ) {
     fun shown() = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
     if (shown() == null) scrollToItem(index)
+    // Once the line is the size it is now drawn at, lit or not.
+    withFrameNanos {}
     val item = shown() ?: return
     val middle = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-    FullRate.during(context) { animateScrollBy((item.offset + item.size / 2 - middle).toFloat()) }
+    val point = item.offset + if (after) item.size else item.size / 2
+    FullRate.during(context) { animateScrollBy((point - middle).toFloat()) }
 }
 
 /**

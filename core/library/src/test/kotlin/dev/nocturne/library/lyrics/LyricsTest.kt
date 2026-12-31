@@ -92,4 +92,44 @@ class LyricsTest {
         assertEquals(fileLines, chooseLyrics(words, fileLines, LyricPreference.FileFirst))
         assertEquals(words, chooseLyrics(words, null, LyricPreference.FileFirst))
     }
+
+    @Test
+    fun aStampAfterTheLastWordEndsTheLine() {
+        val lyrics =
+            parseLyrics(
+                "[00:10.00]<00:10.00>one <00:11.00>two <00:12.00>\n" +
+                    "[00:20.00][00:40.00]<00:20.00>again <00:21.50>\n" +
+                    "[00:30.00]<00:30.00>no <00:31.00>end\n" +
+                    "[00:50.00]a whole line<00:52.00>",
+            )!!
+        assertEquals(listOf(12_000L, 21_500L, null, 41_500L, 52_000L), lyrics.lines.map { it.endMs })
+        assertEquals("one two", lyrics.lines.first().text)
+    }
+
+    @Test
+    fun aLineSungOutRestsUntilTheNext() {
+        val lyrics =
+            parseLyrics(
+                "[00:10.00]<00:10.00>one <00:12.00>\n" +
+                    "[00:20.00]<00:20.00>two <00:24.50>\n" +
+                    "[00:25.00]<00:25.00>three <00:26.00>",
+            )!!
+
+        fun over(
+            at: Long,
+            lineDelay: Int = 0,
+            wordDelay: Int = 0,
+        ) = lyrics.momentAt(at, lineDelay, wordDelay).over
+        assertEquals(false, over(11_999))
+        assertEquals(true, over(12_000))
+        assertEquals(true, over(19_999))
+        assertEquals(false, over(20_000))
+        // Half a second before the next is a breath, not a pause.
+        assertEquals(false, over(24_800))
+        // Nothing follows the last one.
+        assertEquals(true, over(27_000))
+        // The end is timed as the words are.
+        assertEquals(false, over(12_200, wordDelay = 500))
+        assertEquals(true, over(12_500, wordDelay = 500))
+    }
 }

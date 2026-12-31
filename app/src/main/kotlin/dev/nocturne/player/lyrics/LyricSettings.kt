@@ -36,6 +36,8 @@ data class LyricSettings(
     /** The same for the word-by-word highlight. */
     val wordDelayMs: Int = 0,
     val tap: LyricTap = LyricTap.Line,
+    /** A line whose end is known goes dim there, until the next starts. */
+    val rests: Boolean = true,
     /** Lyrics are read after scans, so that searching them needn't wait. */
     val readAhead: Boolean = true,
     /** An instrumental is labelled on its cover even while lyrics are off. */
@@ -72,6 +74,7 @@ class LyricStore(context: Context) {
             lineDelayMs = preferences.getInt(LINE_DELAY, 0),
             wordDelayMs = preferences.getInt(WORD_DELAY, 0),
             tap = if (preferences.getString(TAP, null) == LyricTap.Word.name) LyricTap.Word else LyricTap.Line,
+            rests = preferences.getBoolean(RESTS, true),
             readAhead = preferences.getBoolean(READ_AHEAD, true),
             labelInstrumentals = preferences.getBoolean(LABEL_INSTRUMENTALS, false),
             offerFind = preferences.getBoolean(OFFER_FIND, true),
@@ -116,6 +119,7 @@ class LyricStore(context: Context) {
             .putInt(LINE_DELAY, settings.lineDelayMs)
             .putInt(WORD_DELAY, settings.wordDelayMs)
             .putString(TAP, settings.tap.name)
+            .putBoolean(RESTS, settings.rests)
             .putBoolean(READ_AHEAD, settings.readAhead)
             .putBoolean(LABEL_INSTRUMENTALS, settings.labelInstrumentals)
             .putBoolean(OFFER_FIND, settings.offerFind)
@@ -147,6 +151,7 @@ class LyricStore(context: Context) {
         const val LINE_DELAY = "line_delay_ms"
         const val WORD_DELAY = "word_delay_ms"
         const val TAP = "tap"
+        const val RESTS = "rests"
         const val READ_AHEAD = "read_ahead"
         const val LABEL_INSTRUMENTALS = "label_instrumentals"
         const val OFFER_FIND = "offer_find"

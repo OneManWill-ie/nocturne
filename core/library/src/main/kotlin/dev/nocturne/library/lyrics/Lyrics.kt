@@ -10,6 +10,8 @@ data class LyricLine(
     val timeMs: Long?,
     val text: String,
     val words: List<LyricWord> = emptyList(),
+    /** When the line has been sung out, where the file says: a stamp after its last word. */
+    val endMs: Long? = null,
 )
 
 data class Lyrics(
@@ -20,13 +22,33 @@ data class Lyrics(
 ) {
     /** The line being sung at [positionMs], or -1 before the first. */
     fun lineAt(positionMs: Long): Int = lines.indexOfLast { it.timeMs != null && it.timeMs <= positionMs }
+
+    /**
+     * Whether line [at] has been sung out with a pause to follow: long enough
+     * one that going dim and lit again isn't just a flicker.
+     */
+    internal fun sungOut(
+        at: Int,
+        positionMs: Long,
+        lineDelayMs: Int,
+        wordDelayMs: Int,
+    ): Boolean {
+        val end = lines.getOrNull(at)?.endMs?.plus(wordDelayMs) ?: return false
+        val next = lines.getOrNull(at + 1)?.timeMs?.plus(lineDelayMs)
+        return positionMs >= end && (next == null || next - end >= SHORTEST_PAUSE_MS)
+    }
 }
+
+private const val SHORTEST_PAUSE_MS = 1_000L
 
 /** How many of the line's words have started by [positionMs]. */
 fun LyricLine.wordsSungAt(positionMs: Long): Int = words.count { it.timeMs <= positionMs }
 
-/** Where the display has got to: the line, and how many of its words are lit. */
-data class LyricMoment(val line: Int, val words: Int)
+/**
+ * Where the display has got to: the line, how many of its words are lit, and
+ * whether it is [over], with the next one yet to start.
+ */
+data class LyricMoment(val line: Int, val words: Int, val over: Boolean = false)
 
 /** Positive delays show things later than the lyrics say, negative ones sooner. */
 fun Lyrics.momentAt(
@@ -36,7 +58,7 @@ fun Lyrics.momentAt(
 ): LyricMoment {
     val line = lineAt(positionMs - lineDelayMs)
     val words = lines.getOrNull(line)?.wordsSungAt(positionMs - wordDelayMs) ?: 0
-    return LyricMoment(line, words)
+    return LyricMoment(line, words, sungOut(line, positionMs, lineDelayMs, wordDelayMs))
 }
 
 /**
@@ -134,14 +156,28 @@ private fun timedLines(
         rest = rest.substring(tag.range.last + 1)
     }
     val words = words(rest, starts.firstOrNull(), offset)
+    val end = ending(rest, offset)
     val text = if (words.isEmpty()) rest.replace(wordTag, "").trim() else words.joinToString("") { it.text }.trim()
     // A row stamped only word by word starts with its first word.
-    if (starts.isEmpty()) return listOfNotNull(words.firstOrNull()?.let { LyricLine(it.timeMs, text, words) })
+    if (starts.isEmpty()) return listOfNotNull(words.firstOrNull()?.let { LyricLine(it.timeMs, text, words, end) })
     return starts.map { start ->
         // A repeated line's word times belong to its first showing; later ones are shifted to match.
         val shift = start - starts.first()
-        LyricLine((start - offset).coerceAtLeast(0), text, words.map { it.copy(timeMs = it.timeMs + shift) })
+        val sung = words.map { it.copy(timeMs = it.timeMs + shift) }
+        LyricLine((start - offset).coerceAtLeast(0), text, sung, end?.plus(shift))
     }
+}
+
+/** The time of a stamp with words before it and nothing after: where the line ends. */
+private fun ending(
+    row: String,
+    offset: Long,
+): Long? {
+    val last = wordTag.findAll(row).lastOrNull() ?: return null
+    val closes =
+        row.substring(last.range.last + 1).isBlank() &&
+            row.substring(0, last.range.first).replace(wordTag, "").isNotBlank()
+    return if (closes) (millis(last) - offset).coerceAtLeast(0) else null
 }
 
 private fun words(

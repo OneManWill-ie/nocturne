@@ -34,6 +34,10 @@ fun LyricsPage(onBack: () -> Unit) {
         PageChoices(LyricPreference.entries, settings.preference, ::preferenceLabel) {
             store.save(settings.copy(preference = it))
         }
+        SettingSwitch("Dim a line once it has been sung, until the next", settings.rests) {
+            store.save(settings.copy(rests = it))
+        }
+        SettingNote("For .elrc lyrics that say where each line ends.", Modifier.padding(horizontal = SettingSide))
         SectionTitle("Tapping a word (.elrc) plays from")
         PageChoices(LyricTap.entries, settings.tap, ::tapLabel) { store.save(settings.copy(tap = it)) }
         SectionTitle("Timing")
