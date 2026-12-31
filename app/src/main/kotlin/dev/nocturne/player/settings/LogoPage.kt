@@ -108,6 +108,8 @@ private fun SeveralLogos(
         modifier = Modifier.fillMaxWidth().padding(SettingSide, 4.dp),
     )
     SettingNote("{n} counts from 2: $MORE_LOGOS finds logo2.png, logo3.png beside logo.png.", note)
+    SettingSwitch("Swipe between logos", choices.swipe) { save(choices.copy(swipe = it)) }
+    SettingNote("Swipe the logo left or right on an artist's page. The one left showing stays.", note)
     SettingSwitch("A different logo each time", choices.random) { save(choices.copy(random = it)) }
     SettingNote("Another one is picked each time you leave the artist's page.", note)
 }

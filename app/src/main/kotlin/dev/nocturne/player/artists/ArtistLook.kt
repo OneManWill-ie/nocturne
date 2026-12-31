@@ -67,6 +67,8 @@ class ArtistLook(
     val logo: LogoLook,
     val backing: LogoBacking,
     val colour: Color?,
+    /** The colour the user picked for the page, which no logo changes. */
+    val chosen: Color?,
     val picture: Boolean,
     /** As tall as the logo, or the name, gets without a cover, in dp. */
     val tall: Float,
@@ -86,11 +88,11 @@ fun rememberArtistLook(
     val picture = layout.pictureShown(hasLogo = logo.logo != null || logo.coming)
     val ink = logo.logo?.ink?.takeIf { !picture && backing == LogoBacking.Tinted }
     val colour = chosen ?: ink?.let(::colourFrom)?.let(::Color)
-    return ArtistLook(logo, backing, colour, picture, logoTall(layout.logoSize, logo.logo))
+    return ArtistLook(logo, backing, colour, chosen, picture, logoTall(layout.logoSize, logo.logo))
 }
 
 @Composable
-private fun logoTall(
+internal fun logoTall(
     size: LogoSize,
     logo: Logo?,
 ): Float {

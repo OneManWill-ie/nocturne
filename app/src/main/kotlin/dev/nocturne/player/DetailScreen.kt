@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,7 +64,9 @@ import dev.nocturne.player.ui.Appearance
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalSelection
+import dev.nocturne.player.ui.LocalSwipeGuard
 import dev.nocturne.player.ui.SWIPE_BACK
+import dev.nocturne.player.ui.SwipeGuard
 import dev.nocturne.player.ui.holdSideways
 import dev.nocturne.player.ui.swipeBack
 
@@ -85,14 +88,15 @@ fun DetailScreen(
     val back: () -> Unit = actions.navigator::back
     val selecting = LocalSelection.current.isActive
     // The empty pointerInput stops touches reaching the pages underneath.
-    val swiped = Modifier.swipeBack(back.takeIf { swipes && !selecting }).holdSideways()
+    val guard = remember { SwipeGuard() }
+    val swiped = Modifier.swipeBack(guard, back.takeIf { swipes && !selecting }).holdSideways()
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.then(swiped)) {
-        when (destination.kind) {
-            DetailKind.Search -> SearchPage(state, actions, menus)
-            DetailKind.Artist, DetailKind.AlbumArtist, DetailKind.Album -> GroupPage(destination, state, actions, menus)
-            DetailKind.Genre, DetailKind.Folder, DetailKind.Playlist -> GroupPage(destination, state, actions, menus)
-            DetailKind.Year, DetailKind.Decade -> GroupPage(destination, state, actions, menus)
-            else -> SettingsPageOf(destination.kind, state, actions, tabs)
+        CompositionLocalProvider(LocalSwipeGuard provides guard) {
+            when (destination.kind) {
+                DetailKind.Search -> SearchPage(state, actions, menus)
+                in ThingPages -> GroupPage(destination, state, actions, menus)
+                else -> SettingsPageOf(destination.kind, state, actions, tabs)
+            }
         }
     }
 }

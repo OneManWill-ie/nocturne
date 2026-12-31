@@ -1,7 +1,6 @@
 package dev.nocturne.player.logos
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -13,8 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** What a logo keeps clear of each side of the page, in dp. */
 private const val LOGO_SIDE = 16f
@@ -57,33 +58,52 @@ fun cutUnderArrow(
 ): Int = if (headerBottom == null) arrow else (2 * arrow - headerBottom).coerceIn(0, arrow)
 
 /**
- * A list under the back [arrow]; when [raised] its header starts level with the
- * arrow instead, for a header that leaves the arrow's corner clear.
+ * [cutUnderArrow] for a list that starts [down] from the top of the screen, in
+ * the list's own lengths; [headerBottom] is then measured from the list's top.
+ */
+fun listCut(
+    arrow: Int,
+    headerBottom: Int?,
+    down: Int,
+): Int = (cutUnderArrow(arrow, headerBottom?.plus(down)) - down).coerceAtLeast(0)
+
+/**
+ * A list under the back [arrow]. As [raised] goes from 0 to 1 its header comes up
+ * to start level with the arrow, for a header that leaves the arrow's corner clear.
  */
 @Composable
 fun UnderArrow(
-    raised: Boolean,
+    raised: () -> Float,
     arrow: @Composable () -> Unit,
     list: @Composable (Modifier, LazyListState) -> Unit,
 ) {
     val state = rememberLazyListState()
-    if (!raised) {
-        Column(Modifier.fillMaxSize()) {
-            arrow()
-            list(Modifier.fillMaxSize(), state)
-        }
-        return
-    }
     var arrowHeight by remember { mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize()) {
-        val cut =
-            Modifier.drawWithContent {
-                // Read while drawing, so that scrolling only redraws.
-                val header = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-                val top = cutUnderArrow(arrowHeight, header?.let { it.offset + it.size })
-                clipRect(top = top.toFloat()) { this@drawWithContent.drawContent() }
-            }
-        list(Modifier.fillMaxSize().then(cut), state)
-        Box(Modifier.onSizeChanged { arrowHeight = it.height }) { arrow() }
+    val down = { ((1f - raised()) * arrowHeight).roundToInt() }
+    val cut =
+        Modifier.drawWithContent {
+            // Read while drawing, so that scrolling only redraws.
+            val header = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+            val top = listCut(arrowHeight, header?.let { it.offset + it.size }, down())
+            clipRect(top = top.toFloat()) { this@drawWithContent.drawContent() }
+        }
+    // The arrow is measured first, so the list is in its place from the first frame.
+    Layout(
+        contents =
+            listOf(
+                { Box(Modifier.onSizeChanged { arrowHeight = it.height }) { arrow() } },
+                { list(Modifier.fillMaxSize().then(cut), state) },
+            ),
+        modifier = Modifier.fillMaxSize(),
+    ) { (arrows, lists), constraints ->
+        val bar = arrows.map { it.measure(constraints.copy(minHeight = 0)) }
+        val from = ((1f - raised()) * (bar.maxOfOrNull { it.height } ?: 0)).roundToInt()
+        val height = (constraints.maxHeight - from).coerceAtLeast(0)
+        val placed = lists.map { it.measure(constraints.copy(minHeight = height, maxHeight = height)) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placed.forEach { it.place(0, from) }
+            // Last, so it lies over a list that has come up under it.
+            bar.forEach { it.place(0, 0) }
+        }
     }
 }

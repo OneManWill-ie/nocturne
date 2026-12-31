@@ -3,6 +3,7 @@ package dev.nocturne.player.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -13,6 +14,29 @@ import kotlin.math.abs
 const val SWIPE_BACK = "swipe_back"
 
 private val FarEnough = 72.dp
+
+/** Set while a finger that came down on something with sideways drags of its own is down. */
+class SwipeGuard {
+    var held = false
+}
+
+val LocalSwipeGuard = staticCompositionLocalOf { SwipeGuard() }
+
+/** Keeps [guard] held while a finger is on this, so that swiping back leaves it be. */
+fun Modifier.keepsSideways(guard: SwipeGuard): Modifier =
+    pointerInput(guard) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            guard.held = true
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                guard.held = false
+            }
+        }
+    }
 
 /** Whether a drag that moved by [dx] and [dy] went far enough, and level enough, to the right. */
 fun goesBack(
@@ -62,7 +86,10 @@ fun Modifier.refuseRightSwipes(): Modifier {
 }
 
 /** A swipe to the right anywhere calls [onBack]; does nothing when that is null. */
-fun Modifier.swipeBack(onBack: (() -> Unit)?): Modifier =
+fun Modifier.swipeBack(
+    guard: SwipeGuard,
+    onBack: (() -> Unit)?,
+): Modifier =
     if (onBack == null) {
         this
     } else {
@@ -78,6 +105,8 @@ fun Modifier.swipeBack(onBack: (() -> Unit)?): Modifier =
                     val change = event.changes.firstOrNull { it.id == down.id }?.takeIf { it.pressed } ?: break
                     dx = change.position.x - down.position.x
                     dy = change.position.y - down.position.y
+                    // Something under the finger swipes sideways itself.
+                    if (!ours && guard.held) return@awaitEachGesture
                     // Gone up or down first: that is the list scrolling.
                     if (!ours && abs(dy) > viewConfiguration.touchSlop) return@awaitEachGesture
                     if (!ours) ours = dx > viewConfiguration.touchSlop

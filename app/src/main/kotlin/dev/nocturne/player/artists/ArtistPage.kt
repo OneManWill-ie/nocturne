@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,18 +49,17 @@ import dev.nocturne.player.library.LibraryState
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.logos.ArtistTitle
 import dev.nocturne.player.logos.Logo
-import dev.nocturne.player.logos.LogoBacking
 import dev.nocturne.player.logos.LogoImage
 import dev.nocturne.player.logos.LogoLook
 import dev.nocturne.player.logos.LogoMenu
 import dev.nocturne.player.logos.LogoStore
+import dev.nocturne.player.logos.LogoSwipe
 import dev.nocturne.player.logos.ShufflesLogo
 import dev.nocturne.player.logos.UnderArrow
 import dev.nocturne.player.logos.clearsArrow
 import dev.nocturne.player.logos.glowing
-import dev.nocturne.player.logos.needsGlow
 import dev.nocturne.player.logos.rememberGlow
-import dev.nocturne.player.logos.washBehind
+import dev.nocturne.player.logos.rememberLogoSwipe
 import dev.nocturne.player.pictures.GroupArt
 import dev.nocturne.player.pictures.PictureStore
 import dev.nocturne.player.pictures.artistSubject
@@ -93,6 +91,9 @@ fun ArtistPage(
     val look = rememberArtistLook(artist, state.musicRoot, layout)
     ShowsCover(picture, look.colour)
     ShufflesLogo(artist, state.musicRoot)
+    val swipe = rememberLogoSwipe(artist, state.musicRoot)
+    val dressed = rememberDressed(swipe, look, layout.logoSize)
+    SwipedColour(dressed)
     val shownAlbums = if (layout.albums) shown.albums else emptyList()
     // Twice as many covers across on its side, to keep them the size they were.
     val perRow = if (isWide()) layout.perRow * 2 else layout.perRow
@@ -106,13 +107,15 @@ fun ArtistPage(
     val raised = !look.picture && raisesLogo(look.logo.logo, look.tall)
     val tint = if (onPale) Color.Black else LocalContentColor.current
     val arrow: @Composable () -> Unit = { ArtistArrow(artist, state, actions, menus, tint, bands.listed != null) }
-    UnderArrow(raised, arrow) { below, list ->
+    // Part way between two logos' while one is being swiped to the other.
+    UnderArrow({ dressed?.raised() ?: if (raised) 1f else 0f }, arrow) { below, list ->
         val jump = jumpToActivity(list, bands.activity)
         GrippedColumn(below, list) {
             item {
                 // A member with no songs of their own has nothing to count.
                 val totals = if (artist.tracks.isEmpty()) artist.detail else shown.totals
-                ArtistHeader(artist, totals, picture, look, raised) { menus.group(DetailKind.Artist, artist) }
+                val logos = HeaderLogos(swipe, dressed)
+                ArtistHeader(artist, totals, picture, look, raised, logos) { menus.group(DetailKind.Artist, artist) }
             }
             val contents =
                 ArtistContents(
@@ -129,6 +132,12 @@ fun ArtistPage(
     }
 }
 
+/** The logos where they are swiped between, both null where one is just shown. */
+private class HeaderLogos(
+    val swipe: LogoSwipe?,
+    val dressed: Dressed?,
+)
+
 /** The artist's name or logo, over their picture or on its own. */
 @Suppress("LongParameterList") // what either header shows
 @Composable
@@ -138,14 +147,23 @@ private fun ArtistHeader(
     picture: String?,
     look: ArtistLook,
     raised: Boolean,
+    logos: HeaderLogos,
     onHold: () -> Unit,
 ) {
     if (look.picture) {
-        Banner(artist, picture, totals, look.logo, onHold)
+        Banner(artist, picture, totals, HeaderTitle(look.logo, logos.swipe), onHold)
+    } else if (logos.dressed != null) {
+        HeaderColumn(totals, onHold) { SwipedLogos(logos.dressed, artist.name) }
     } else {
-        PlainHeader(artist, totals, look, raised, onHold)
+        HeaderColumn(totals, onHold) { PlainLogo(artist, look, raised) }
     }
 }
+
+/** What names the artist over the cover. */
+private class HeaderTitle(
+    val look: LogoLook,
+    val swipe: LogoSwipe?,
+)
 
 /** The way back, and the three dots where there are logos to step through. */
 @Suppress("LongParameterList") // the page's own, passed on
@@ -165,7 +183,7 @@ private fun Banner(
     artist: TrackGroup,
     picture: String?,
     totals: String,
-    logo: LogoLook,
+    title: HeaderTitle,
     onHold: () -> Unit,
 ) {
     Box(
@@ -182,79 +200,38 @@ private fun Banner(
         GroupArt(subject, picture, BANNER_PX, 0.dp, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Scrim))))
         Column(Modifier.align(Alignment.BottomStart).padding(Side)) {
-            ArtistTitle(logo, artist.name, LogoHeight) {
-                Text(
-                    artist.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (title.swipe != null) {
+                SwipedTitle(title.swipe, artist.name, LogoHeight)
+            } else {
+                ArtistTitle(title.look, artist.name, LogoHeight) {
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Text(totals, style = MaterialTheme.typography.bodyMedium, color = Color.White)
         }
     }
 }
 
-/** The logo, or the name where there is none, big and centred with no picture. */
+/** A header with no picture: what names the artist, big and centred, over how much there is of theirs. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlainHeader(
-    artist: TrackGroup,
+private fun HeaderColumn(
     totals: String,
-    look: ArtistLook,
-    raised: Boolean,
     onHold: () -> Unit,
+    named: @Composable () -> Unit,
 ) {
     Column(
         modifier =
             Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold).padding(bottom = CountGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val logo = look.logo.logo
-        val ink = logo?.ink
-        // A page colour that the logo already stands out from needs nothing more.
-        val suits = look.colour?.let { colourSuitsLogo(it, logo?.light) } == true
-        val wash = ink?.let { washBehind(look.backing, it, coloured = look.colour != null, suits) }?.let(::Color)
-        val glow = ink?.let { !suits && needsGlow(look.backing, it) } == true
-        val tall = look.tall.dp
-        // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
-        val page = LocalPageCover.current
-        SideEffect { page.shade = wash }
-        DisposableEffect(page) {
-            onDispose {
-                page.shade = null
-                page.shadeEnd = 0f
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { page.shadeEnd = it.positionInRoot().y + it.size.height }
-                .padding(logoRoom(isWide(), raised)),
-            Alignment.Center,
-        ) {
-            if (logo != null) {
-                // As tall as the logo's shape needs, up to a limit: a wide one brings the rest up.
-                val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
-                val halo = if (glow) rememberGlow(logo) else null
-                // Whatever was chosen to set it off, or a colour that suits it, a dark logo keeps its own.
-                val plain = suits || (ink != null && look.backing != LogoBacking.None)
-                LogoImage(logo, artist.name, shape.glowing(logo, halo), Alignment.Center, plain)
-            } else if (look.logo.coming) {
-                Spacer(Modifier.height(tall))
-            } else {
-                Box(Modifier.height(tall), Alignment.Center) {
-                    Text(
-                        artist.name,
-                        style = MaterialTheme.typography.displaySmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        named()
         Text(
             totals,
             style = MaterialTheme.typography.bodyMedium,
@@ -263,20 +240,52 @@ private fun PlainHeader(
     }
 }
 
-/** The room round the logo: less under the arrow than beside it, and on its side none to spare. */
-private fun logoRoom(
-    wide: Boolean,
+/** The logo, or the name where there is none. */
+@Composable
+private fun PlainLogo(
+    artist: TrackGroup,
+    look: ArtistLook,
     raised: Boolean,
-): PaddingValues {
-    val above =
-        if (wide) {
-            WideWashEdge
-        } else if (raised) {
-            RaisedEdge
-        } else {
-            UnderArrowEdge
+) {
+    val logo = look.logo.logo
+    val behind = behind(logo, look.backing, look.colour)
+    val tall = look.tall.dp
+    // The shade is drawn behind the whole screen, so it starts at the very top; it ends with this.
+    val page = LocalPageCover.current
+    SideEffect { page.shade = behind.wash }
+    DisposableEffect(page) {
+        onDispose {
+            page.shade = null
+            page.shadeEnd = 0f
         }
-    return PaddingValues(start = Side, top = above, end = Side, bottom = if (wide) WideWashEdge else BelowLogo)
+    }
+    val wide = isWide()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { page.shadeEnd = it.positionInRoot().y + it.size.height }
+            .padding(start = LogoSide, top = topRoom(wide, raised), end = LogoSide, bottom = bottomRoom(wide)),
+        Alignment.Center,
+    ) {
+        if (logo != null) {
+            // As tall as the logo's shape needs, up to a limit: a wide one brings the rest up.
+            val shape = Modifier.heightIn(max = tall).aspectRatio(logo.aspect)
+            val halo = if (behind.glow) rememberGlow(logo) else null
+            LogoImage(logo, artist.name, shape.glowing(logo, halo), Alignment.Center, behind.plain)
+        } else if (look.logo.coming) {
+            Spacer(Modifier.height(tall))
+        } else {
+            Box(Modifier.height(tall), Alignment.Center) {
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.displaySmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 /** Whether this logo goes up beside the back arrow. */
@@ -291,12 +300,8 @@ private fun raisesLogo(
     return wanted && logo != null && clearsArrow(width, tall, logo.aspect)
 }
 
-private val UnderArrowEdge = 8.dp
-private val BelowLogo = 14.dp
 private val CountGap = 8.dp
-private val RaisedEdge = 16.dp
 private const val HALF_SHADE = 0.5f
-private val WideWashEdge = 8.dp
 private const val BANNER_PX = 1080
 private const val BANNER_SHAPE = 1.6f
 private const val WIDE_BANNER_SHAPE = 4.5f
