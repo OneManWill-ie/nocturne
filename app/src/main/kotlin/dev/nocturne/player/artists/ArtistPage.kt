@@ -79,10 +79,12 @@ fun ArtistPage(
 ) {
     val context = LocalContext.current
     val sort = rememberAlbumSort()
+    val songSort = rememberSongSort()
     val bandSettings = BandChoices.settings
     val bands = rememberBandParts(artist, state.catalog, bandSettings)
     val shown = rememberArtistShown(artist, state.catalog, sort.byName, sort.descending, bands.albums)
     val songs = shown.songs
+    val ordered = rememberOrdered(songs, songSort)
     val selection = LocalSelection.current
     val rows = BandRows(state, actions, menus)
     // We have no artist pictures, so a cover of theirs stands in.
@@ -117,17 +119,10 @@ fun ArtistPage(
                 val logos = HeaderLogos(swipe, dressed)
                 ArtistHeader(artist, totals, picture, look, raised, logos) { menus.group(DetailKind.Artist, artist) }
             }
-            val contents =
-                ArtistContents(
-                    albums = shownAlbums,
-                    perRow = perRow,
-                    own = songs,
-                    // A band's albums don't stand in for a list of their own songs.
-                    listSongs = layout.songsShown(if (layout.albums) shown.own else 0),
-                    bands = bands,
-                    jump = jump,
-                )
-            artistSections(contents, rows, selection) { SortButton(sort) }
+            // A band's albums don't stand in for a list of their own songs.
+            val listed = if (layout.songsShown(if (layout.albums) shown.own else 0)) ordered else emptyList()
+            val contents = ArtistContents(shownAlbums, perRow, songs, listed, bands, jump)
+            artistSections(contents, rows, selection, ArtistSorts(sort, songSort))
         }
     }
 }

@@ -44,26 +44,30 @@ import dev.nocturne.player.ui.Selection
 internal class ArtistContents(
     val albums: List<TrackGroup>,
     val perRow: Int,
-    /** Their own songs, which the buttons play. */
+    /** Their own songs in album order, which the buttons play. */
     val own: List<TrackEntity>,
-    /** Whether the page lists those songs under the albums. */
-    val listSongs: Boolean,
+    /** Those songs as listed under the albums, in the order chosen; empty when they aren't. */
+    val songs: List<TrackEntity>,
     val bands: BandParts,
     /** Down to the members' other work, when there is any. */
     val jump: (() -> Unit)?,
 ) {
-    val songs: List<TrackEntity> get() = if (listSongs) own else emptyList()
-
     /** Every list on the page, so that picking can run from one into another. */
-    val all: List<TrackEntity> get() = own + bands.times.flatMap { it.songs }
+    val all: List<TrackEntity> get() = songs.ifEmpty { own } + bands.times.flatMap { it.songs }
 }
+
+/** The order of the albums, and that of the songs under them. */
+internal class ArtistSorts(
+    val albums: AlbumSort,
+    val songs: SongSort,
+)
 
 /** Members, buttons, albums, songs, the bands they were in, then what the members have done elsewhere. */
 internal fun LazyListScope.artistSections(
     page: ArtistContents,
     rows: BandRows,
     selection: Selection,
-    sort: @Composable () -> Unit,
+    sorts: ArtistSorts,
 ) {
     page.bands.listed?.let { band -> item { MembersList(band, BandChoices.settings, rows) } }
     // A member who is only named in a tag has nothing to play.
@@ -79,12 +83,13 @@ internal fun LazyListScope.artistSections(
     val noSongs = page.songs.isEmpty()
     if (page.albums.isNotEmpty()) {
         // With no songs listed there is no other heading to carry the way down.
-        item { Heading("Albums", page.jump.takeIf { noSongs }, sort) }
+        item { Heading("Albums", page.jump.takeIf { noSongs }) { SortButton(sorts.albums) } }
         albumGrid(page.albums, page.perRow, rows)
     }
     if (!noSongs) {
-        // Whichever section comes first carries the sort button.
-        item { Heading("All songs", page.jump, sort.takeIf { page.albums.isEmpty() }) }
+        // With no albums listed, their order is chosen here, as it is the songs' too.
+        val albums = sorts.albums.takeIf { page.albums.isEmpty() }
+        item { Heading("All songs", page.jump) { SongSortButton(sorts.songs, albums) } }
         songRows(page, rows, selection)
     }
     withBands(page.bands.times, page.all, selection, rows)
@@ -142,43 +147,68 @@ private fun Heading(
     jump: (() -> Unit)?,
     sort: (@Composable () -> Unit)?,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // In from the edge, where the scroll grip takes every touch.
+    Row(Modifier.padding(end = GripRoom), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { SectionTitle(title) }
         if (jump != null) TextButton(onClick = jump) { Text("Members' other work ↓") }
         sort?.invoke()
     }
 }
 
-/** How the albums and the songs under them are ordered. */
+/** How the albums are ordered. */
 @Composable
-internal fun SortButton(order: AlbumSort) {
-    val byName = order.byName
-    val descending = order.descending
-    val onSort = order.choose
-    var open by remember { mutableStateOf(false) }
+private fun SortButton(order: AlbumSort) {
+    SortMenu("Sort albums") { choice ->
+        choice("Year", !order.byName) { order.choose(false, order.descending) }
+        choice("Name", order.byName) { order.choose(true, order.descending) }
+        HorizontalDivider()
+        choice("Ascending", !order.descending) { order.choose(order.byName, false) }
+        choice("Descending", order.descending) { order.choose(order.byName, true) }
+    }
+}
 
-    @Composable
-    fun choice(
-        label: String,
-        chosen: Boolean,
-        pick: () -> Unit,
-    ) = DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = { if (chosen) Icon(Glyphs.Check, contentDescription = "Chosen") },
-        onClick = {
-            open = false
-            pick()
-        },
-    )
-
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = "Sort albums") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            choice("Year", !byName) { onSort(false, descending) }
-            choice("Name", byName) { onSort(true, descending) }
+/** How "All songs" is ordered; [albums] is there when no albums are listed to carry their own button. */
+@Composable
+private fun SongSortButton(
+    sort: SongSort,
+    albums: AlbumSort?,
+) {
+    SortMenu("Sort songs") { choice ->
+        for (order in SongOrder.entries) {
+            choice(order.label, sort.order == order) { sort.choose(order, false) }
+        }
+        if (sort.order != SongOrder.Albums) {
             HorizontalDivider()
-            choice("Ascending", !descending) { onSort(byName, false) }
-            choice("Descending", descending) { onSort(byName, true) }
+            choice("Reversed", sort.reversed) { sort.choose(sort.order, !sort.reversed) }
+        } else if (albums != null) {
+            HorizontalDivider()
+            choice("Albums by year", !albums.byName) { albums.choose(false, albums.descending) }
+            choice("Albums by name", albums.byName) { albums.choose(true, albums.descending) }
+            choice("Newest or last first", albums.descending) { albums.choose(albums.byName, !albums.descending) }
+        }
+    }
+}
+
+/** A sort button and its menu; choosing closes it. */
+@Composable
+private fun SortMenu(
+    description: String,
+    content: @Composable (choice: @Composable (String, Boolean, () -> Unit) -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = description) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            content { label, chosen, pick ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { if (chosen) Icon(Glyphs.Check, contentDescription = "Chosen") },
+                    onClick = {
+                        open = false
+                        pick()
+                    },
+                )
+            }
         }
     }
 }
@@ -206,3 +236,4 @@ internal fun rememberAlbumSort(): AlbumSort {
 private const val BY_NAME = "artist_albums_by_name"
 private const val DESCENDING = "artist_albums_descending"
 private val GridPadding = 10.dp
+private val GripRoom = 16.dp
