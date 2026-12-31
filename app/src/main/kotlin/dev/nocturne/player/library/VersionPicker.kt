@@ -5,8 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -19,11 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.AlbumVersion
 import dev.nocturne.library.browse.count
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /** "Versions" and an arrow that drop down the other versions of the album. */
 @Composable
@@ -44,24 +43,16 @@ fun VersionPicker(
             Text("Versions", style = MaterialTheme.typography.titleSmall)
             Icon(Glyphs.Down, contentDescription = null, modifier = Modifier.padding(start = 6.dp).rotate(turn))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (version in versions) {
+        val items =
+            versions.map { version ->
                 val here = version.album.key == albumKey
-                DropdownMenuItem(
-                    text = { Text("${version.label} · ${count(version.album.tracks.size, "song")}") },
-                    trailingIcon = { Icon(Glyphs.Check, null, tint = if (here) tick() else Color.Transparent) },
-                    onClick = {
-                        open = false
-                        if (!here) onPick(version.album.key)
-                    },
-                )
+                PopItem("${version.label} · ${count(version.album.tracks.size, "song")}", ticked = here) {
+                    if (!here) onPick(version.album.key)
+                }
             }
-        }
+        PopMenu(open, { open = false }, listOf(items))
     }
 }
 
 private const val HALF_TURN = 180f
 private const val TURN_MS = 250
-
-@Composable
-private fun tick(): Color = MaterialTheme.colorScheme.primary

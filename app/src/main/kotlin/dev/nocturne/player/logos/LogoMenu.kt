@@ -1,13 +1,10 @@
 package dev.nocturne.player.logos
 
 import android.app.Activity
+import android.content.Context
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +18,8 @@ import dev.nocturne.player.library.Menus
 import dev.nocturne.player.pictures.PictureKind
 import dev.nocturne.player.pictures.artistRequest
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /** Whether [artist] has a second logo to go to. */
 @Composable
@@ -55,42 +54,29 @@ fun LogoMenu(
     Box {
         val says = if (logos) "Logo choices" else "Member list choices"
         IconButton(onClick = { open = true }) { Icon(Glyphs.More, contentDescription = says) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (logos) {
-                DropdownMenuItem(
-                    text = { Text("Next logo") },
-                    onClick = {
-                        open = false
-                        LogoSet.next(context, artist.name, artist.tracks.map { it.path }, musicRoot)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("All logos") },
-                    onClick = {
-                        open = false
-                        menus.picture = artistRequest(artist, PictureKind.Logo)
-                    },
-                )
-            }
-            if (memberList) MemberChoices()
-        }
+        val logoItems =
+            listOf(
+                PopItem("Next logo", Glyphs.Shuffle) {
+                    LogoSet.next(context, artist.name, artist.tracks.map { it.path }, musicRoot)
+                },
+                PopItem("All logos", Glyphs.Picture) { menus.picture = artistRequest(artist, PictureKind.Logo) },
+            ).takeIf { logos }.orEmpty()
+        val members = if (memberList) memberItems(context) else emptyList()
+        val cover = artist.tracks.firstOrNull()?.path
+        PopMenu(open, { open = false }, listOf(logoItems, members), cover)
     }
 }
 
 /** Which members the list under the logo holds; the menu stays up while they're ticked. */
-@Composable
-private fun MemberChoices() {
-    val context = LocalContext.current
+private fun memberItems(context: Context): List<PopItem> {
     val settings = BandChoices.settings
-    DropdownMenuItem(
-        text = { Text("Show current members") },
-        leadingIcon = { Checkbox(settings.current, onCheckedChange = null) },
-        onClick = { BandChoices.set(context, settings.copy(current = !settings.current)) },
-    )
-    DropdownMenuItem(
-        text = { Text("Show former members") },
-        leadingIcon = { Checkbox(settings.former, onCheckedChange = null) },
-        onClick = { BandChoices.set(context, settings.copy(former = !settings.former)) },
+    return listOf(
+        PopItem("Show current members", ticked = settings.current, boxed = true) {
+            BandChoices.set(context, settings.copy(current = !settings.current))
+        },
+        PopItem("Show former members", ticked = settings.former, boxed = true) {
+            BandChoices.set(context, settings.copy(former = !settings.former))
+        },
     )
 }
 

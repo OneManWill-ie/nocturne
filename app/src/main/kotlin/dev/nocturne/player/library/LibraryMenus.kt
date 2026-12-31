@@ -1,24 +1,15 @@
 package dev.nocturne.player.library
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.albumKey
@@ -45,9 +36,10 @@ import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.playlists.AddToPlaylistDialog
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalAppearance
-import dev.nocturne.player.ui.MenuSheet
-import dev.nocturne.player.ui.SheetHeader
 import dev.nocturne.player.ui.StarBar
+import dev.nocturne.player.ui.menu.ArtistChooser
+import dev.nocturne.player.ui.menu.MenuSheet
+import dev.nocturne.player.ui.menu.SheetHeader
 
 /**
  * A long-pressed song; [remove] takes it out of the playlist it was pressed in,
@@ -88,8 +80,8 @@ class Menus {
     /** Songs waiting for a playlist to go into. */
     var adding by mutableStateOf<List<TrackEntity>?>(null)
 
-    /** Artists to choose between, for a song by several. */
-    var artists by mutableStateOf<List<String>?>(null)
+    /** A song by several artists, one of which is to be chosen. */
+    var artistsOf by mutableStateOf<TrackEntity?>(null)
 
     fun track(
         track: TrackEntity,
@@ -115,7 +107,7 @@ class Menus {
     ) {
         val names = tagValues(track.artist)
         if (names.size > 1) {
-            artists = names
+            artistsOf = track
         } else {
             names.firstOrNull()?.let {
                 actions.openArtist(it)
@@ -148,42 +140,8 @@ fun favoriteChoice(
     run = run,
 )
 
-class MenuSection(val title: String, val rows: List<MenuChoice>)
-
-class MenuAction(val label: String, val run: () -> Unit)
-
-/** A dialog of one-tap choices. */
-@Composable
-fun ActionDialog(
-    title: String,
-    actions: List<MenuAction>,
-    onDismiss: () -> Unit,
-    footer: @Composable () -> Unit = {},
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                for (action in actions) {
-                    TextButton(
-                        onClick = {
-                            // Closed first, so an action can open another dialog.
-                            onDismiss()
-                            action.run()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(action.label) }
-                }
-                footer()
-            }
-        },
-        confirmButton = {},
-    )
-}
+/** Rows of a menu that belong together, under a heading of their own if [title] says one. */
+class MenuSection(val rows: List<MenuChoice>, val title: String = "")
 
 /** Draws whichever of [menus] is up. */
 @Composable
@@ -205,19 +163,22 @@ fun MenuHost(
     ArtistColourPicker(menus, state.musicRoot)
     ArtistBackingPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
-    menus.artists?.let { names ->
-        ActionDialog(
-            title = "Go to artist",
-            actions =
-                names.map { name ->
-                    MenuAction(name) {
-                        actions.openArtist(name)
-                        onNavigate()
-                    }
-                },
-            onDismiss = { menus.artists = null },
-        )
+    menus.artistsOf?.let { ArtistMenu(it, menus, actions, state, onNavigate) }
+}
+
+@Composable
+private fun ArtistMenu(
+    track: TrackEntity,
+    menus: Menus,
+    actions: LibraryActions,
+    state: LibraryState,
+    onNavigate: () -> Unit,
+) {
+    val pick: (String) -> Unit = {
+        actions.openArtist(it)
+        onNavigate()
     }
+    ArtistChooser(track, state.catalog.artists, pick) { menus.artistsOf = null }
 }
 
 @Composable
@@ -237,7 +198,7 @@ private fun TrackMenu(
             MenuChoice(Glyphs.PlaylistAdd, "Add to playlist", "Playlist") { menus.adding = listOf(track) },
             favoriteChoice(isFavorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
         )
-    val rows =
+    val songRows =
         listOfNotNull(
             target.rest.takeIf { it.size > 1 }?.let { rest ->
                 MenuChoice(Glyphs.QueueBelow, "Add this and ${rest.size - 1} below to queue") {
@@ -245,6 +206,9 @@ private fun TrackMenu(
                 }
             },
             MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track },
+        )
+    val goRows =
+        listOfNotNull(
             albumKey(track)?.let {
                 MenuChoice(Glyphs.Album, "Go to album") {
                     actions.openAlbum(track)
@@ -254,6 +218,9 @@ private fun TrackMenu(
             tagValues(track.artist).firstOrNull()?.let {
                 MenuChoice(Glyphs.Person, "Go to artist") { menus.goToArtist(track, actions, onNavigate) }
             },
+        )
+    val listRows =
+        listOfNotNull(
             target.select?.let { MenuChoice(Glyphs.Select, "Select", run = it) },
             target.remove?.let { MenuChoice(Glyphs.Remove, "Remove from playlist", run = it) },
         )
@@ -269,7 +236,8 @@ private fun TrackMenu(
             }
         }
     }
-    MenuSheet(dismiss, header, buttons, rows)
+    val groups = listOf(songRows, goRows, listRows).map { MenuSection(it) }
+    MenuSheet(track.path, dismiss, header, buttons, groups)
 }
 
 /** For an album, artist, genre, folder or playlist. */
@@ -302,7 +270,7 @@ private fun GroupMenu(
     val subject = subjectOf(group, isArtist)
     // Nothing goes behind a logo that has the cover picture behind it.
     val plainPage = remember(context) { !ArtistLayoutStore(context).load().pictureShown(hasLogo = true) }
-    val rows =
+    val goRows =
         listOfNotNull(
             artist?.let {
                 MenuChoice(Glyphs.Person, "Go to artist") {
@@ -310,6 +278,9 @@ private fun GroupMenu(
                     onNavigate()
                 }
             },
+        )
+    val lookRows =
+        listOfNotNull(
             MenuChoice(Glyphs.Picture, "Choose a logo") {
                 menus.picture = artistRequest(group, PictureKind.Logo)
             }.takeIf { isArtist },
@@ -337,7 +308,8 @@ private fun GroupMenu(
             SheetHeader(group.tracks.firstOrNull()?.path, group.name, group.detail, subject)
         }
     }
-    MenuSheet({ menus.group = null }, header, buttons, rows)
+    val cover = group.tracks.firstOrNull()?.path
+    MenuSheet(cover, { menus.group = null }, header, buttons, listOf(MenuSection(goRows), MenuSection(lookRows)))
 }
 
 private val LogoSide = 24.dp

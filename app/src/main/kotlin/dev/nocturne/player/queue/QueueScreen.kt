@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +35,8 @@ import dev.nocturne.player.playlists.PlaylistShelf
 import dev.nocturne.player.playlists.SaveQueueDialog
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.SheetState
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 import dev.nocturne.player.ui.sheetDrag
 import dev.nocturne.player.ui.sheetScroll
 import kotlinx.coroutines.launch
@@ -102,36 +102,28 @@ private fun QueueMenu(
     var open by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    @Composable
-    fun item(
-        label: String,
-        enabled: Boolean = true,
-        action: () -> Unit,
-    ) = DropdownMenuItem(
-        text = { Text(label) },
-        enabled = enabled,
-        onClick = {
-            open = false
-            action()
-        },
-    )
-
     Box {
         IconButton(onClick = { open = true }) { Icon(Glyphs.More, contentDescription = "Queue options") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            item("Go to current track") {
-                scope.launch { list.showSong(player.currentMediaItemIndex) }
-            }
-            item("Save as playlist", player.mediaItemCount > 0, onSave)
-            item("Clear upcoming") {
-                QueueUndo.note(player)
-                player.clearUpcoming()
-            }
-            item("Clear queue") {
-                QueueUndo.note(player)
-                player.clearQueue()
-            }
-        }
+        val saving = player.mediaItemCount > 0
+        val keep =
+            listOf(
+                PopItem("Go to current track", Glyphs.Queue) {
+                    scope.launch { list.showSong(player.currentMediaItemIndex) }
+                },
+                PopItem("Save as playlist", Glyphs.Save, enabled = saving, run = onSave),
+            )
+        val clear =
+            listOf(
+                PopItem("Clear upcoming", Glyphs.Remove) {
+                    QueueUndo.note(player)
+                    player.clearUpcoming()
+                },
+                PopItem("Clear queue", Glyphs.Bin) {
+                    QueueUndo.note(player)
+                    player.clearQueue()
+                },
+            )
+        PopMenu(open, { open = false }, listOf(keep, clear))
     }
 }
 

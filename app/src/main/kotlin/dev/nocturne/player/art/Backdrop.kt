@@ -97,7 +97,7 @@ fun PagedBackdrop(
 }
 
 @Composable
-private fun rememberBackdrop(path: String?): Bitmap? {
+internal fun rememberBackdrop(path: String?): Bitmap? {
     var art by remember(path) { mutableStateOf(path?.let(::cachedBackdrop)) }
     LaunchedEffect(path) { if (art == null && path != null) art = loadBackdrop(path) }
     return art

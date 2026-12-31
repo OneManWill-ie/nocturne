@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,8 @@ import dev.nocturne.player.settings.SettingNote
 import dev.nocturne.player.ui.EmptyRow
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.GrippedColumn
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /**
  * Tick the playlist files [tracks] should be in. A list that already holds them
@@ -174,18 +174,11 @@ private fun PanelTop(
             OutlinedIconButton(onClick = { sorting = true }, shape = RoundedCornerShape(ButtonCorner)) {
                 Icon(Glyphs.Sort, contentDescription = "Sort playlists")
             }
-            DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
-                for (choice in PlaylistOrder.entries) {
-                    DropdownMenuItem(
-                        text = { Text(choice.label) },
-                        trailingIcon = { if (choice == order) Icon(Glyphs.Check, contentDescription = "Chosen") },
-                        onClick = {
-                            onOrder(choice)
-                            sorting = false
-                        },
-                    )
+            val items =
+                PlaylistOrder.entries.map { choice ->
+                    PopItem(choice.label, ticked = choice == order) { onOrder(choice) }
                 }
-            }
+            PopMenu(sorting, { sorting = false }, listOf(items))
         }
     }
 }

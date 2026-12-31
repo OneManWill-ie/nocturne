@@ -2,8 +2,6 @@ package dev.nocturne.player.playlists
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -20,6 +18,8 @@ import dev.nocturne.library.playlist.PathStyle
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 import java.io.File
 
 private enum class Asking { Nothing, Menu, Name, Delete }
@@ -38,21 +38,26 @@ fun PlaylistMenu(
         IconButton(onClick = { asking = Asking.Menu }) {
             Icon(Glyphs.More, contentDescription = "Playlist options")
         }
-        DropdownMenu(expanded = asking == Asking.Menu, onDismissRequest = done) {
-            val convert: (PathStyle) -> Unit = { style ->
-                done()
-                onRepath(style)
-            }
-            val view = {
-                done()
-                onViewFile()
-            }
-            DropdownMenuItem(text = { Text("View file") }, onClick = view)
-            DropdownMenuItem(text = { Text("Make paths relative") }, onClick = { convert(PathStyle.Relative) })
-            DropdownMenuItem(text = { Text("Make paths absolute") }, onClick = { convert(PathStyle.Absolute) })
-            DropdownMenuItem(text = { Text("Rename") }, onClick = { asking = Asking.Name })
-            DropdownMenuItem(text = { Text("Delete") }, onClick = { asking = Asking.Delete })
+        val convert: (PathStyle) -> Unit = { style ->
+            done()
+            onRepath(style)
         }
+        val view = {
+            done()
+            onViewFile()
+        }
+        val file =
+            listOf(
+                PopItem("View file", Glyphs.Info, run = view),
+                PopItem("Make paths relative", Glyphs.Folder) { convert(PathStyle.Relative) },
+                PopItem("Make paths absolute", Glyphs.Folder) { convert(PathStyle.Absolute) },
+            )
+        val change =
+            listOf(
+                PopItem("Rename", Glyphs.Edit) { asking = Asking.Name },
+                PopItem("Delete", Glyphs.Bin) { asking = Asking.Delete },
+            )
+        PopMenu(asking == Asking.Menu, done, listOf(file, change), playlist.tracks.firstOrNull()?.path)
     }
     val navigator = actions.navigator
     if (asking == Asking.Name) {

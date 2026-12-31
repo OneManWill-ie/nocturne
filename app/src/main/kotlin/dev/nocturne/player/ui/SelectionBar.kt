@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.library.Menus
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /** Stands where the mini-player does while songs are being picked. */
 @Composable
@@ -72,29 +72,23 @@ private fun MoreButton(
     var open by remember { mutableStateOf(false) }
     Column(modifier) {
         BarButton(Glyphs.More, "More", Modifier.fillMaxWidth()) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (favorite in listOf(true, false)) {
-                DropdownMenuItem(
-                    text = { Text(if (favorite) "Add to favorites" else "Remove from favorites") },
-                    onClick = {
-                        open = false
-                        actions.track.setFavorite(selection.tracks, favorite)
-                        selection.clear()
-                    },
-                )
+        val favorites =
+            listOf(true, false).map { favorite ->
+                val label = if (favorite) "Add to favorites" else "Remove from favorites"
+                PopItem(label, if (favorite) Glyphs.Heart else Glyphs.HeartOutline) {
+                    actions.track.setFavorite(selection.tracks, favorite)
+                    selection.clear()
+                }
             }
+        val remove =
             selection.remove?.let { remove ->
-                DropdownMenuItem(
-                    text = { Text("Remove from playlist") },
-                    onClick = {
-                        open = false
-                        val keys = selection.chosen
-                        selection.clear()
-                        remove(keys)
-                    },
-                )
+                PopItem("Remove from playlist", Glyphs.Remove) {
+                    val keys = selection.chosen
+                    selection.clear()
+                    remove(keys)
+                }
             }
-        }
+        PopMenu(open, { open = false }, listOf(favorites, listOfNotNull(remove)))
     }
 }
 

@@ -32,6 +32,8 @@ import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalAppearance
 import dev.nocturne.player.ui.LossyLine
 import dev.nocturne.player.ui.SectionTitle
+import dev.nocturne.player.ui.menu.MenuLook
+import dev.nocturne.player.ui.menu.MenuShape
 import kotlin.math.roundToInt
 
 /** Accent, background and how much of the cover shows behind it all. */
@@ -55,10 +57,7 @@ fun AppearancePage(onBack: () -> Unit) {
         PageChoices(PageColours.entries, appearance.pageColours, PageColours::label) {
             store.save(appearance.copy(pageColours = it))
         }
-        SectionTitle("Hold menus")
-        SettingSwitch("Words under the icons", appearance.menuWords) {
-            store.save(appearance.copy(menuWords = it))
-        }
+        MenuSettings(appearance, store)
         PlayingRowSettings(appearance, store)
         SectionTitle("Now Playing")
         SettingSwitch("Scroll names too long to fit", appearance.scrollNames) {
@@ -72,6 +71,24 @@ fun AppearancePage(onBack: () -> Unit) {
         PageChoices(LossyLine.entries, appearance.lossyLine, LossyLine::label) {
             store.save(appearance.copy(lossyLine = it))
         }
+    }
+}
+
+@Composable
+private fun MenuSettings(
+    appearance: Appearance,
+    store: AppearanceStore,
+) {
+    SectionTitle("Menu look")
+    PageChoices(MenuLook.entries, appearance.menuLook, MenuLook::label, MenuLook::detail) {
+        store.save(appearance.copy(menuLook = it))
+    }
+    SectionTitle("Menu button layout")
+    PageChoices(MenuShape.entries, appearance.menuShape, MenuShape::label, MenuShape::detail) {
+        store.save(appearance.copy(menuShape = it))
+    }
+    SettingSwitch("Words under the buttons", appearance.menuWords) {
+        store.save(appearance.copy(menuWords = it))
     }
 }
 

@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -39,6 +36,8 @@ import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.PlayButtons
 import dev.nocturne.player.ui.SectionTitle
 import dev.nocturne.player.ui.Selection
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /** What an artist's page lists under its header. */
 internal class ArtistContents(
@@ -158,13 +157,17 @@ private fun Heading(
 /** How the albums are ordered. */
 @Composable
 private fun SortButton(order: AlbumSort) {
-    SortMenu("Sort albums") { choice ->
-        choice("Year", !order.byName) { order.choose(false, order.descending) }
-        choice("Name", order.byName) { order.choose(true, order.descending) }
-        HorizontalDivider()
-        choice("Ascending", !order.descending) { order.choose(order.byName, false) }
-        choice("Descending", order.descending) { order.choose(order.byName, true) }
-    }
+    val keys =
+        listOf(
+            PopItem("Year", ticked = !order.byName) { order.choose(false, order.descending) },
+            PopItem("Name", ticked = order.byName) { order.choose(true, order.descending) },
+        )
+    val directions =
+        listOf(
+            PopItem("Ascending", ticked = !order.descending) { order.choose(order.byName, false) },
+            PopItem("Descending", ticked = order.descending) { order.choose(order.byName, true) },
+        )
+    SortMenu("Sort albums", listOf(keys, directions))
 }
 
 /** How "All songs" is ordered; [albums] is there when no albums are listed to carry their own button. */
@@ -173,43 +176,39 @@ private fun SongSortButton(
     sort: SongSort,
     albums: AlbumSort?,
 ) {
-    SortMenu("Sort songs") { choice ->
-        for (order in SongOrder.entries) {
-            choice(order.label, sort.order == order) { sort.choose(order, false) }
+    val orders =
+        SongOrder.entries.map { order ->
+            PopItem(order.label, ticked = sort.order == order) { sort.choose(order, false) }
         }
-        if (sort.order != SongOrder.Albums) {
-            HorizontalDivider()
-            choice("Reversed", sort.reversed) { sort.choose(sort.order, !sort.reversed) }
-        } else if (albums != null) {
-            HorizontalDivider()
-            choice("Albums by year", !albums.byName) { albums.choose(false, albums.descending) }
-            choice("Albums by name", albums.byName) { albums.choose(true, albums.descending) }
-            choice("Newest or last first", albums.descending) { albums.choose(albums.byName, !albums.descending) }
+    val rest =
+        when {
+            sort.order != SongOrder.Albums ->
+                listOf(PopItem("Reversed", ticked = sort.reversed) { sort.choose(sort.order, !sort.reversed) })
+            albums != null -> albumChoices(albums)
+            else -> emptyList()
         }
-    }
+    SortMenu("Sort songs", listOf(orders, rest))
 }
+
+private fun albumChoices(albums: AlbumSort): List<PopItem> =
+    listOf(
+        PopItem("Albums by year", ticked = !albums.byName) { albums.choose(false, albums.descending) },
+        PopItem("Albums by name", ticked = albums.byName) { albums.choose(true, albums.descending) },
+        PopItem("Newest or last first", ticked = albums.descending) {
+            albums.choose(albums.byName, !albums.descending)
+        },
+    )
 
 /** A sort button and its menu; choosing closes it. */
 @Composable
 private fun SortMenu(
     description: String,
-    content: @Composable (choice: @Composable (String, Boolean, () -> Unit) -> Unit) -> Unit,
+    groups: List<List<PopItem>>,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Glyphs.Sort, contentDescription = description) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            content { label, chosen, pick ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = { if (chosen) Icon(Glyphs.Check, contentDescription = "Chosen") },
-                    onClick = {
-                        open = false
-                        pick()
-                    },
-                )
-            }
-        }
+        PopMenu(open, { open = false }, groups)
     }
 }
 

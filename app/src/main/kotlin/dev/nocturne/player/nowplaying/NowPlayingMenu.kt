@@ -15,8 +15,8 @@ import dev.nocturne.player.library.Menus
 import dev.nocturne.player.library.favoriteChoice
 import dev.nocturne.player.lyrics.lyricChoices
 import dev.nocturne.player.ui.Glyphs
-import dev.nocturne.player.ui.MenuSheet
-import dev.nocturne.player.ui.SheetHeader
+import dev.nocturne.player.ui.menu.MenuSheet
+import dev.nocturne.player.ui.menu.SheetHeader
 
 /** Where the playing song can be followed to, including the playlists that hold it. */
 @Composable
@@ -36,14 +36,18 @@ fun NowPlayingMenu(
             favoriteChoice(isFavorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
         )
     val detail = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · ")
+    val songRows = listOf(MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track }) + lyricChoices(track, menus)
     MenuSheet(
+        artPath = track.path,
         onDismiss = { menus.playing = null },
         header = { SheetHeader(track.path, track.title, detail) },
         buttons = buttons,
-        rows =
-            listOf(MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track }) +
-                lyricChoices(track, menus) + goingTo(track, menus, actions, state, onNavigate),
-        section = inPlaylists(track, actions, state, onNavigate),
+        groups =
+            listOf(
+                MenuSection(songRows),
+                MenuSection(goingTo(track, menus, actions, state, onNavigate)),
+                inPlaylists(track, actions, state, onNavigate),
+            ),
     )
 }
 
@@ -103,5 +107,5 @@ private fun inPlaylists(
                 onNavigate()
             }
         }
-    return MenuSection("In these playlists", rows)
+    return MenuSection(rows, "In these playlists")
 }

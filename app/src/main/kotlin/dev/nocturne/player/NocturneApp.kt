@@ -59,6 +59,7 @@ import dev.nocturne.player.ui.Selection
 import dev.nocturne.player.ui.SelectionBar
 import dev.nocturne.player.ui.Sheet
 import dev.nocturne.player.ui.SheetState
+import dev.nocturne.player.ui.menu.menuBlur
 import dev.nocturne.player.ui.playerDrag
 import dev.nocturne.player.ui.rememberSheetState
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +112,7 @@ fun NocturneApp(
         CoverAccent(byId[nowPlaying.mediaId]?.path) {
             Box(
                 modifier =
-                    Modifier.onSizeChanged {
+                    Modifier.menuBlur().onSizeChanged {
                         playerSheet.heightPx = it.height.toFloat()
                         queueSheet.heightPx = it.height.toFloat()
                     },
