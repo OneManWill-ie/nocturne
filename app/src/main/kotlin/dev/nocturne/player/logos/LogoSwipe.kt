@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.browse.TrackGroup
+import dev.nocturne.player.settings.Stores
+import dev.nocturne.player.settings.current
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
@@ -75,7 +77,7 @@ fun rememberLogoSwipe(
     musicRoot: String,
 ): LogoSwipe? {
     val context = LocalContext.current
-    val choices = remember(context) { LogoStore(context).load() }
+    val choices = Stores.logos.current()
     val wanted = choices.show && choices.several && choices.swipe
     return if (wanted) swipeOf(context, artist, musicRoot, choices.lighten) else null
 }

@@ -19,8 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.browse.TrackGroup
-import dev.nocturne.player.artists.ArtistLayout
-import dev.nocturne.player.artists.ArtistLayoutPage
 import dev.nocturne.player.artists.ArtistPage
 import dev.nocturne.player.library.AlbumPage
 import dev.nocturne.player.library.BrowseFolders
@@ -40,27 +38,21 @@ import dev.nocturne.player.library.pageLabel
 import dev.nocturne.player.library.pageSorted
 import dev.nocturne.player.nowplaying.Titles
 import dev.nocturne.player.playlists.PlaylistPage
-import dev.nocturne.player.settings.AppearancePage
 import dev.nocturne.player.settings.ArtistsPage
 import dev.nocturne.player.settings.BackupPage
 import dev.nocturne.player.settings.BandsPage
 import dev.nocturne.player.settings.ButtonRowPage
-import dev.nocturne.player.settings.CarStartPage
 import dev.nocturne.player.settings.LastFmPage
-import dev.nocturne.player.settings.LogoPage
-import dev.nocturne.player.settings.LyricsPage
+import dev.nocturne.player.settings.LocalSettingsHost
 import dev.nocturne.player.settings.MarksPage
-import dev.nocturne.player.settings.NowPlayingPage
-import dev.nocturne.player.settings.PlaybackPage
-import dev.nocturne.player.settings.ReplayGainPage
+import dev.nocturne.player.settings.PlacePage
+import dev.nocturne.player.settings.SettingsHost
 import dev.nocturne.player.settings.SettingsPage
-import dev.nocturne.player.settings.SleepFadePage
 import dev.nocturne.player.settings.SongPartsPage
 import dev.nocturne.player.settings.TabsPage
 import dev.nocturne.player.settings.TitlesPage
 import dev.nocturne.player.settings.VersionsPage
 import dev.nocturne.player.settings.WidgetsPage
-import dev.nocturne.player.ui.Appearance
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalSelection
@@ -95,7 +87,7 @@ fun DetailScreen(
             when (destination.kind) {
                 DetailKind.Search -> SearchPage(state, actions, menus)
                 in ThingPages -> GroupPage(destination, state, actions, menus)
-                else -> SettingsPageOf(destination.kind, state, actions, tabs)
+                else -> SettingsPageOf(destination, state, actions, tabs)
             }
         }
     }
@@ -116,73 +108,38 @@ private val ThingPages =
 /** The list of settings, or the page of one of them. */
 @Composable
 private fun SettingsPageOf(
-    kind: DetailKind,
+    destination: Destination,
     state: LibraryState,
     actions: LibraryActions,
     tabs: TabChoices,
 ) {
     val back = actions.navigator::back
-    when (kind) {
-        DetailKind.Tabs -> TabsPage(tabs, back)
-        DetailKind.Favorites -> FavoritesPage(state, actions)
-        DetailKind.LastFm -> LastFmPage(back)
-        in ArtistPages -> ArtistSettingsOf(kind, back)
-        DetailKind.Widgets -> WidgetsPage(back)
-        DetailKind.Appearance -> AppearancePage(back)
-        DetailKind.Backup -> BackupPage(state.musicRoot, back)
-        DetailKind.Opening -> LandingPage(back)
-        DetailKind.AlbumVersions -> VersionsPage(back)
-        in PlayerPages -> PlayerPageOf(kind, back)
-        else -> SettingsPage(state, actions)
+    val host = remember(state, actions) { SettingsHost(state, actions, actions.navigator::open) }
+    CompositionLocalProvider(LocalSettingsHost provides host) {
+        when (destination.kind) {
+            DetailKind.Settings -> SettingsPage(back)
+            DetailKind.SettingsPlace -> PlacePage(destination.key, back)
+            DetailKind.Tabs -> TabsPage(tabs, back)
+            DetailKind.Favorites -> FavoritesPage(state, actions)
+            DetailKind.LastFm -> LastFmPage(back)
+            DetailKind.Artists -> ArtistsPage(back)
+            DetailKind.BandMembers -> BandsPage(back)
+            DetailKind.Widgets -> WidgetsPage(back)
+            DetailKind.Backup -> BackupPage(state.musicRoot, back)
+            DetailKind.AlbumVersions -> VersionsPage(back)
+            else -> SongPageOf(destination.kind, back)
+        }
     }
 }
 
-private val ArtistPages =
-    setOf(DetailKind.Artists, DetailKind.ArtistLayout, DetailKind.BandMembers, DetailKind.Logos)
-
-/** The settings that are about artists. */
+/** The settings pages that are about how songs are shown and counted. */
 @Composable
-private fun ArtistSettingsOf(
+private fun SongPageOf(
     kind: DetailKind,
     back: () -> Unit,
 ) {
     when (kind) {
-        DetailKind.Artists -> ArtistsPage(back)
-        DetailKind.ArtistLayout -> ArtistLayoutPage(back)
-        DetailKind.BandMembers -> BandsPage(back)
-        else -> LogoPage(back)
-    }
-}
-
-private val PlayerPages =
-    setOf(
-        DetailKind.ReplayGain,
-        DetailKind.Lyrics,
-        DetailKind.NowPlayingButtons,
-        DetailKind.ButtonRow,
-        DetailKind.SleepFade,
-        DetailKind.Playback,
-        DetailKind.CarStart,
-        DetailKind.SongParts,
-        DetailKind.Titles,
-        DetailKind.Marks,
-        DetailKind.History,
-    )
-
-/** The settings that are about playing songs. */
-@Composable
-private fun PlayerPageOf(
-    kind: DetailKind,
-    back: () -> Unit,
-) {
-    when (kind) {
-        DetailKind.ReplayGain -> ReplayGainPage(back)
-        DetailKind.Lyrics -> LyricsPage(back)
-        DetailKind.NowPlayingButtons -> NowPlayingPage(back)
         DetailKind.ButtonRow -> ButtonRowPage(back)
-        DetailKind.SleepFade -> SleepFadePage(back)
-        DetailKind.Playback -> PlaybackPage(back)
-        DetailKind.CarStart -> CarStartPage(back)
         DetailKind.SongParts -> SongPartsPage(back)
         DetailKind.Titles -> TitlesPage(back)
         DetailKind.Marks -> MarksPage(back)

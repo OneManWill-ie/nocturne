@@ -3,6 +3,7 @@ package dev.nocturne.player.library
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,10 @@ import dev.nocturne.player.pictures.Subject
 import dev.nocturne.player.pictures.artistRequest
 import dev.nocturne.player.pictures.subjectOf
 import dev.nocturne.player.playlists.AddToPlaylistDialog
+import dev.nocturne.player.settings.Customise
+import dev.nocturne.player.settings.CustomiseSheet
+import dev.nocturne.player.settings.LocalSettingsHost
+import dev.nocturne.player.settings.SettingsHost
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.LocalAppearance
 import dev.nocturne.player.ui.StarBar
@@ -79,6 +84,9 @@ class Menus {
 
     /** Songs waiting for a playlist to go into. */
     var adding by mutableStateOf<List<TrackEntity>?>(null)
+
+    /** The screen whose settings are up over it. */
+    var customising by mutableStateOf<Customise?>(null)
 
     /** A song by several artists, one of which is to be chosen. */
     var artistsOf by mutableStateOf<TrackEntity?>(null)
@@ -164,6 +172,27 @@ fun MenuHost(
     ArtistBackingPicker(menus)
     menus.adding?.let { AddToPlaylistDialog(it, state.playlists, actions.playlists) { menus.adding = null } }
     menus.artistsOf?.let { ArtistMenu(it, menus, actions, state, onNavigate) }
+    CustomiseHost(menus, actions, state, onNavigate)
+}
+
+/** The Customise sheet, from which a setting with a page of its own leaves for it. */
+@Composable
+private fun CustomiseHost(
+    menus: Menus,
+    actions: LibraryActions,
+    state: LibraryState,
+    onNavigate: () -> Unit,
+) {
+    val screen = menus.customising ?: return
+    val host =
+        SettingsHost(state, actions) { kind, key ->
+            menus.customising = null
+            actions.navigator.open(kind, key)
+            onNavigate()
+        }
+    CompositionLocalProvider(LocalSettingsHost provides host) {
+        CustomiseSheet(screen) { menus.customising = null }
+    }
 }
 
 @Composable

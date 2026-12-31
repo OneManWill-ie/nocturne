@@ -6,63 +6,57 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.nocturne.playback.OnConnect
-import dev.nocturne.playback.PlaybackChoices
-import dev.nocturne.playback.PlaybackStore
 import dev.nocturne.playback.wake.applyPlayButtonStart
-import dev.nocturne.player.ui.SectionTitle
 
-/** What a car, speaker or headset can set going. */
+/** What a device connecting sets going, asking for the permission that needs. */
 @Composable
-fun CarStartPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val store = remember(context) { PlaybackStore(context) }
-    var choices by remember { mutableStateOf(store.load()) }
+internal fun ConnectChoice() {
+    val context = LocalContext.current.applicationContext
+    val choices = Stores.playback.current()
     var allowed by remember { mutableStateOf(mayUseBluetooth(context)) }
-
-    fun change(next: PlaybackChoices) {
-        choices = next
-        store.save(next)
-    }
-
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             allowed = granted
         }
-    SettingsColumn("Car and Bluetooth", onBack) {
-        SectionTitle("When a speaker, headphones or car connects")
+    val wants = { on: OnConnect -> on != OnConnect.Nothing && !allowed && Build.VERSION.SDK_INT >= ASKS_FROM }
+    Column {
         PageChoices(OnConnect.entries, choices.onConnect, ::connectLabel, ::connectDetail) {
-            change(choices.copy(onConnect = it))
-            if (it != OnConnect.Nothing && !allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
-            }
+            Stores.playback.save(context, choices.copy(onConnect = it))
+            if (wants(it)) ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
         }
-        if (choices.onConnect != OnConnect.Nothing && !allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (wants(choices.onConnect)) {
             Setting("Nearby devices is not allowed", "Needed to tell when a device connects. Tap to allow it.") {
                 ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
             }
         }
-        SectionTitle("Play button")
-        SettingSwitch("A car's or headset's play button starts Nocturne when it is closed", choices.buttonStarts) {
-            change(choices.copy(buttonStarts = it))
-            applyPlayButtonStart(context)
-        }
-        SettingNote(
-            "If your phone closes apps to save battery, set Nocturne's battery use to unrestricted.",
-            Modifier.padding(SettingSide, 8.dp),
-        )
     }
 }
+
+/** Whether a play button may start the app, which the system has to be told as well. */
+@Composable
+internal fun PlayButtonStarts(title: String) {
+    val context = LocalContext.current.applicationContext
+    val choices = Stores.playback.current()
+    SettingSwitch(
+        title,
+        choices.buttonStarts,
+        note = "If your phone closes apps to save battery, set Nocturne's battery use to unrestricted.",
+    ) {
+        Stores.playback.save(context, choices.copy(buttonStarts = it))
+        applyPlayButtonStart(context)
+    }
+}
+
+private val ASKS_FROM = Build.VERSION_CODES.S
 
 private fun mayUseBluetooth(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||

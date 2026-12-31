@@ -2,19 +2,7 @@ package dev.nocturne.player
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.playback.widget.EXTRA_OPENED_FROM
-import dev.nocturne.playback.widget.FROM_NOTIFICATION
-import dev.nocturne.playback.widget.FROM_WIDGET
-import dev.nocturne.player.nowplaying.NowPlaying
-import dev.nocturne.player.settings.PageChoices
-import dev.nocturne.player.settings.SettingsColumn
-import dev.nocturne.player.ui.SectionTitle
 
 /** Where the app goes when it is opened by tapping something outside it. */
 enum class Landing { LeftOff, NowPlaying, Queue, Library }
@@ -50,35 +38,3 @@ fun LandingStore.asked(intent: Intent?): Landing? {
     val from = intent?.takeUnless { replayed }?.getStringExtra(EXTRA_OPENED_FROM)
     return from?.let(::load)?.takeIf { it != Landing.LeftOff }
 }
-
-@Composable
-fun LandingPage(onBack: () -> Unit) {
-    val context = LocalContext.current.applicationContext
-    val store = remember(context) { LandingStore(context) }
-    SettingsColumn("Notification and widgets", onBack) {
-        LandingChoice("Tapping the notification opens", store, FROM_NOTIFICATION)
-        LandingChoice("Tapping a widget opens", store, FROM_WIDGET)
-    }
-}
-
-@Composable
-private fun LandingChoice(
-    title: String,
-    store: LandingStore,
-    from: String,
-) {
-    var page by remember(from) { mutableStateOf(store.load(from)) }
-    SectionTitle(title)
-    PageChoices(Landing.entries, page, ::landingName) {
-        page = it
-        store.save(from, it)
-    }
-}
-
-private fun landingName(page: Landing): String =
-    when (page) {
-        Landing.LeftOff -> "Where you left off"
-        Landing.NowPlaying -> "Now Playing"
-        Landing.Queue -> "The queue"
-        Landing.Library -> "The library"
-    }

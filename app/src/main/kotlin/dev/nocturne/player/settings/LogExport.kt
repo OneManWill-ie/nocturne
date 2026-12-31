@@ -16,7 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.playback.log.EventLog
-import dev.nocturne.player.ui.SectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,12 +25,22 @@ import java.util.Date
 
 private const val EXITS = 8
 
-/** The log of what the player has been doing, and saving it to a file to send on. */
+/** Whether a log is kept of what the player has been doing. */
 @Composable
-fun LogSettings() {
+internal fun KeepLog(title: String) {
+    val context = LocalContext.current
+    var keeping by remember { mutableStateOf(EventLog.enabled) }
+    SettingSwitch(title, keeping) {
+        keeping = it
+        EventLog.keep(context, it)
+    }
+}
+
+/** Saving that log to a file to send on. */
+@Composable
+internal fun ExportLogs(title: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var keeping by remember { mutableStateOf(EventLog.enabled) }
     val save =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -41,12 +50,7 @@ fun LogSettings() {
                 Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
             }
         }
-    SectionTitle("Troubleshooting")
-    SettingSwitch("Keep a log of what the player does", keeping) {
-        keeping = it
-        EventLog.keep(context, it)
-    }
-    Setting("Export logs", "The last few hours, to a file. It names the songs played.") {
+    Setting(title, "The last few hours, to a file. It names the songs played.") {
         save.launch("nocturne-log-${LocalDate.now()}.txt")
     }
 }

@@ -14,6 +14,7 @@ import dev.nocturne.player.library.MenuSection
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.library.favoriteChoice
 import dev.nocturne.player.lyrics.lyricChoices
+import dev.nocturne.player.settings.Customise
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.menu.MenuSheet
 import dev.nocturne.player.ui.menu.SheetHeader
@@ -36,7 +37,13 @@ fun NowPlayingMenu(
             favoriteChoice(isFavorite) { actions.track.setFavorite(listOf(track), !isFavorite) },
         )
     val detail = listOfNotNull(displayArtist(track.artist), track.album).joinToString(" · ")
-    val songRows = listOf(MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track }) + lyricChoices(track, menus)
+    val customise =
+        MenuChoice(Glyphs.Settings, "Customise this screen") {
+            menus.playing = null
+            menus.customising = Customise.NowPlaying
+        }
+    val songRows =
+        listOf(MenuChoice(Glyphs.Info, "Info and tags") { menus.info = track }) + lyricChoices(track, menus) + customise
     MenuSheet(
         artPath = track.path,
         onDismiss = { menus.playing = null },

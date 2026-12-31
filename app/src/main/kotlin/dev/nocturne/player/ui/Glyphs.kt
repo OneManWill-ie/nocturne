@@ -107,6 +107,11 @@ object Glyphs {
     val LogoBackground = outline("M4,4 H20 V20 H4 Z M8,9 H16 V15 H8 Z")
     val Edit = outline("M5,19 L6,15 L16,5 L19,8 L9,18 Z M14,7 L17,10")
     val Bin = outline("M4,7 H20 M9,7 V4.5 H15 V7 M6.5,7 L7.5,20 H16.5 L17.5,7 M10,10.5 V16.5 M14,10.5 V16.5")
+    val Swipe = outline("M5,12 H19 M8,9 L5,12 L8,15 M16,9 L19,12 L16,15")
+    val Car =
+        outline(
+            "M4,17 V12 L6.5,7 H17.5 L20,12 V17 Z M4,12 H20 M6.5,17 V19 M17.5,17 V19 M7,14.5 H8.5 M15.5,14.5 H17",
+        )
     val Select = outline("M5,5 H19 V19 H5 Z M8,12 L11,15 L16,9")
     val Remove = outline("M12,4 a8,8 0 1,0 0.01,0 Z M8,12 H16")
 

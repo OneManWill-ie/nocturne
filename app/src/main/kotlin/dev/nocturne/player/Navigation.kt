@@ -11,10 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 
 enum class DetailKind {
-    CarStart,
     SongParts,
     AlbumVersions,
-    ArtistLayout,
     Artist,
     AlbumArtist,
     Album,
@@ -25,25 +23,18 @@ enum class DetailKind {
     Settings,
     Tabs,
     Favorites,
-    ReplayGain,
-    Lyrics,
     LastFm,
     Artists,
     Widgets,
-    NowPlayingButtons,
     ButtonRow,
-    SleepFade,
-    Playback,
-    Opening,
     Backup,
     Titles,
     Marks,
-    Logos,
-    Appearance,
     History,
     Year,
     Decade,
     BandMembers,
+    SettingsPlace,
 }
 
 /** A page of its own, held by key so it follows rescans. */

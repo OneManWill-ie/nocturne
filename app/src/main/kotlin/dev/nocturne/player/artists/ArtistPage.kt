@@ -63,6 +63,8 @@ import dev.nocturne.player.logos.rememberLogoSwipe
 import dev.nocturne.player.pictures.GroupArt
 import dev.nocturne.player.pictures.PictureStore
 import dev.nocturne.player.pictures.artistSubject
+import dev.nocturne.player.settings.Stores
+import dev.nocturne.player.settings.current
 import dev.nocturne.player.ui.BackRow
 import dev.nocturne.player.ui.DarkStatusIcons
 import dev.nocturne.player.ui.GrippedColumn
@@ -89,7 +91,8 @@ fun ArtistPage(
     val rows = BandRows(state, actions, menus)
     // We have no artist pictures, so a cover of theirs stands in.
     val picture = shown.cover
-    val layout = remember { ArtistLayoutStore(context).load() }
+    // Read as it changes: the page's Customise sheet is used over it.
+    val layout = Stores.artistPage.current()
     val look = rememberArtistLook(artist, state.musicRoot, layout)
     ShowsCover(picture, look.colour)
     ShufflesLogo(artist, state.musicRoot)

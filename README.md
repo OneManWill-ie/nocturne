@@ -44,7 +44,7 @@ fetching are all off to begin with.
 - A progress strip and notification while the library is read.
 - Last.fm scrobbling, with each field written as you like from the file's tags
   (`%artist%`, `%rating%`, …) and a rule for what to skip. It needs your own
-  [API account](https://www.last.fm/api/account/create); Settings > Last.fm
+  [API account](https://www.last.fm/api/account/create); Last.fm in the settings
   walks through it.
 
 ## Building

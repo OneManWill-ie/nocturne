@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import dev.nocturne.library.db.TrackEntity
+import dev.nocturne.player.settings.Stores
+import dev.nocturne.player.settings.current
 import dev.nocturne.player.ui.Glyphs
 
 /** What the line under Now Playing can say, in the order a swipe goes through them. */
@@ -67,7 +69,7 @@ internal class InfoPanelStore(private val preferences: SharedPreferences) {
 internal fun InfoPager(panel: @Composable (InfoPanel) -> Unit) {
     val context = LocalContext.current
     val store = remember(context) { InfoPanelStore(context) }
-    if (!remember(store) { store.swipes }) {
+    if (!Stores.bottomLine.current()) {
         panel(InfoPanel.Format)
         return
     }

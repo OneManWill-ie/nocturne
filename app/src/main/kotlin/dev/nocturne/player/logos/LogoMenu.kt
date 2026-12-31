@@ -17,6 +17,7 @@ import dev.nocturne.player.library.BandChoices
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.pictures.PictureKind
 import dev.nocturne.player.pictures.artistRequest
+import dev.nocturne.player.settings.Customise
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.menu.PopItem
 import dev.nocturne.player.ui.menu.PopMenu
@@ -36,8 +37,8 @@ fun hasMoreLogos(
 }
 
 /**
- * The three dots on an artist's page, there while they have logos to step through
- * or a members list to choose what is in.
+ * The three dots on an artist's page: logos to step through, what a members list
+ * holds, and the way to the page's own settings.
  */
 @Composable
 fun LogoMenu(
@@ -47,13 +48,11 @@ fun LogoMenu(
     memberList: Boolean = false,
 ) {
     val logos = hasMoreLogos(artist, musicRoot)
-    if (!logos && !memberList) return
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     // Boxed, or the menu hangs off the whole row and opens at its far end.
     Box {
-        val says = if (logos) "Logo choices" else "Member list choices"
-        IconButton(onClick = { open = true }) { Icon(Glyphs.More, contentDescription = says) }
+        IconButton(onClick = { open = true }) { Icon(Glyphs.More, contentDescription = "Artist page choices") }
         val logoItems =
             listOf(
                 PopItem("Next logo", Glyphs.Shuffle) {
@@ -63,7 +62,8 @@ fun LogoMenu(
             ).takeIf { logos }.orEmpty()
         val members = if (memberList) memberItems(context) else emptyList()
         val cover = artist.tracks.firstOrNull()?.path
-        PopMenu(open, { open = false }, listOf(logoItems, members), cover)
+        val page = listOf(PopItem("Customise", Glyphs.Settings) { menus.customising = Customise.ArtistPage })
+        PopMenu(open, { open = false }, listOf(logoItems, members, page), cover)
     }
 }
 
