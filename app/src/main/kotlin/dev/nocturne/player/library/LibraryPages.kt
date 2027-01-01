@@ -28,6 +28,7 @@ import dev.nocturne.player.ui.EmptyRow
 import dev.nocturne.player.ui.FastScroll
 import dev.nocturne.player.ui.LocalSelection
 import dev.nocturne.player.ui.ShuffleAllRow
+import dev.nocturne.player.ui.StayAtTop
 import dev.nocturne.player.ui.picks
 
 @Suppress("LongParameterList") // one list, how it is ordered and what it can do
@@ -48,6 +49,7 @@ fun TrackPage(
     // A new order starts at the top rather than following the row that was there.
     val state = key(order) { rememberLazyListState() }
     val selection = LocalSelection.current
+    StayAtTop(state, tracks.first().id)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             if (shuffleRow) {
@@ -88,6 +90,7 @@ fun GroupList(
 ) {
     if (groups.isEmpty() && header == null) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyListState() }
+    StayAtTop(state, groups.firstOrNull()?.key)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             if (header != null) item { header() }
@@ -122,6 +125,7 @@ fun AlbumGrid(
 ) {
     if (albums.isEmpty()) return EmptyPage(emptyText)
     val state = key(order) { rememberLazyGridState() }
+    StayAtTop(state, albums.first().key)
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = state,

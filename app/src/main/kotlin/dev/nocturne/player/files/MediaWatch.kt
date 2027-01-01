@@ -28,9 +28,8 @@ internal object MediaWatch {
         val look =
             Runnable {
                 pacing.looking()
-                if (LibraryKeeper.mayLook(app)) {
-                    EventLog.note("Files changed on the phone: looking")
-                    Scans.lookAgain(app, LibraryKeeper.folderIn(app))
+                Scans.lookAgain(app, LibraryKeeper.folderIn(app)) {
+                    LibraryKeeper.mayLook(app).also { if (it) EventLog.note("Files changed on the phone: looking") }
                 }
             }
         val watcher =

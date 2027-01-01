@@ -85,15 +85,20 @@ object Scans {
         ScanService.start(app)
     }
 
-    /** A [quick] look, once any scan that was asked for is over. */
+    /**
+     * A [quick] look, once any scan that was asked for is over: it may already
+     * have passed what changed. [allowed] is asked after it, as a first scan is
+     * what makes looking unasked allowed.
+     */
     fun lookAgain(
         context: Context,
         dir: File,
+        allowed: () -> Boolean = { true },
     ) {
         val app = context.applicationContext
         scope.launch {
             asked?.join()
-            quick(app, dir)
+            if (allowed()) quick(app, dir)
         }
     }
 
