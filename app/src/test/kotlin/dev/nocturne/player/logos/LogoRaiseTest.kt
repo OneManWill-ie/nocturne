@@ -34,6 +34,25 @@ class LogoRaiseTest {
     }
 
     @Test
+    fun theLargestGoesUnderTheArrowWhereThatGainsRoom() {
+        // A logo the arrow holds to one size, whichever of the two bigger ones is asked for.
+        val large = logoHeight(411f, usual = 128f, most = 180f, aspect = 550f / 300f)
+        val largest = logoHeight(411f, usual = 128f, most = 240f, aspect = 550f / 300f, wholeWidth = true)
+
+        assertEquals(163f, large, 0f)
+        assertEquals(206f, largest, 0f)
+        assertFalse(clearsArrow(pageWidth = 411f, tall = largest, aspect = 550f / 300f))
+    }
+
+    @Test
+    fun theLargestStaysByTheArrowForASmallGain() {
+        val largest = logoHeight(384f, usual = 128f, most = 240f, aspect = 1.17f, wholeWidth = true)
+
+        assertEquals(232f, largest, 0f)
+        assertTrue(clearsArrow(pageWidth = 384f, tall = largest, aspect = 1.17f))
+    }
+
+    @Test
     fun aWideLogoKeepsItsUsualHeight() {
         assertEquals(128f, logoHeight(pageWidth = 384f, usual = 128f, most = 240f, aspect = 6f), 0f)
     }

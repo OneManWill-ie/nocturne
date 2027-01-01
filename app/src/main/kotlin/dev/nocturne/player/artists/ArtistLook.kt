@@ -95,7 +95,8 @@ internal fun logoTall(
     val usual = if (wide) LogoSize.Normal.onItsSide else LogoSize.Normal.upright
     if (logo == null) return usual
     val width = LocalConfiguration.current.screenWidthDp.toFloat()
-    return logoHeight(width, usual, if (wide) size.onItsSide else size.upright, logo.aspect)
+    val most = if (wide) size.onItsSide else size.upright
+    return logoHeight(width, usual, most, logo.aspect, wholeWidth = size == LogoSize.Largest)
 }
 
 /** Asks what should go behind one artist's logo, while a menu wants to know. */

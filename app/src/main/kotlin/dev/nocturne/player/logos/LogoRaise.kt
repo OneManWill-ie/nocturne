@@ -23,16 +23,27 @@ private const val LOGO_SIDE = 16f
 /** How much of the page's left edge the back arrow needs, in dp. */
 private const val ARROW_ROOM = 56f
 
+/** Only worth leaving the arrow's level for if it makes the logo this much bigger. */
+private const val WORTH_MOVING = 1.1f
+
 /**
  * How tall a logo of this [aspect] may be: up to [most] while it still leaves the
- * arrow its corner either side, and never less than [usual]. Lengths in dp.
+ * arrow its corner either side, and never less than [usual]. With [wholeWidth] it
+ * may take the page's width instead, and sit under the arrow, where that makes it
+ * noticeably bigger. Lengths in dp.
  */
 fun logoHeight(
     pageWidth: Float,
     usual: Float,
     most: Float,
     aspect: Float,
-): Float = maxOf(usual, minOf(most, floor((pageWidth - 2 * ARROW_ROOM) / aspect)))
+    wholeWidth: Boolean = false,
+): Float {
+    fun within(side: Float) = maxOf(usual, minOf(most, floor((pageWidth - 2 * side) / aspect)))
+    val level = within(ARROW_ROOM)
+    val wide = if (wholeWidth) within(LOGO_SIDE) else level
+    return if (wide > level * WORTH_MOVING) wide else level
+}
 
 /**
  * Whether a centred logo, as wide as it gets at [tall] high, leaves the corner
