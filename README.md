@@ -4,7 +4,7 @@ A personal Android music player for local files (the name is a working one).
 Its flow and queue follow BlackPlayer and its look is inspired by PowerAMP;
 all code and artwork here are original.
 
-## Installing a test build
+## Installing
 
 1. On the phone, open this repository's **Releases** page and download the
    `.apk` from the newest release.
@@ -15,12 +15,19 @@ all code and artwork here are original.
 Android 8 or newer. A newer release installs over the old one and keeps your
 settings.
 
+## Updates
+
+Nocturne checks this repository for a newer release about once a day and offers
+to download and install it. Android asks you to allow that the first time. It
+can be switched off in Settings, under Accounts, backup and logs.
+
 The app asks for **All files access** only when something needs it: saving a
 rating, translation or logo into your files, editing a playlist file, or
 reading `.elrc` lyrics.
 
-Nothing goes online unless you turn it on: Last.fm, title lookup and logo
-fetching are all off to begin with.
+The update check is the only thing that goes online by itself, and it sends
+nothing about you or your music. Last.fm, title lookup and logo fetching are all
+off to begin with.
 
 ## What it does
 
@@ -30,7 +37,7 @@ fetching are all off to begin with.
   automatic, with preamps and clipping protection).
 - Ratings read from and written to the files' own tags.
 - `.m3u` / `.m3u8` playlists with relative paths, edited in place; any of them
-  can be your Favorites.
+  can be your Favourites.
 - Lyrics from tags, `.lrc` and `.elrc`, followed by line or by word.
 - Several artists on one song, with your own separators.
 - A translated or original title beside the song's, from its tags, or looked up
@@ -61,7 +68,7 @@ The installable file is `app/build/outputs/apk/release/app-release.apk`.
 
 Release builds are signed with the debug key of the machine that builds them.
 Publish releases from the same machine every time (and raise `versionCode`),
-or testers will have to uninstall before updating.
+or nobody can update without uninstalling first.
 
 ## Layout
 
