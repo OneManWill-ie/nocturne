@@ -54,7 +54,6 @@ import dev.nocturne.player.logos.LogoLook
 import dev.nocturne.player.logos.LogoMenu
 import dev.nocturne.player.logos.LogoStore
 import dev.nocturne.player.logos.LogoSwipe
-import dev.nocturne.player.logos.MenuHolds
 import dev.nocturne.player.logos.ShufflesLogo
 import dev.nocturne.player.logos.UnderArrow
 import dev.nocturne.player.logos.clearsArrow
@@ -112,8 +111,7 @@ fun ArtistPage(
     DarkStatusIcons(onPale)
     val raised = !look.picture && raisesLogo(look.logo.logo, look.tall)
     val tint = if (onPale) Color.Black else LocalContentColor.current
-    val held = MenuHolds(members = bands.listed != null, songsChoice = layout.canHideSongs(shown.own))
-    val arrow: @Composable () -> Unit = { ArtistArrow(artist, state, actions, menus, tint, held) }
+    val arrow: @Composable () -> Unit = { ArtistArrow(artist, state, actions, menus, tint, bands.listed != null) }
     // Part way between two logos' while one is being swiped to the other.
     UnderArrow({ dressed?.raised() ?: if (raised) 1f else 0f }, arrow) { below, list ->
         val jump = jumpToActivity(list, bands.activity)
@@ -174,8 +172,8 @@ private fun ArtistArrow(
     actions: LibraryActions,
     menus: Menus,
     tint: Color,
-    held: MenuHolds,
-) = BackRow(actions.navigator::back, tint = tint) { LogoMenu(artist, state.musicRoot, menus, held) }
+    memberList: Boolean,
+) = BackRow(actions.navigator::back, tint = tint) { LogoMenu(artist, state.musicRoot, menus, memberList) }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

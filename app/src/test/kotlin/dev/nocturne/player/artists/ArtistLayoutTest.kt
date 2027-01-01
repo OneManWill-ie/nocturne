@@ -15,13 +15,6 @@ class ArtistLayoutTest {
     }
 
     @Test
-    fun hidingTheSongsIsOnlyOfferedWhereItWouldDoSomething() {
-        assertTrue(ArtistLayout().canHideSongs(ownAlbums = 1))
-        assertFalse(ArtistLayout().canHideSongs(ownAlbums = 0))
-        assertFalse(ArtistLayout(albums = false).canHideSongs(ownAlbums = 3))
-    }
-
-    @Test
     fun theCoverCanBeKeptForArtistsWithNoLogo() {
         val withoutLogo = ArtistLayout(onlyWithoutLogo = true)
 

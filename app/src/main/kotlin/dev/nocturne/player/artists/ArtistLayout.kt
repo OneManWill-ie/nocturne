@@ -26,9 +26,6 @@ data class ArtistLayout(
 
     /** With no albums to show, the songs are the page whatever was chosen. */
     fun songsShown(albumCount: Int): Boolean = songs || albumCount == 0
-
-    /** Whether there are albums to stand in for the songs, so that hiding those would do something. */
-    fun canHideSongs(ownAlbums: Int): Boolean = albums && ownAlbums > 0
 }
 
 class ArtistLayoutStore(context: Context) {
