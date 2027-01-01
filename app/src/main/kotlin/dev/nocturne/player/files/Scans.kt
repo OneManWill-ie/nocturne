@@ -3,6 +3,7 @@ package dev.nocturne.player.files
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.nocturne.library.LibraryContract
@@ -49,6 +50,10 @@ object Scans {
 
     /** When the files were last looked at, on the uptime clock. */
     var lastLook: Long? = null
+        private set
+
+    /** Goes up with every look, for what else is read from the files. */
+    var looks by mutableIntStateOf(0)
         private set
 
     fun dismiss() {
@@ -124,7 +129,10 @@ object Scans {
                     .chunked(SQL_BATCH)
                     .forEach { database.dao().deleteByPaths(it) }
                 val store = RoomTrackStore.from(database)
-                val scanner = LibraryScanner(skipMarked = ScanChoices(context).skipsMarked)
+                val choices = ScanChoices(context)
+                catchUpChanged(context, database)
+                val scanner =
+                    LibraryScanner(skipMarked = choices.skipsMarked, changedCountsAsNew = choices.changedCountsAsNew)
                 val report =
                     scanner.scan(dir.toPath(), store, rereadAll = rereadAll, onProgress = { progress ->
                         telling?.say(progress)
@@ -139,7 +147,24 @@ object Scans {
                 LyricReading.readAhead(context)
             }
             lastLook = SystemClock.elapsedRealtime()
+            looks++
         }
+    }
+
+    /**
+     * Once: songs saved over in the last week were held at their old date by
+     * earlier versions, which is what one just retagged would be looked for by.
+     */
+    private suspend fun catchUpChanged(
+        context: Context,
+        database: LibraryDatabase,
+    ) {
+        val kept = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+        if (kept.getBoolean(CAUGHT_UP_KEY, false)) return
+        if (ScanChoices(context).changedCountsAsNew) {
+            database.dao().arriveAgain(since = System.currentTimeMillis() - WEEK_MS)
+        }
+        kept.edit().putBoolean(CAUGHT_UP_KEY, true).apply()
     }
 
     /** Keeps the strip on screen and the notification up with a watched scan. */
@@ -178,11 +203,13 @@ object Scans {
     }
 
     const val TAGS_KEY = "tags_version"
+    private const val CAUGHT_UP_KEY = "changed_caught_up"
+    private const val WEEK_MS = 604_800_000L
     private const val SQL_BATCH = 500
     private const val NOTIFY_EVERY_MS = 500L
 }
 
-/** The choices about scanning, both on unless switched off. */
+/** The choices about scanning, all on unless switched off. */
 class ScanChoices(context: Context) {
     private val preferences = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
@@ -196,7 +223,13 @@ class ScanChoices(context: Context) {
         get() = preferences.getBoolean(SKIPS_MARKED, true)
         set(value) = preferences.edit().putBoolean(SKIPS_MARKED, value).apply()
 
+    /** Whether a song saved over from outside, as by retagging, counts as recently added. */
+    var changedCountsAsNew: Boolean
+        get() = preferences.getBoolean(CHANGED_NEW, true)
+        set(value) = preferences.edit().putBoolean(CHANGED_NEW, value).apply()
+
     private companion object {
+        const val CHANGED_NEW = "changed_counts_as_new"
         const val FINDS_NEW = "find_new_songs"
         const val SKIPS_MARKED = "skip_nomedia"
     }

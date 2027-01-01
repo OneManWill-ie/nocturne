@@ -64,16 +64,8 @@ class LibraryKeeper(
             if (uri != null) use(uri)
         }
 
-    private val audioPermission: String
-        get() =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Manifest.permission.READ_MEDIA_AUDIO
-            } else {
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            }
-
     private val canReadMusic: Boolean
-        get() = ContextCompat.checkSelfPermission(activity, audioPermission) == PackageManager.PERMISSION_GRANTED
+        get() = canRead(activity)
 
     private val tagsOutdated: Boolean
         get() = preferences.getInt(Scans.TAGS_KEY, 0) < LibraryContract.TAGS_VERSION
@@ -129,7 +121,8 @@ class LibraryKeeper(
 
     /**
      * Looks for new, changed and removed files, quietly: on coming back to the
-     * app, and every so often while it stays open.
+     * app, and every so often while it stays open. [MediaWatch] looks sooner
+     * when Android says something changed.
      */
     fun keepFresh() {
         activity.lifecycleScope.launch {
@@ -144,10 +137,8 @@ class LibraryKeeper(
         }
     }
 
-    /** Only for a library that has been scanned: the first scan is the user's to ask for. */
     private fun refresh() {
-        val scanned = preferences.contains(Scans.TAGS_KEY) && !tagsOutdated
-        if (scanned && canReadMusic && ScanChoices(activity).findsNew) Scans.quick(activity, musicDir)
+        if (mayLook(activity)) Scans.quick(activity, musicDir)
     }
 
     private fun scan(rereadAll: Boolean = true) {
@@ -165,6 +156,27 @@ class LibraryKeeper(
         fun folderIn(context: Context): File =
             context.getSharedPreferences("library", Context.MODE_PRIVATE).getString(FOLDER_KEY, null)?.let(::File)
                 ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+
+        /**
+         * Whether the files may be looked over unasked. Only for a library that
+         * has been scanned: the first scan is the user's to ask for.
+         */
+        fun mayLook(context: Context): Boolean {
+            val kept = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+            val scanned = kept.getInt(Scans.TAGS_KEY, 0) >= LibraryContract.TAGS_VERSION
+            return scanned && canRead(context) && ScanChoices(context).findsNew
+        }
+
+        private val audioPermission: String
+            get() =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+
+        private fun canRead(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
 
         private const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
         private const val BACK_AGAIN_MS = 30_000L

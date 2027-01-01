@@ -9,6 +9,7 @@ import dev.nocturne.player.library.BandChoices
 import dev.nocturne.player.library.BrowseFolders
 import dev.nocturne.player.library.DiscTitles
 import dev.nocturne.player.library.KeepFileDates
+import dev.nocturne.player.library.OwnSaves
 import dev.nocturne.player.library.SearchFilters
 import dev.nocturne.player.library.SongParts
 import dev.nocturne.player.library.SortWords
@@ -27,6 +28,7 @@ internal fun applyHeldSettings(context: Context) {
     AlbumArtistLine.load(context)
     DiscTitles.load(context)
     KeepFileDates.load(context)
+    OwnSaves.load(context)
     AlbumVersions.load(context)
     BandChoices.load(context)
     SongParts.load(context)

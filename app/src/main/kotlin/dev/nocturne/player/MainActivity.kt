@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -32,6 +33,7 @@ import dev.nocturne.playback.PlaybackService
 import dev.nocturne.playback.keepInQueue
 import dev.nocturne.player.files.AllFilesPrompt
 import dev.nocturne.player.files.LibraryKeeper
+import dev.nocturne.player.files.Scans
 import dev.nocturne.player.files.WriteGate
 import dev.nocturne.player.library.AppLibrary
 import dev.nocturne.player.library.LibraryScan
@@ -47,6 +49,7 @@ import dev.nocturne.player.playlists.PlaylistShelf
 import dev.nocturne.player.ui.NocturneTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
@@ -168,6 +171,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun observeTracks() {
+        // A sync brings playlists too, and songs a list had been missing.
+        lifecycleScope.launch {
+            snapshotFlow { Scans.looks }.drop(1).collect { if (shelf.playlists != null) shelf.reload() }
+        }
         lifecycleScope.launch {
             combine(dao.observeAllByTitle(), ArtistSeparators(this@MainActivity).changes(), ::withSplitArtists)
                 .flowOn(Dispatchers.Default)

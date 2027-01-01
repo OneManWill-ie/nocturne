@@ -55,6 +55,7 @@ internal object SafeRewrite {
         val date = if (FileDates.keepOld) Files.getLastModifiedTime(file) else FileDates.now()
         Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         FileDates.stamp(file, date)
+        OwnWrites.note(file)
         return true
     }
 

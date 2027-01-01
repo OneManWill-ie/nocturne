@@ -2,6 +2,7 @@ package dev.nocturne.library.scan
 
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.db.arrivedMs
+import dev.nocturne.library.tags.OwnWrites
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -197,8 +198,60 @@ class LibraryScannerTest {
         }
 
     @Test
-    fun aChangedSongKeepsWhenItArrived() =
+    fun aSongSavedOverFromOutsideArrivesAgain() =
         runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            val path = dir.resolve("a.mp3").toString()
+            val first = store.byPath(path)!!
+
+            write("a.mp3", id3File("Song A (Deluxe)", rating = 128))
+            Files.setLastModifiedTime(dir.resolve("a.mp3"), FileTime.fromMillis(first.lastModifiedMs + 60_000L))
+            scanner.scan(dir, store)
+
+            assertEquals(first.lastModifiedMs + 60_000L, store.byPath(path)!!.arrivedMs)
+        }
+
+    @Test
+    fun savingByNocturneDoesNotMakeASongArriveAgain() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            val file = dir.resolve("a.mp3")
+            val first = store.byPath(file.toString())!!
+
+            write("a.mp3", id3File("Song A", rating = 196))
+            Files.setLastModifiedTime(file, FileTime.fromMillis(first.lastModifiedMs + 60_000L))
+            OwnWrites.note(file)
+            scanner.scan(dir, store)
+            assertEquals(first.arrivedMs, store.byPath(file.toString())!!.arrivedMs)
+
+            // A later change from outside still counts.
+            write("a.mp3", id3File("Song A, retagged", rating = 196))
+            Files.setLastModifiedTime(file, FileTime.fromMillis(first.lastModifiedMs + 120_000L))
+            scanner.scan(dir, store)
+            assertEquals(first.lastModifiedMs + 120_000L, store.byPath(file.toString())!!.arrivedMs)
+        }
+
+    @Test
+    fun aSongThatKeptItsDateDoesNotMove() =
+        runBlocking {
+            write("a.mp3", id3File("Song A", rating = 128))
+            scanner.scan(dir, store)
+            val file = dir.resolve("a.mp3")
+            val first = store.byPath(file.toString())!!
+
+            write("a.mp3", id3File("Song A with a longer name", rating = 128))
+            Files.setLastModifiedTime(file, FileTime.fromMillis(first.lastModifiedMs))
+            scanner.scan(dir, store)
+
+            assertEquals(first.arrivedMs, store.byPath(file.toString())!!.arrivedMs)
+        }
+
+    @Test
+    fun aChangedSongKeepsWhenItArrivedIfChangesAreNotCounted() =
+        runBlocking {
+            val scanner = LibraryScanner(changedCountsAsNew = false)
             write("a.mp3", id3File("Song A", rating = 128))
             scanner.scan(dir, store)
             val path = dir.resolve("a.mp3").toString()

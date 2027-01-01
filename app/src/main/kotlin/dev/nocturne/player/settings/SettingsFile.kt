@@ -33,12 +33,22 @@ internal val SettingsFiles =
 
 /** Those that only hold what can be found out again, or is about this phone's files. */
 internal val CacheFiles =
-    setOf("logo_misses", "logo_picks", "lyrics_found", "lyrics_missed", "picture_search", "translations")
+    setOf(
+        "logo_misses",
+        "logo_picks",
+        "lyrics_found",
+        "lyrics_missed",
+        "own_writes",
+        "picture_search",
+        "translations",
+    )
 
 /** What belongs to this phone or is just where things were left, and never travels. */
 private val staysHere =
     mapOf(
-        "library" to setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only", "asked_all_files"),
+        "library" to
+            setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only", "asked_all_files") +
+            "changed_caught_up",
         "lastfm" to setOf("token", "session_key", "user"),
         "widget" to setOf("title", "artist", "playing", "path", "place"),
     )

@@ -33,6 +33,7 @@ private fun music() =
                 Setting(name, detail, !host.state.isScanning, host.actions.rescan)
             },
             findsNew.switch("Find new and removed songs automatically", whole()),
+            countsChanged.switch("Count changed songs as recently added", whole(), note = CHANGED_NOTE),
             skipsMarked.switch("Skip folders with a .nomedia file (from the next scan)", whole()),
             // Older Android shows every file to anyone who can read music.
             Entry("All files access", "permission", shown = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }) {
@@ -71,6 +72,13 @@ private fun tags() =
 
 private val findsNew =
     Kept("library", { ScanChoices(it).findsNew }) { context, on -> ScanChoices(context).findsNew = on }
+
+private const val CHANGED_NOTE = "A song retagged or replaced outside Nocturne moves to the top."
+
+private val countsChanged =
+    Kept("library", { ScanChoices(it).changedCountsAsNew }) { context, on ->
+        ScanChoices(context).changedCountsAsNew = on
+    }
 
 private val skipsMarked =
     Kept("library", { ScanChoices(it).skipsMarked }) { context, on -> ScanChoices(context).skipsMarked = on }

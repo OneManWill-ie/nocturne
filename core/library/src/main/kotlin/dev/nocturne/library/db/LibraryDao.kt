@@ -50,6 +50,13 @@ interface LibraryDao {
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
     fun observeAllByTitle(): Flow<List<TrackEntity>>
 
+    /** Songs saved over since [since] go by the date on their file again. */
+    @Query(
+        "UPDATE tracks SET addedMs = NULL " +
+            "WHERE addedMs IS NOT NULL AND lastModifiedMs > addedMs AND lastModifiedMs >= :since",
+    )
+    suspend fun arriveAgain(since: Long)
+
     @Query("UPDATE tracks SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(
         id: Long,

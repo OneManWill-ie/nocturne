@@ -5,6 +5,7 @@ import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.db.arrivedMs
 import dev.nocturne.library.tags.FileTagSource
 import dev.nocturne.library.tags.Mp4Parser
+import dev.nocturne.library.tags.OwnWrites
 import dev.nocturne.library.tags.ParsedTags
 import dev.nocturne.library.tags.TagParser
 import kotlinx.coroutines.Dispatchers
@@ -26,11 +27,14 @@ import java.nio.file.attribute.BasicFileAttributes
  * Files in a bin count as vanished.
  * With [skipMarked], a folder holding a .nomedia file is left out, with all
  * that is in it; the chosen folder itself is read whatever it holds.
+ * With [changedCountsAsNew], a song saved over from outside the app arrives
+ * again, at the date on its file; without, it keeps the date it first had.
  * Upserts are batched; [onProgress] fires as files are found and then per file.
  */
 class LibraryScanner(
     private val parser: TagParser = TagParser,
     private val skipMarked: Boolean = true,
+    private val changedCountsAsNew: Boolean = true,
 ) {
     data class ScanReport(
         val filesSeen: Int,
@@ -267,7 +271,7 @@ class LibraryScanner(
             // Lengths are measured apart from the tags, and slowly: the same file is still as long.
             durationMs = existing?.takeIf { isUnchanged(it, attrs) }?.durationMs,
             dateScannedMs = nowMs,
-            addedMs = existing?.arrivedMs,
+            addedMs = existing?.takeUnless { changedCountsAsNew && savedOverOutside(it, attrs) }?.arrivedMs,
         )
 
     private suspend fun prune(
@@ -308,4 +312,13 @@ class LibraryScanner(
         const val FOUND_STEP = 100
         const val EXPECTED_PATHS_FACTOR = 2
     }
+}
+
+/** Whether the file has been saved since it was last read, and not by Nocturne. */
+private fun savedOverOutside(
+    existing: TrackEntity,
+    attrs: BasicFileAttributes,
+): Boolean {
+    val modified = attrs.lastModifiedTime().toMillis()
+    return modified > existing.lastModifiedMs && !OwnWrites.made(existing.path, modified)
 }
