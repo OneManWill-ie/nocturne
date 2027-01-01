@@ -18,6 +18,7 @@ import dev.nocturne.library.scan.measuring
 import dev.nocturne.player.ScanService
 import dev.nocturne.player.asked
 import dev.nocturne.player.lyrics.LyricReading
+import dev.nocturne.player.playlists.PlaylistPlaces
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -143,6 +144,7 @@ object Scans {
                 if (report.filesParsed > 0) {
                     Durations.fill(context, database.dao()) { nth, total, path -> telling?.measure(nth, total, path) }
                 }
+                PlaylistPlaces(context).remember(report.playlists)
                 telling?.end(report)
                 LyricReading.readAhead(context)
             }

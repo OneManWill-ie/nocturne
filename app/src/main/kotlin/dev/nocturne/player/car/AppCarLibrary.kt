@@ -20,6 +20,7 @@ import dev.nocturne.player.library.SortChoices
 import dev.nocturne.player.library.TabChoices
 import dev.nocturne.player.library.withPlays
 import dev.nocturne.player.playlists.FAVORITES_KEY
+import dev.nocturne.player.playlists.PlaylistPlaces
 import dev.nocturne.player.ui.AppearanceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -64,7 +65,8 @@ class AppCarLibrary(private val context: Context) : CarLibrary {
         val root =
             preferences.getString(LibraryKeeper.FOLDER_KEY, null)
                 ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).path
-        val playlists = runCatching { loadPlaylists(File(root).toPath(), tracks) }.getOrDefault(emptyList())
+        val places = PlaylistPlaces(context).sources()
+        val playlists = runCatching { loadPlaylists(File(root).toPath(), tracks, places) }.getOrDefault(emptyList())
         val favorites = preferences.getString(FAVORITES_KEY, null)
         val listed = playlists.firstOrNull { it.key == favorites }?.tracks
         val marked = if (favorites == null) tracks else markFavorites(tracks, listed.orEmpty())

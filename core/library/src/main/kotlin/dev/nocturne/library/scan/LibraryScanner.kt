@@ -3,6 +3,7 @@ package dev.nocturne.library.scan
 import dev.nocturne.library.LibraryContract
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.db.arrivedMs
+import dev.nocturne.library.playlist.PlaylistFiles
 import dev.nocturne.library.tags.FileTagSource
 import dev.nocturne.library.tags.Mp4Parser
 import dev.nocturne.library.tags.OwnWrites
@@ -48,6 +49,8 @@ class LibraryScanner(
         val unreadable: List<String> = emptyList(),
         /** Folders left out for holding a .nomedia file. */
         val marked: Int = 0,
+        /** The playlist files passed on the way. */
+        val playlists: List<String> = emptyList(),
     )
 
     data class ScanProgress(
@@ -83,7 +86,9 @@ class LibraryScanner(
             val unreadable = ArrayList<Path>()
             var others = 0
             var marked = 0
-            val files = collectFiles(root, unreadable, onProgress) { skipped -> if (skipped) marked++ else others++ }
+            val lists = ArrayList<Path>()
+            val files =
+                collectFiles(root, unreadable, lists, onProgress) { skipped -> if (skipped) marked++ else others++ }
             val existingByPath = store.byPaths(files.map(Path::toString)).associateBy(TrackEntity::path)
 
             var parsed = 0
@@ -122,12 +127,14 @@ class LibraryScanner(
                 otherFiles = others,
                 unreadable = unreadable.map(Path::toString),
                 marked = marked,
+                playlists = lists.map(Path::toString),
             )
         }
 
     private fun collectFiles(
         root: Path,
         unreadable: MutableList<Path>,
+        lists: MutableList<Path>,
         onProgress: (ScanProgress) -> Unit,
         // Told of each thing passed over: true for a folder, false for another kind of file.
         onPassed: (marked: Boolean) -> Unit,
@@ -145,6 +152,7 @@ class LibraryScanner(
                         files.add(file)
                         if (files.size % FOUND_STEP == 0) onProgress(ScanProgress(files.size, 0, 0, 0))
                     } else if (attrs.isRegularFile) {
+                        if (PlaylistFiles.isPlaylist(file)) lists.add(file)
                         onPassed(false)
                     }
                     return FileVisitResult.CONTINUE

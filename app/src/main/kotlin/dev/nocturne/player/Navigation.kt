@@ -13,6 +13,7 @@ import androidx.compose.runtime.toMutableStateList
 enum class DetailKind {
     SongParts,
     AlbumVersions,
+    PlaylistFolders,
     Artist,
     AlbumArtist,
     Album,

@@ -3,6 +3,7 @@ package dev.nocturne.player.settings
 import dev.nocturne.library.online.Json
 import dev.nocturne.library.online.jsonText
 import dev.nocturne.player.playlists.FAVORITES_KEY
+import dev.nocturne.player.playlists.PlaylistPlaces
 
 /** Settings as stored: the keys and values of each file they're kept in. */
 internal typealias StoredSettings = Map<String, Map<String, Any>>
@@ -40,6 +41,7 @@ internal val CacheFiles =
         "lyrics_missed",
         "own_writes",
         "picture_search",
+        "playlist_files",
         "translations",
     )
 
@@ -58,6 +60,9 @@ private val apiKeys = mapOf("lastfm" to setOf("api_key", "secret"), "logos" to s
 
 /** A record of what has been done, so importing adds to it rather than replacing it. */
 private val addedTo = setOf("lyrics" to "used_tags")
+
+/** Settings that name files or folders. */
+private val pathKeys = setOf(FAVORITES_KEY, PlaylistPlaces.SAVE_KEY, PlaylistPlaces.READ_KEY)
 
 private const val APP = "Nocturne"
 private const val FORMAT = 1
@@ -85,8 +90,8 @@ internal fun writeSettings(
                 // A key never filled in must not wipe the one on the other phone.
                 .filterNot { (key, value) -> isApiKey(file, key) && value == "" }
                 .mapValues { (key, value) ->
-                    // Favorites is a file among the music, which may be elsewhere on another phone.
-                    typed(if (key == FAVORITES_KEY) value.toString().removePrefix("$musicDir/") else value)
+                    // Paths among the music are kept from its folder, which may be elsewhere on another phone.
+                    typed(if (key in pathKeys) eachPath(value) { it.removePrefix("$musicDir/") } else value)
                 }.toSortedMap()
         }
     return jsonText(mapOf("app" to APP, "format" to FORMAT, "settings" to settings))
@@ -118,7 +123,12 @@ internal fun readSettings(
         val values = settings[file]
         values.names
             .filter { travels(file, it) }
-            .mapNotNull { key -> untyped(values[key])?.let { key to placed(key, it, musicDir) } }
+            .mapNotNull { key ->
+                untyped(values[key])?.let { value ->
+                    val under = { path: String -> if (path.startsWith("/")) path else "$musicDir/$path" }
+                    key to if (key in pathKeys) eachPath(value, under) else value
+                }
+            }
             .toMap()
     }
 }
@@ -134,11 +144,11 @@ private fun untyped(value: Json): Any? =
         else -> null
     }
 
-private fun placed(
-    key: String,
+/** [change] made to the path, or to each of the paths, that a setting holds. */
+private fun eachPath(
     value: Any,
-    musicDir: String,
-): Any = if (key == FAVORITES_KEY && value is String && !value.startsWith("/")) "$musicDir/$value" else value
+    change: (String) -> String,
+): Any = if (value is Set<*>) value.map { change(it.toString()) }.toSet() else change(value.toString())
 
 /** What importing does to one file of settings. */
 internal data class SettingsChange(

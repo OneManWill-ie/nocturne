@@ -46,6 +46,7 @@ import dev.nocturne.player.settings.LastFmPage
 import dev.nocturne.player.settings.LocalSettingsHost
 import dev.nocturne.player.settings.MarksPage
 import dev.nocturne.player.settings.PlacePage
+import dev.nocturne.player.settings.PlaylistFoldersPage
 import dev.nocturne.player.settings.SettingsHost
 import dev.nocturne.player.settings.SettingsPage
 import dev.nocturne.player.settings.SongPartsPage
@@ -127,6 +128,7 @@ private fun SettingsPageOf(
             DetailKind.Widgets -> WidgetsPage(back)
             DetailKind.Backup -> BackupPage(state.musicRoot, back)
             DetailKind.AlbumVersions -> VersionsPage(back)
+            DetailKind.PlaylistFolders -> PlaylistFoldersPage(actions.playlists::reload, back)
             else -> SongPageOf(destination.kind, back)
         }
     }

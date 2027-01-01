@@ -77,16 +77,7 @@ class LibraryKeeper(
     }
 
     private fun use(tree: Uri) {
-        val path =
-            tree.takeIf { it.authority == STORAGE_PROVIDER }?.let {
-                val id = DocumentsContract.getTreeDocumentId(it)
-                pickedFolder(id, Environment.getExternalStorageDirectory().path)
-            }
-        if (path == null || !File(path).isDirectory) {
-            val message = "Choose a folder on the phone's storage or SD card"
-            Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
-            return
-        }
+        val path = folderPicked(activity, tree) ?: return
         preferences.edit().putString(FOLDER_KEY, path).apply()
         picked = path
         onFolderChanged()
@@ -177,6 +168,22 @@ class LibraryKeeper(
 
         private fun canRead(context: Context): Boolean =
             ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+
+        /** The folder behind what the system's picker gave back; null, and said so, if there is none. */
+        fun folderPicked(
+            context: Context,
+            tree: Uri,
+        ): String? {
+            val path =
+                tree.takeIf { it.authority == STORAGE_PROVIDER }?.let {
+                    val id = DocumentsContract.getTreeDocumentId(it)
+                    pickedFolder(id, Environment.getExternalStorageDirectory().path)
+                }
+            if (path != null && File(path).isDirectory) return path
+            val message = "Choose a folder on the phone's storage or SD card"
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            return null
+        }
 
         private const val STORAGE_PROVIDER = "com.android.externalstorage.documents"
         private const val BACK_AGAIN_MS = 30_000L

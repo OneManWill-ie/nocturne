@@ -65,6 +65,7 @@ private fun tags() =
                 val key = LocalSettingsHost.current.actions.playlists.favoritesKey
                 key?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Kept in Nocturne"
             },
+            link("Playlist folders", DetailKind.PlaylistFolders, "Where playlists are read from and saved"),
             link("Multiple artists", DetailKind.Artists, "What separates names in an artist tag"),
             link("Album versions", DetailKind.AlbumVersions, "Show Deluxe, Instrumental and the like as one album"),
         ),
@@ -84,4 +85,4 @@ private val skipsMarked =
     Kept("library", { ScanChoices(it).skipsMarked }) { context, on -> ScanChoices(context).skipsMarked = on }
 
 /** The path without the part every phone shares. */
-private fun folderName(path: String): String = path.removePrefix("/storage/emulated/0").trim('/').ifEmpty { "All" }
+internal fun folderName(path: String): String = path.removePrefix("/storage/emulated/0").trim('/').ifEmpty { "All" }

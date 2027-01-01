@@ -7,13 +7,14 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
-/** Every playlist under [root], read now and matched against [tracks]. */
+/** Every playlist [sources] leads to, read now and matched against [tracks]. */
 fun loadPlaylists(
     root: Path,
     tracks: List<TrackEntity>,
+    sources: PlaylistSources = PlaylistSources(),
 ): List<TrackGroup> {
     val resolver = PlaylistResolver(tracks)
-    return PlaylistFiles.find(root).mapNotNull { file ->
+    return PlaylistFiles.find(root, sources).mapNotNull { file ->
         val document =
             try {
                 PlaylistFiles.read(file)

@@ -17,6 +17,7 @@ import dev.nocturne.library.playlist.PlaylistEditor
 import dev.nocturne.library.playlist.PlaylistLine
 import dev.nocturne.library.playlist.changed
 import dev.nocturne.library.playlist.loadPlaylists
+import dev.nocturne.library.playlist.newPlaylistFolder
 import dev.nocturne.player.files.WriteGate
 import dev.nocturne.player.pictures.PictureShelf
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +74,7 @@ class PlaylistShelf(
     fun reload() {
         scope.launch {
             val library = tracks
-            val loaded = withContext(files) { loadPlaylists(musicRoot(), library) }
+            val loaded = withContext(files) { loadPlaylists(musicRoot(), library, PlaylistPlaces(context).sources()) }
             // A change made meanwhile is newer than what was read.
             if (unsaved == 0) {
                 playlists = loaded
@@ -116,20 +117,14 @@ class PlaylistShelf(
         change(playlist, PlaylistChange.Append(lines)) { context.toast("Added ${added.size} to ${playlist.name}") }
     }
 
-    /** A new file beside the other playlists, or in _playlists if there are none. */
+    /** A new file in the folder chosen for them, or else beside the other playlists. */
     fun create(
         name: String,
         added: List<TrackEntity>,
     ) {
         allowed {
-            val folder =
-                playlists.orEmpty()
-                    .mapNotNull { Paths.get(it.key).parent }
-                    .groupingBy { it }
-                    .eachCount()
-                    .maxByOrNull { it.value }
-                    ?.key
-                    ?: musicRoot().resolve("_playlists")
+            val chosen = PlaylistPlaces(context).saveIn?.let { Paths.get(it) }
+            val folder = newPlaylistFolder(chosen, playlists.orEmpty().map { Paths.get(it.key) }, musicRoot())
             val paths = added.map { pathFrom(folder, it, musicRoot()) }
             save(
                 work = { PlaylistEditor.create(folder, name, paths) },

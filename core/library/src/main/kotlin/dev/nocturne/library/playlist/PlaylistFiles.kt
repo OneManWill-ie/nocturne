@@ -16,13 +16,35 @@ object PlaylistFiles {
     private val extensions = setOf("m3u", "m3u8")
 
     /**
-     * The playlists under [root], by file name. They are looked for in [root]
-     * itself and in its folders named like "_playlists"; only when that finds
-     * nothing is the whole tree walked, which takes many seconds on a large
-     * library on a phone. Hidden folders are skipped.
+     * The playlists, by file name, from where [sources] says. Anywhere under
+     * [root] means the files a scan has seen, with those in [root] itself and
+     * its folders named like "_playlists" looked for afresh. Only when that
+     * finds nothing is the whole tree walked, which takes many seconds on a
+     * large library on a phone. Hidden folders are skipped.
      */
-    fun find(root: Path): List<Path> {
-        val found = ArrayList<Path>()
+    fun find(
+        root: Path,
+        sources: PlaylistSources = PlaylistSources(),
+    ): List<Path> {
+        val found = LinkedHashSet<Path>()
+        (sources.only + sources.also).filter { Files.isDirectory(it) }.forEach { walk(it, found) }
+        if (sources.only.isEmpty()) {
+            near(root, found)
+            sources.known.filterTo(found) { it.startsWith(root) && !isHidden(root, it) && Files.isRegularFile(it) }
+            if (found.isEmpty()) walk(root, found)
+        }
+        return found.sortedBy { NameOrder.filed(it.fileName.toString()).lowercase() }
+    }
+
+    private fun isHidden(
+        root: Path,
+        file: Path,
+    ): Boolean = root.relativize(file).any { it.toString().startsWith(".") }
+
+    private fun near(
+        root: Path,
+        found: MutableCollection<Path>,
+    ) {
         for (child in childrenOf(root)) {
             val name = child.fileName.toString()
             if (name.contains("playlist", ignoreCase = true) && !name.startsWith(".") && Files.isDirectory(child)) {
@@ -31,8 +53,6 @@ object PlaylistFiles {
                 found.add(child)
             }
         }
-        if (found.isEmpty()) walk(root, found)
-        return found.sortedBy { NameOrder.filed(it.fileName.toString()).lowercase() }
     }
 
     private fun childrenOf(dir: Path): List<Path> =
@@ -42,11 +62,11 @@ object PlaylistFiles {
             emptyList()
         }
 
-    private fun isPlaylist(file: Path): Boolean = file.toString().substringAfterLast('.').lowercase() in extensions
+    internal fun isPlaylist(file: Path): Boolean = file.toString().substringAfterLast('.').lowercase() in extensions
 
     private fun walk(
         root: Path,
-        found: MutableList<Path>,
+        found: MutableCollection<Path>,
     ) {
         Files.walkFileTree(
             root,
