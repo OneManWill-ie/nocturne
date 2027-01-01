@@ -131,7 +131,7 @@ class BandLibrary(
         val owners = album(track)?.let(::owners).orEmpty()
         val onlyTheirOwn = chosen.singleOrNull()?.band?.key in owners
         if (chosen.isEmpty() || onlyTheirOwn) return null
-        return chosen.joinToString(" and ", "(of ", ")") { it.band.name }
+        return chosen.joinToString(" and ", OF_BAND, ")") { it.band.name }
     }
 }
 

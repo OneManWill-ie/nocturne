@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.nocturne.library.browse.Credit
 import dev.nocturne.library.browse.artistsBesides
+import dev.nocturne.library.browse.creditNames
 import dev.nocturne.library.browse.tagValues
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.player.nowplaying.displayArtist
@@ -53,10 +55,11 @@ internal fun albumArtistUnder(
     if (whole && displayArtist(track.artist) == albumArtist) return null
     val names = if (whole) track.artist else artistsBesides(track.artist, owners)
     val owned = owners.map(String::lowercase)
-    val said =
-        tagValues(names).joinToString(";") { name ->
-            val more = if (name.lowercase() in owned) null else after(name)
-            if (more == null) name else "$name $more"
+    val credits =
+        tagValues(names).map { name ->
+            val own = name.lowercase() in owned
+            Credit(name, own, if (own) null else after(name))
         }
+    val said = creditNames(credits)
     return if (whole || said.isNotEmpty()) displayArtist(said.ifEmpty { null }) else null
 }
