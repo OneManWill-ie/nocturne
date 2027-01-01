@@ -18,6 +18,8 @@ import dev.nocturne.player.library.Menus
 import dev.nocturne.player.pictures.PictureKind
 import dev.nocturne.player.pictures.artistRequest
 import dev.nocturne.player.settings.Customise
+import dev.nocturne.player.settings.Stores
+import dev.nocturne.player.settings.current
 import dev.nocturne.player.ui.Glyphs
 import dev.nocturne.player.ui.menu.PopItem
 import dev.nocturne.player.ui.menu.PopMenu
@@ -36,19 +38,23 @@ fun hasMoreLogos(
     }
 }
 
+/** What an artist's page has for its menu to offer: a members list, and songs that can be hidden. */
+class MenuHolds(val members: Boolean, val songsChoice: Boolean)
+
 /**
- * The three dots on an artist's page: logos to step through, what a members list
- * holds, and the way to the page's own settings.
+ * The three dots on an artist's page: logos to step through, what the page lists,
+ * and the way to its other settings.
  */
 @Composable
 fun LogoMenu(
     artist: TrackGroup,
     musicRoot: String,
     menus: Menus,
-    memberList: Boolean = false,
+    held: MenuHolds,
 ) {
     val logos = hasMoreLogos(artist, musicRoot)
     val context = LocalContext.current
+    val layout = Stores.artistPage.current()
     var open by remember { mutableStateOf(false) }
     // Boxed, or the menu hangs off the whole row and opens at its far end.
     Box {
@@ -60,10 +66,17 @@ fun LogoMenu(
                 },
                 PopItem("All logos", Glyphs.Picture) { menus.picture = artistRequest(artist, PictureKind.Logo) },
             ).takeIf { logos }.orEmpty()
-        val members = if (memberList) memberItems(context) else emptyList()
+        // Ticked and unticked with the menu still up, to watch the page change.
+        val songs =
+            PopItem("Show all songs", ticked = layout.songs, boxed = true) {
+                Stores.artistPage.save(context.applicationContext, layout.copy(songs = !layout.songs))
+            }
+        val listed =
+            listOf(songs).takeIf { held.songsChoice }.orEmpty() +
+                if (held.members) memberItems(context) else emptyList()
         val cover = artist.tracks.firstOrNull()?.path
         val page = listOf(PopItem("Customise", Glyphs.Settings) { menus.customising = Customise.ArtistPage })
-        PopMenu(open, { open = false }, listOf(logoItems, members, page), cover)
+        PopMenu(open, { open = false }, listOf(logoItems, listed, page), cover)
     }
 }
 
