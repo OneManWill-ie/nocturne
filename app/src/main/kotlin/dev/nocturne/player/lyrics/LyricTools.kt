@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +32,8 @@ import dev.nocturne.library.lyrics.LyricSync
 import dev.nocturne.library.lyrics.Lyrics
 import dev.nocturne.library.lyrics.lyricPlaces
 import dev.nocturne.player.library.RatingSaver
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,21 +149,19 @@ private fun DeleteAllDialog(
         places = withContext(Dispatchers.IO) { lyricPlaces(Paths.get(track.path)).joinToString(transform = ::describe) }
     }
     val listed = places ?: return
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("Delete all lyrics?") },
-        text = { Text("This removes $listed from the song. It can't be undone.") },
-        confirmButton = {
-            TextButton(
-                onClick = {
+    PopupDialog(
+        title = "Delete all lyrics?",
+        onDismiss = onDone,
+        answers =
+            listOf(
+                PopAnswer("Cancel", run = onDone),
+                PopAnswer("Delete") {
                     onDone()
                     // Outlives the screen it was asked from.
                     RatingSaver.scope.launch { deleteAll(context, track) }
                 },
-            ) { Text("Delete") }
-        },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
-    )
+            ),
+    ) { Text("This removes $listed from the song. It can't be undone.") }
 }
 
 private suspend fun deleteAll(

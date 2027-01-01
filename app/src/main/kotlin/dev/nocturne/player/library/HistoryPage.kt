@@ -1,7 +1,6 @@
 package dev.nocturne.player.library
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +21,8 @@ import dev.nocturne.player.settings.SettingSide
 import dev.nocturne.player.settings.SettingSwitch
 import dev.nocturne.player.settings.SettingsColumn
 import dev.nocturne.player.ui.SectionTitle
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -62,18 +63,18 @@ private fun ClearHistory() {
     var asking by remember { mutableStateOf(false) }
     TextButton(onClick = { asking = true }, modifier = Note) { Text("Clear play history") }
     if (!asking) return
-    AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text("Clear play history?") },
-        text = { Text("Play counts and times are forgotten for good. Your songs and playlists stay.") },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch(Dispatchers.IO) { LibraryDatabase.getInstance(context).plays().clear() }
-                asking = false
-            }) { Text("Clear") }
-        },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
-    )
+    PopupDialog(
+        title = "Clear play history?",
+        onDismiss = { asking = false },
+        answers =
+            listOf(
+                PopAnswer("Cancel") { asking = false },
+                PopAnswer("Clear") {
+                    scope.launch(Dispatchers.IO) { LibraryDatabase.getInstance(context).plays().clear() }
+                    asking = false
+                },
+            ),
+    ) { Text("Play counts and times are forgotten for good. Your songs and playlists stay.") }
 }
 
 private fun shareLabel(percent: Int): String =

@@ -1,32 +1,23 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package dev.nocturne.player.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,8 +33,15 @@ import dev.nocturne.library.browse.LibraryFilter
 import dev.nocturne.library.browse.TrackGroup
 import dev.nocturne.library.browse.parseLength
 import dev.nocturne.library.browse.typedLength
+import dev.nocturne.player.art.LocalCover
 import dev.nocturne.player.settings.SettingNote
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopChip
+import dev.nocturne.player.ui.menu.PopupBlock
+import dev.nocturne.player.ui.menu.PopupButtons
+import dev.nocturne.player.ui.menu.PopupSheet
+import dev.nocturne.player.ui.menu.PopupTitle
 
 /** The header's funnel, with a dot while the page showing is narrowed. */
 @Composable
@@ -77,33 +75,20 @@ fun FilterSheet(
     val change = { next: LibraryFilter -> choices.set(page, next) }
     // Counted up by Clear, so the boxes start over.
     var cleared by remember { mutableIntStateOf(0) }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = SheetSide).padding(bottom = SheetSide),
-            verticalArrangement = Arrangement.spacedBy(SectionGap),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Filter ${page.title.lowercase()}",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = {
-                        change(LibraryFilter())
-                        cleared++
-                    },
-                    enabled = filter.isOn,
-                ) { Text("Clear") }
-            }
-            // A list of genres or years isn't narrowed by its own kind.
-            if (page != LibraryPage.Genres && genres.isNotEmpty()) GenreChips(genres, filter, change)
-            key(cleared) {
-                if (page != LibraryPage.Years && page != LibraryPage.Decades) Years(filter, change)
-                Lengths(page, filter, change)
-            }
+    val header: @Composable () -> Unit = { PopupTitle("Filter ${page.title.lowercase()}") }
+    PopupSheet(LocalCover.current, onDismiss, header) { close ->
+        // A list of genres or years isn't narrowed by its own kind.
+        if (page != LibraryPage.Genres && genres.isNotEmpty()) GenreChips(genres, filter, change)
+        key(cleared) {
+            if (page != LibraryPage.Years && page != LibraryPage.Decades) Years(filter, change)
+            Lengths(page, filter, change)
         }
+        val clear =
+            PopAnswer("Clear", enabled = filter.isOn) {
+                change(LibraryFilter())
+                cleared++
+            }
+        PopupButtons(listOf(clear, PopAnswer("Done", run = close)))
     }
 }
 
@@ -119,8 +104,7 @@ private fun GenreChips(
     val chosen = filter.genres + filter.without
     val few = { at: Int, genre: TrackGroup -> at < GENRES_FIRST || genre.key in chosen }
     val shown = if (all) ranked else ranked.filterIndexed(few)
-    Column {
-        Heading("Genre")
+    PopupBlock("Genre") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             for (genre in shown) {
                 GenreChip(genre, filter, change)
@@ -142,40 +126,26 @@ private fun GenreChip(
 ) {
     val on = genre.key in filter.genres
     val out = genre.key in filter.without
-    FilterChip(
-        selected = on || out,
-        onClick = {
-            val next =
-                when {
-                    on -> filter.copy(genres = filter.genres - genre.key, without = filter.without + genre.key)
-                    out -> filter.copy(without = filter.without - genre.key)
-                    else -> filter.copy(genres = filter.genres + genre.key)
-                }
-            change(next)
-        },
-        label = { Text(if (out) "Not ${genre.name}" else genre.name) },
-        colors = if (out) ruledOutChipColors() else chosenChipColors(),
-    )
+    PopChip(if (out) "Not ${genre.name}" else genre.name, selected = on || out, ruledOut = out) {
+        val next =
+            when {
+                on -> filter.copy(genres = filter.genres - genre.key, without = filter.without + genre.key)
+                out -> filter.copy(without = filter.without - genre.key)
+                else -> filter.copy(genres = filter.genres + genre.key)
+            }
+        change(next)
+    }
 }
-
-@Composable
-private fun ruledOutChipColors() =
-    FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
-    )
 
 /** Whether the bounds below say what to show or what to hide. */
 @Composable
-private fun BoundsHeading(
-    text: String,
+private fun Bounds(
     but: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
-        Box(Modifier.weight(1f)) { Heading(text) }
-        FilterChip(!but, { onChange(false) }, { Text("Only these") }, colors = chosenChipColors())
-        FilterChip(but, { onChange(true) }, { Text("All but these") }, colors = chosenChipColors())
+    Row(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
+        PopChip("Only these", !but) { onChange(false) }
+        PopChip("All but these", but) { onChange(true) }
     }
 }
 
@@ -188,8 +158,8 @@ private fun Years(
     var to by remember { mutableStateOf(filter.toYear?.toString().orEmpty()) }
     // Half a year typed is no year yet.
     val year = { text: String -> text.toIntOrNull()?.takeIf { text.length == YEAR_DIGITS } }
-    Column {
-        BoundsHeading("Year", filter.butYears) { change(filter.copy(butYears = it)) }
+    PopupBlock("Year") {
+        Bounds(filter.butYears) { change(filter.copy(butYears = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             Field("From", from, KeyboardType.Number) { typed ->
                 from = typed.filter(Char::isDigit).take(YEAR_DIGITS)
@@ -213,8 +183,8 @@ private fun Lengths(
     var most by remember { mutableStateOf(filter.maxMs?.let(::typedLength).orEmpty()) }
     val wrong = { text: String -> text.isNotBlank() && parseLength(text) == null }
     val songs = page == LibraryPage.Tracks || page == LibraryPage.Favorites
-    Column {
-        BoundsHeading("Length", filter.butLength) { change(filter.copy(butLength = it)) }
+    PopupBlock("Length") {
+        Bounds(filter.butLength) { change(filter.copy(butLength = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(FieldGap)) {
             Field("At least", least, KeyboardType.Decimal, wrong(least)) {
                 least = it
@@ -254,14 +224,7 @@ private fun RowScope.Field(
     )
 }
 
-@Composable
-private fun Heading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-}
-
 private const val GENRES_FIRST = 8
 private const val YEAR_DIGITS = 4
-private val SheetSide = 20.dp
-private val SectionGap = 12.dp
 private val FieldGap = 8.dp
 private val DotSize = 8.dp

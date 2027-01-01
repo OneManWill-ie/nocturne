@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
@@ -50,7 +51,8 @@ fun menuColours(): MenuColours {
                 tile = if (black) Color(0xFF1F2026) else Color(0xFF2C2E37),
             )
         MenuLook.Glass ->
-            MenuColours(scheme.surfaceContainer, Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.13f))
+            // Darkened, not lightened: over a pale cover the words need something solid behind them.
+            MenuColours(scheme.surfaceContainer, Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.42f))
         MenuLook.Frost ->
             MenuColours(
                 // Nearly solid where nothing behind can be blurred.
@@ -82,7 +84,13 @@ fun Modifier.menuBlur(): Modifier =
         graphicsLayer {
             renderEffect = if (canBlur && radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
         }
+            // Shaded as well, or a pale screen behind leaves the popup's words hard to read.
+            .drawWithContent {
+                drawContent()
+                drawRect(Color.Black.copy(alpha = VEIL_SHADE * radius / VEIL_RADIUS))
+            }
     }
 
 private const val VEIL_RADIUS = 40f
+private const val VEIL_SHADE = 0.35f
 private const val VEIL_MS = 180

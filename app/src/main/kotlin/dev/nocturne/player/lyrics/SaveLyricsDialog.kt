@@ -3,14 +3,7 @@
 package dev.nocturne.player.lyrics
 
 import android.content.Context
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,13 +11,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.db.TrackEntity
 import dev.nocturne.library.lyrics.Uncensored
 import dev.nocturne.player.library.Menus
 import dev.nocturne.player.library.RatingSaver
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.launch
 
 /**
@@ -91,16 +84,15 @@ private fun WhereDialog(
     onPick: (toTags: Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Save lyrics") },
-        text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(onClick = { onPick(false) }) { Text("As a file beside the song") }
-                TextButton(onClick = { onPick(true) }) { Text("In the song's tags") }
-            }
-        },
-        confirmButton = {},
+    PopupDialog(
+        title = "Save lyrics",
+        onDismiss = onCancel,
+        // The last is drawn on top.
+        answers =
+            listOf(
+                PopAnswer("In the song's tags") { onPick(true) },
+                PopAnswer("As a file beside the song") { onPick(false) },
+            ),
     )
 }
 
@@ -112,26 +104,22 @@ private fun ConfirmDialog(
 ) {
     val words = asked.pending.uncensored
     val changes = words?.restored.orEmpty()
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Save lyrics") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (changes.isNotEmpty() && words != null) Changes(words)
-                if (asked.replaced.isNotEmpty()) {
-                    val verb = if (asked.pending.kind == DraftKind.Retimed) "Writes over" else "Takes the place of"
-                    Text("$verb ${asked.replaced.joinToString()}.")
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(true) }) { Text("Save") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onCancel) { Text("Cancel") }
-                if (changes.isNotEmpty()) TextButton(onClick = { onSave(false) }) { Text("Save as written") }
-            }
-        },
-    )
+    PopupDialog(
+        title = "Save lyrics",
+        onDismiss = onCancel,
+        answers =
+            listOfNotNull(
+                PopAnswer("Cancel", run = onCancel),
+                PopAnswer("Save as written") { onSave(false) }.takeIf { changes.isNotEmpty() },
+                PopAnswer("Save") { onSave(true) },
+            ),
+    ) {
+        if (changes.isNotEmpty() && words != null) Changes(words)
+        if (asked.replaced.isNotEmpty()) {
+            val verb = if (asked.pending.kind == DraftKind.Retimed) "Writes over" else "Takes the place of"
+            Text("$verb ${asked.replaced.joinToString()}.")
+        }
+    }
 }
 
 @Composable

@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +33,9 @@ import dev.nocturne.player.logos.LogoImage
 import dev.nocturne.player.logos.LogoStore
 import dev.nocturne.player.logos.readPicture
 import dev.nocturne.player.ui.NocturneTheme
+import dev.nocturne.player.ui.menu.LocalBlurs
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,9 +60,12 @@ class ShareActivity : ComponentActivity() {
         pictures.onSettled = ::finish
         setContent {
             NocturneTheme {
-                SharedPicture(shared, subject, kind, ::finish) { pictures.assign(subject, kind, it) }
-                writeGate.Prompt()
-                pictures.Prompt()
+                // Another app is what shows behind, and that can't be blurred from here.
+                CompositionLocalProvider(LocalBlurs provides false) {
+                    SharedPicture(shared, subject, kind, ::finish) { pictures.assign(subject, kind, it) }
+                    writeGate.Prompt()
+                    pictures.Prompt()
+                }
             }
         }
     }
@@ -131,20 +135,18 @@ private fun SharedPicture(
     }
     val picture = chosen ?: return
     if (given) return
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Use as the ${kind.word} for ${subject.name}?") },
-        text = { Preview(picture.look, subject, kind) },
-        confirmButton = {
-            TextButton(
-                onClick = {
+    PopupDialog(
+        title = "Use as the ${kind.word} for ${subject.name}?",
+        onDismiss = onCancel,
+        answers =
+            listOf(
+                PopAnswer("Choose a different file") { picker.launch("image/*") },
+                PopAnswer("Use it") {
                     given = true
                     onGive(picture.bytes)
                 },
-            ) { Text("Use it") }
-        },
-        dismissButton = { TextButton(onClick = { picker.launch("image/*") }) { Text("Choose a different file") } },
-    )
+            ),
+    ) { Preview(picture.look, subject, kind) }
 }
 
 /** The picture in the shape it will take: lettering for a logo, a small round or square one for an icon. */

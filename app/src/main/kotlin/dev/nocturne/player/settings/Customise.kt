@@ -1,27 +1,13 @@
 package dev.nocturne.player.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
 import dev.nocturne.player.DetailKind
+import dev.nocturne.player.art.LocalCover
+import dev.nocturne.player.ui.menu.PopupBlock
+import dev.nocturne.player.ui.menu.PopupSheet
+import dev.nocturne.player.ui.menu.PopupTitle
 
 /**
  * A screen whose settings can be changed without leaving it: those named in
@@ -69,10 +55,9 @@ enum class Customise(
 }
 
 /**
- * [screen]'s settings in a sheet low enough, and over a shade light enough, to
+ * [screen]'s settings in a popup low enough, and over a shade light enough, to
  * watch them take effect behind it.
  */
-@OptIn(ExperimentalMaterial3Api::class) // the sheet
 @Composable
 fun CustomiseSheet(
     screen: Customise,
@@ -80,35 +65,19 @@ fun CustomiseSheet(
 ) {
     val host = LocalSettingsHost.current
     val entries = remember(screen) { screen.entries() }
-    val tallest = (LocalConfiguration.current.screenHeightDp * TALLEST).dp
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        scrimColor = Color.Black.copy(alpha = SHADE),
-    ) {
-        Column(Modifier.heightIn(max = tallest).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            Text(screen.title, Modifier.padding(horizontal = TitleSide), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(Gap))
-            // Each asked for every time, so that they keep their places.
-            val shown = entries.filter { key(it.title) { it.shown() } }
-            SettingsCard("") { SettingRows(shown) }
-            Box(Modifier.height(Gap))
-            SettingsCard("") {
-                if (screen == Customise.NowPlaying) {
-                    SettingLink("Sound", "ReplayGain and fades") {
-                        host.open(DetailKind.SettingsPlace, Place.Sound.name)
-                    }
-                    SettingDivider()
+    val header: @Composable () -> Unit = { PopupTitle(screen.title) }
+    PopupSheet(LocalCover.current, onDismiss, header, watch = true) {
+        // Each asked for every time, so that they keep their places.
+        val shown = entries.filter { key(it.title) { it.shown() } }
+        PopupBlock(padded = false) { SettingRows(shown) }
+        PopupBlock(padded = false) {
+            if (screen == Customise.NowPlaying) {
+                SettingLink("Sound", "ReplayGain and fades") {
+                    host.open(DetailKind.SettingsPlace, Place.Sound.name)
                 }
-                SettingLink("All these settings") { host.open(DetailKind.SettingsPlace, screen.all) }
+                SettingDivider()
             }
-            Spacer(Modifier.height(Gap))
+            SettingLink("All these settings") { host.open(DetailKind.SettingsPlace, screen.all) }
         }
     }
 }
-
-private val TitleSide = 20.dp
-private val Gap = 12.dp
-private const val TALLEST = 0.62f
-private const val SHADE = 0.2f

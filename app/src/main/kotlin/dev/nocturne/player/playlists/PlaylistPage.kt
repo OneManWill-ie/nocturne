@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +54,8 @@ import dev.nocturne.player.ui.GrippedColumn
 import dev.nocturne.player.ui.LocalSelection
 import dev.nocturne.player.ui.Pick
 import dev.nocturne.player.ui.RowTaps
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import dev.nocturne.player.ui.rememberReorder
 import dev.nocturne.player.ui.rowTaps
 import dev.nocturne.player.ui.slidingRow
@@ -263,20 +263,18 @@ private fun MissingSong(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Song not found") },
-        text = { Text(missingText(path, FileAccess.canWrite(context))) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = {
-            TextButton(
-                onClick = {
+    PopupDialog(
+        title = "Song not found",
+        onDismiss = onDismiss,
+        answers =
+            listOf(
+                PopAnswer("Remove from playlist") {
                     onRemove()
                     onDismiss()
                 },
-            ) { Text("Remove from playlist") }
-        },
-    )
+                PopAnswer("Close", run = onDismiss),
+            ),
+    ) { Text(missingText(path, FileAccess.canWrite(context))) }
 }
 
 /** The line as the file has it, and why it may not be seen when there is a likely reason. */

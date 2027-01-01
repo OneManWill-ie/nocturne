@@ -4,23 +4,14 @@ package dev.nocturne.player.library
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +24,14 @@ import dev.nocturne.library.browse.SortOrder
 import dev.nocturne.library.browse.Usual
 import dev.nocturne.library.browse.tieKeys
 import dev.nocturne.library.browse.usualAfter
+import dev.nocturne.player.art.LocalCover
 import dev.nocturne.player.ui.LocalAppearance
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopChip
+import dev.nocturne.player.ui.menu.PopupBlock
+import dev.nocturne.player.ui.menu.PopupButtons
+import dev.nocturne.player.ui.menu.PopupSheet
+import dev.nocturne.player.ui.menu.PopupTitle
 
 /** Every page keeps its own order (spec-ui §1). */
 class SortChoices(private val preferences: SharedPreferences) {
@@ -118,23 +116,19 @@ fun SortDialog(
     val stars = LocalAppearance.current.stars
     // Left in while it is the one chosen, so the choice can still be seen.
     val keys = sortKeys(page).filter { it != SortKey.Rating || stars || it == order.key }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sort ${page.title.lowercase()}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Heading("Sort by")
-                Chips(keys, order.key, named) {
-                    // A second key that has become the first is no longer one, and a list's own order takes none.
-                    val then = order.then.takeIf { t -> t != it && !(usual != null && it == SortKey.Name) }
-                    sorts.set(page, order.copy(key = it, reversed = false, then = then))
-                }
-                Reversed(order.reversed) { sorts.set(page, order.copy(reversed = it)) }
-                Ties(page, order, keys, usual) { sorts.set(page, it) }
+    val header: @Composable () -> Unit = { PopupTitle("Sort ${page.title.lowercase()}") }
+    PopupSheet(LocalCover.current, onDismiss, header) { close ->
+        PopupBlock("Sort by") {
+            Chips(keys, order.key, named) {
+                // A second key that has become the first is no longer one, and a list's own order takes none.
+                val then = order.then.takeIf { t -> t != it && !(usual != null && it == SortKey.Name) }
+                sorts.set(page, order.copy(key = it, reversed = false, then = then))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    )
+            Reversed(order.reversed) { sorts.set(page, order.copy(reversed = it)) }
+        }
+        Ties(page, order, keys, usual) { sorts.set(page, it) }
+        PopupButtons(listOf(PopAnswer("Done", run = close)))
+    }
 }
 
 /** What settles the ties, the chip chosen to begin with naming what happens anyway. */
@@ -156,22 +150,20 @@ private fun Ties(
             Usual.Name -> usual ?: label(page, SortKey.Name)
         }
     }
-    Heading("Ties are sorted by")
-    Chips(offered, chosen, { key ->
-        when {
-            key != null -> label(page, key)
-            order.key == SortKey.Name -> "Nothing"
-            else -> anyway()
+    PopupBlock("Ties are sorted by") {
+        Chips(offered, chosen, { key ->
+            when {
+                key != null -> label(page, key)
+                order.key == SortKey.Name -> "Nothing"
+                else -> anyway()
+            }
+        }) { onChange(order.copy(then = it, thenReversed = false)) }
+        if (chosen != null) {
+            Reversed(order.then == chosen && order.thenReversed) {
+                onChange(order.copy(then = chosen, thenReversed = it))
+            }
         }
-    }) { onChange(order.copy(then = it, thenReversed = false)) }
-    if (chosen != null) {
-        Reversed(order.then == chosen && order.thenReversed) { onChange(order.copy(then = chosen, thenReversed = it)) }
     }
-}
-
-@Composable
-private fun Heading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -184,12 +176,7 @@ private fun <T> Chips(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
         for (option in options) {
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(label(option)) },
-                colors = chosenChipColors(),
-            )
+            PopChip(label(option), option == selected) { onSelect(option) }
         }
     }
 }
@@ -211,11 +198,3 @@ private fun Reversed(
 
 private const val SECOND_REVERSED = 3
 private val ChipGap = 8.dp
-
-/** The default is too close to the background's own colour to read as chosen. */
-@Composable
-fun chosenChipColors(): SelectableChipColors =
-    FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.primary,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    )

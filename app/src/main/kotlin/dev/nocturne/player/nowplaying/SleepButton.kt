@@ -4,18 +4,13 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +28,8 @@ import dev.nocturne.playback.sleep.SleepChoices
 import dev.nocturne.playback.sleep.SleepStore
 import dev.nocturne.playback.sleep.SleepTimer
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.delay
 
 /**
@@ -93,42 +90,24 @@ private fun SleepDialog(
     val context = LocalContext.current.applicationContext
     val store = remember(context) { SleepStore(context) }
     var choices by remember { mutableStateOf(store.load()) }
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { SleepTitle(enabled = running != null) },
-        text = { SleepForm(choices) { choices = it } },
-        // All three here, so that Disable can sit apart at the other end.
-        confirmButton = {
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(
-                    enabled = running != null,
-                    onClick = {
-                        SleepTimer.cancel()
-                        onDone()
-                    },
-                ) { Text("Disable") }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDone) { Text("Cancel") }
-                TextButton(onClick = {
+    PopupDialog(
+        title = "Sleep timer: " + if (running != null) "enabled" else "disabled",
+        onDismiss = onDone,
+        answers =
+            listOf(
+                PopAnswer("Disable", enabled = running != null) {
+                    SleepTimer.cancel()
+                    onDone()
+                },
+                PopAnswer("Cancel", run = onDone),
+                PopAnswer("OK") {
                     store.save(choices)
                     SleepTimer.start(choices)
                     onDone()
-                }) { Text("OK") }
-            }
-        },
-    )
-}
-
-@Composable
-private fun SleepTitle(enabled: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TitleGap),
-    ) {
-        Icon(Glyphs.Moon, contentDescription = null)
-        val state = if (enabled) "enabled" else "disabled"
-        Text("Sleep timer: $state", style = MaterialTheme.typography.titleLarge)
-    }
+                },
+            ),
+        icon = Glyphs.Moon,
+    ) { SleepForm(choices) { choices = it } }
 }
 
 @Composable
@@ -137,7 +116,7 @@ private fun SleepForm(
     onChange: (SleepChoices) -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
@@ -169,4 +148,3 @@ private fun TickLine(
 
 private const val TICK_MS = 500L
 private val Gap = 8.dp
-private val TitleGap = 12.dp

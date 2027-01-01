@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +36,8 @@ import dev.nocturne.player.logos.LogoBacking
 import dev.nocturne.player.logos.colourFrom
 import dev.nocturne.player.logos.lookForLogo
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 
 /** Asks which colour an artist's page should be, while a menu wants to know. */
 @Composable
@@ -58,36 +57,31 @@ fun ArtistColourPicker(
         ArtistColours.set(context, artist, it)
         menus.colourFor = null
     }
-    AlertDialog(
-        onDismissRequest = { menus.colourFor = null },
-        title = { Text("Page colour for $artist") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                TintSwatches(current) { choose(it.toArgb()) }
-                fromLogo?.let { colour ->
-                    val chosen = if (automatic) current == null else current == colour
-                    LogoSwatch(colour, chosen) { choose(if (automatic) null else colour.toArgb()) }
-                }
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    label = { Text("Or your own, such as #26549A") },
-                    singleLine = true,
-                )
-            }
-        },
-        confirmButton = {
-            val own = hexColour(typed)
-            TextButton(onClick = { choose(own) }, enabled = own != null) { Text("Use my own") }
-        },
-        dismissButton = {
-            if (automatic) {
-                TextButton(onClick = { menus.colourFor = null }) { Text("Cancel") }
-            } else {
-                TextButton(onClick = { choose(null) }) { Text("No colour") }
-            }
-        },
-    )
+    PopupDialog(
+        title = "Page colour for $artist",
+        onDismiss = { menus.colourFor = null },
+        answers =
+            listOf(
+                if (automatic) {
+                    PopAnswer("Cancel") { menus.colourFor = null }
+                } else {
+                    PopAnswer("No colour") { choose(null) }
+                },
+                PopAnswer("Use my own", enabled = hexColour(typed) != null) { choose(hexColour(typed)) },
+            ),
+    ) {
+        TintSwatches(current) { choose(it.toArgb()) }
+        fromLogo?.let { colour ->
+            val chosen = if (automatic) current == null else current == colour
+            LogoSwatch(colour, chosen) { choose(if (automatic) null else colour.toArgb()) }
+        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = { Text("Or your own, such as #26549A") },
+            singleLine = true,
+        )
+    }
 }
 
 @Composable

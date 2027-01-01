@@ -1,18 +1,11 @@
 package dev.nocturne.player.artists
 
 import android.content.Context
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +20,8 @@ import dev.nocturne.player.logos.logoHeight
 import dev.nocturne.player.logos.lookForLogo
 import dev.nocturne.player.settings.PageChoices
 import dev.nocturne.player.ui.isWide
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 
 /** The logo background the user chose for one artist, over the one in settings. */
 object ArtistBackings {
@@ -110,22 +105,19 @@ fun ArtistBackingPicker(menus: Menus) {
     val context = LocalContext.current
     val current = remember(artist) { ArtistBackings.get(context, artist) }
     val usual = remember(context) { LogoStore(context).load().backing }
-    AlertDialog(
-        onDismissRequest = { menus.backingFor = null },
-        title = { Text("Behind the logo of $artist") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                PageChoices(
-                    options = listOf(null) + LogoBacking.entries,
-                    selected = current,
-                    label = { it?.label ?: "As in settings" },
-                    detail = { if (it == null) usual.label else null },
-                ) {
-                    ArtistBackings.set(context, artist, it)
-                    menus.backingFor = null
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { menus.backingFor = null }) { Text("Cancel") } },
-    )
+    PopupDialog(
+        title = "Behind the logo of $artist",
+        onDismiss = { menus.backingFor = null },
+        answers = listOf(PopAnswer("Cancel") { menus.backingFor = null }),
+    ) {
+        PageChoices(
+            options = listOf(null) + LogoBacking.entries,
+            selected = current,
+            label = { it?.label ?: "As in settings" },
+            detail = { if (it == null) usual.label else null },
+        ) {
+            ArtistBackings.set(context, artist, it)
+            menus.backingFor = null
+        }
+    }
 }

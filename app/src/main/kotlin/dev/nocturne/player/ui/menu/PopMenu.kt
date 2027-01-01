@@ -69,13 +69,10 @@ fun PopMenu(
         onDismissRequest = onDismiss,
         modifier = glass,
         shape = RoundedCornerShape(Corner),
-        containerColor =
-            when {
-                fanned || look == MenuLook.Glass -> Color.Transparent
-                else -> colours.sheet
-            },
+        containerColor = if (fanned || look == MenuLook.Glass) Color.Transparent else popupFill(),
         tonalElevation = 0.dp,
-        shadowElevation = if (fanned) 0.dp else Shadow,
+        // A shadow shows through a see-through fill, as a box inside the menu.
+        shadowElevation = if (fanned || look == MenuLook.Frost) 0.dp else Shadow,
         border = edge.takeUnless { fanned },
     ) {
         if (look == MenuLook.Frost) BlursBehind()

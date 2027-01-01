@@ -1,11 +1,9 @@
 package dev.nocturne.player.playlists
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,8 +16,10 @@ import dev.nocturne.library.playlist.PathStyle
 import dev.nocturne.player.DetailKind
 import dev.nocturne.player.library.LibraryActions
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopAnswer
 import dev.nocturne.player.ui.menu.PopItem
 import dev.nocturne.player.ui.menu.PopMenu
+import dev.nocturne.player.ui.menu.PopupDialog
 import java.io.File
 
 private enum class Asking { Nothing, Menu, Name, Delete }
@@ -80,21 +80,21 @@ private fun DeleteDialog(
     onDelete: () -> Unit,
 ) {
     val file = playlist.key.substringAfterLast('/')
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete ${playlist.name}?") },
-        text = {
-            val picture = playlistPicture(File(playlist.key))?.let { " Its picture goes with it." }.orEmpty()
-            Text("$file is removed from your phone for good. The songs in it stay.$picture")
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onDelete()
-                onDismiss()
-            }) { Text("Delete") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    PopupDialog(
+        title = "Delete ${playlist.name}?",
+        onDismiss = onDismiss,
+        answers =
+            listOf(
+                PopAnswer("Cancel", run = onDismiss),
+                PopAnswer("Delete") {
+                    onDelete()
+                    onDismiss()
+                },
+            ),
+    ) {
+        val picture = playlistPicture(File(playlist.key))?.let { " Its picture goes with it." }.orEmpty()
+        Text("$file is removed from your phone for good. The songs in it stay.$picture")
+    }
 }
 
 /** Names a new playlist file holding the whole queue. */

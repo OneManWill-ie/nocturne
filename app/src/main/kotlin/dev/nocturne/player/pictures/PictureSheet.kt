@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package dev.nocturne.player.pictures
 
 import android.content.Context
@@ -22,13 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,14 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.nocturne.library.online.spareIcon
 import dev.nocturne.library.tags.coverData
 import dev.nocturne.player.art.AlbumArt
+import dev.nocturne.player.art.LocalCover
+import dev.nocturne.player.library.MenuChoice
 import dev.nocturne.player.logos.LocalMusicRoot
 import dev.nocturne.player.logos.Logo
 import dev.nocturne.player.logos.LogoImage
@@ -55,6 +49,10 @@ import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoStore
 import dev.nocturne.player.logos.readPicture
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.MenuBlock
+import dev.nocturne.player.ui.menu.PopupBlock
+import dev.nocturne.player.ui.menu.PopupSheet
+import dev.nocturne.player.ui.menu.PopupTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -189,7 +187,6 @@ private fun PictureSheet(
     onDismiss: () -> Unit,
     onPickFile: () -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var covers by remember(request) { mutableStateOf(false) }
@@ -202,40 +199,69 @@ private fun PictureSheet(
     val fromFile: (() -> ByteArray) -> Unit = { bytes ->
         scope.launch { give(withContext(Dispatchers.IO) { bytes() }) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Gap)) {
-            Current(request, found)
-            if (found.choices.size > 1) {
-                Logos(request.subject.name, found) { LogoSet.pick(context, request.subject.name, it) }
-            }
-            HorizontalDivider(Modifier.padding(vertical = Gap))
-            if (online) {
-                FindOnline(request, request.albums, give)
-            } else if (covers) {
+    val heading = "${request.kind.word.replaceFirstChar(Char::uppercase)} for ${request.subject.name}"
+    val cover = request.covers.firstOrNull() ?: LocalCover.current
+    PopupSheet(cover, onDismiss, { PopupTitle(heading) }) { close ->
+        Current(request, found)
+        if (found.choices.size > 1) {
+            PopupBlock { Logos(request.subject.name, found) { LogoSet.pick(context, request.subject.name, it) } }
+        }
+        if (online) {
+            PopupBlock(padded = false) { FindOnline(request, request.albums, give) }
+        } else if (covers) {
+            PopupBlock {
                 Covers(request.covers) { path -> fromFile { coverData(Paths.get(path)) ?: ByteArray(0) } }
-            } else {
-                val adding = found.choices.isNotEmpty()
-                Choice(Glyphs.Folder, if (adding) "Add one from a file" else "From a file", onPickFile)
-                if (request.subject.playlist == null) Choice(Glyphs.Search, "Find online") { online = true }
-                Choice(Glyphs.Globe, "Search the web") {
-                    onDismiss()
-                    searchTheWeb(context, request)
-                }
-                if (request.kind == PictureKind.Icon && request.covers.isNotEmpty()) {
-                    Choice(Glyphs.Album, "From these albums") { covers = true }
-                }
-                found.spare?.let { spare ->
-                    Choice(Glyphs.Picture, "Use ${spare.name}") { fromFile { spare.readBytes() } }
-                }
-                if (found.showing != null) {
-                    Choice(Glyphs.Remove, if (found.choices.size > 1) "Remove the one showing" else "Remove it") {
-                        pictures.remove(request.subject, request.kind)
-                        onDismiss()
-                    }
-                }
             }
+        } else {
+            val ways =
+                Ways(
+                    pickFile = onPickFile,
+                    findOnline = { online = true },
+                    searchWeb = {
+                        close()
+                        searchTheWeb(context, request)
+                    },
+                    fromAlbums = { covers = true },
+                    useSpare = { spare -> fromFile { spare.readBytes() } },
+                    remove = {
+                        pictures.remove(request.subject, request.kind)
+                        close()
+                    },
+                )
+            MenuBlock(ways.rows(request, found), 0) { it.run() }
         }
     }
+}
+
+/** What can be done from the picture popup, each offered only where it makes sense. */
+private class Ways(
+    val pickFile: () -> Unit,
+    val findOnline: () -> Unit,
+    val searchWeb: () -> Unit,
+    val fromAlbums: () -> Unit,
+    val useSpare: (File) -> Unit,
+    val remove: () -> Unit,
+) {
+    fun rows(
+        request: PictureRequest,
+        found: Found,
+    ): List<MenuChoice> =
+        buildList {
+            val file = if (found.choices.isNotEmpty()) "Add one from a file" else "From a file"
+            add(MenuChoice(Glyphs.Folder, file, run = pickFile))
+            if (request.subject.playlist == null) add(MenuChoice(Glyphs.Search, "Find online", run = findOnline))
+            add(MenuChoice(Glyphs.Globe, "Search the web", run = searchWeb))
+            if (request.kind == PictureKind.Icon && request.covers.isNotEmpty()) {
+                add(MenuChoice(Glyphs.Album, "From these albums", run = fromAlbums))
+            }
+            found.spare?.let { spare ->
+                add(MenuChoice(Glyphs.Picture, "Use ${spare.name}") { useSpare(spare) })
+            }
+            if (found.showing != null) {
+                val label = if (found.choices.size > 1) "Remove the one showing" else "Remove it"
+                add(MenuChoice(Glyphs.Remove, label, run = remove))
+            }
+        }
 }
 
 @Composable
@@ -244,11 +270,6 @@ private fun Current(
     found: Found,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Side), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            "${request.kind.word.replaceFirstChar(Char::uppercase)} for ${request.subject.name}",
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
         val logo = found.logo
         when {
             logo == null ->
@@ -288,26 +309,9 @@ private fun Covers(
     }
 }
 
-@Composable
-private fun Choice(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(Side, RowPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Side),
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
 private const val ACROSS = 3
 private val Gap = 8.dp
 private val Side = 16.dp
-private val RowPadding = 14.dp
 private val IconSize = 112.dp
 private val IconCorner = 12.dp
 private val LogoHeight = 72.dp

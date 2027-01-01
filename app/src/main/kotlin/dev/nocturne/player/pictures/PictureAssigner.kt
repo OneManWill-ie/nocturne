@@ -4,9 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +19,8 @@ import dev.nocturne.player.files.WriteGate
 import dev.nocturne.player.logos.LogoSet
 import dev.nocturne.player.logos.LogoShelf
 import dev.nocturne.player.logos.LogoStore
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -128,16 +128,18 @@ class PictureAssigner(
             asking = null
             then()
         }
-        AlertDialog(
-            onDismissRequest = {
+        PopupDialog(
+            title = question.title,
+            onDismiss = {
                 asking = null
                 onSettled()
             },
-            title = { Text(question.title) },
-            text = { Text(question.text) },
-            confirmButton = { TextButton(onClick = { answer(question.onYes) }) { Text(question.yes) } },
-            dismissButton = { TextButton(onClick = { answer(question.onNo) }) { Text(question.no) } },
-        )
+            answers =
+                listOf(
+                    PopAnswer(question.no) { answer(question.onNo) },
+                    PopAnswer(question.yes) { answer(question.onYes) },
+                ),
+        ) { Text(question.text) }
     }
 
     private fun besideMusic(

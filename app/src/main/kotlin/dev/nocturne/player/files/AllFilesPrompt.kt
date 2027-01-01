@@ -4,9 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.player.art.forgetCovers
 import dev.nocturne.player.logos.LogoShelf
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 
 /**
  * Asks, once, for "All files access". Android has no allow-or-refuse box for
@@ -39,26 +39,24 @@ fun AllFilesPrompt(hasLibrary: Boolean) {
         preferences.edit().putBoolean(ASKED_ALL_FILES, true).apply()
         asking = false
     }
-    AlertDialog(
-        onDismissRequest = answered,
-        title = { Text("Let Nocturne read all your files?") },
-        text = {
-            Text(
-                "Without Android's \"All files access\", Nocturne can miss songs, and can't see logo.png " +
-                    "files or folder pictures. Saving ratings and editing playlists need it too. " +
-                    "The next screen has the switch.",
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
+    PopupDialog(
+        title = "Let Nocturne read all your files?",
+        onDismiss = answered,
+        answers =
+            listOf(
+                PopAnswer("Not now", run = answered),
+                PopAnswer("Continue") {
                     answered()
                     screen.launch(FileAccess.settingsIntent(context))
                 },
-            ) { Text("Continue") }
-        },
-        dismissButton = { TextButton(onClick = answered) { Text("Not now") } },
-    )
+            ),
+    ) {
+        Text(
+            "Without Android's \"All files access\", Nocturne can miss songs, and can't see logo.png " +
+                "files or folder pictures. Saving ratings and editing playlists need it too. " +
+                "The next screen has the switch.",
+        )
+    }
 }
 
 /** Looks again for what Android was hiding, if "All files access" is now on. */

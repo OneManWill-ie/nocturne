@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,6 +21,8 @@ import dev.nocturne.playback.lastfm.listenOf
 import dev.nocturne.player.art.LocalCover
 import dev.nocturne.player.files.rememberFileTags
 import dev.nocturne.player.ui.SectionTitle
+import dev.nocturne.player.ui.menu.PopItem
+import dev.nocturne.player.ui.menu.PopMenu
 
 /** What is written into each thing Last.fm is told, as free text with %tags% in it. */
 @Composable
@@ -76,17 +76,8 @@ fun FormatField(
         trailingIcon = {
             Box {
                 TextButton(onClick = { choosing = true }) { Text("Presets") }
-                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                    presets.forEach { (name, format) ->
-                        DropdownMenuItem(
-                            text = { Text(name) },
-                            onClick = {
-                                choosing = false
-                                onChange(format)
-                            },
-                        )
-                    }
-                }
+                val items = presets.map { (name, format) -> PopItem(name) { onChange(format) } }
+                PopMenu(choosing, { choosing = false }, listOf(items))
             }
         },
         modifier = Modifier.fillMaxWidth().padding(SettingSide, 4.dp),

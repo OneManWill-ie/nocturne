@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 
 /** A value that leads somewhere. */
 class Link(
@@ -82,11 +82,6 @@ private fun Label(
         modifier = if (help == null) Modifier else Modifier.clickable { asking = true },
     )
     if (asking && help != null) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(label) },
-            text = { Text(help) },
-            confirmButton = { TextButton(onClick = { asking = false }) { Text("Close") } },
-        )
+        PopupDialog(label, { asking = false }, listOf(PopAnswer("Close") { asking = false })) { Text(help) }
     }
 }

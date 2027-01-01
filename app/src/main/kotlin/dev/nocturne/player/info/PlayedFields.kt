@@ -2,11 +2,9 @@ package dev.nocturne.player.info
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import dev.nocturne.library.db.LibraryDatabase
 import dev.nocturne.library.db.PlayEntity
 import dev.nocturne.player.ui.Glyphs
+import dev.nocturne.player.ui.menu.PopAnswer
+import dev.nocturne.player.ui.menu.PopupDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,21 +44,20 @@ fun PlayedFields(path: String) {
         }
     }
     if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            text = { Text("Forget how often this song has been played, and when?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+        PopupDialog(
+            title = "Forget this song's history?",
+            onDismiss = { asking = false },
+            answers =
+                listOf(
+                    PopAnswer("Keep") { asking = false },
+                    PopAnswer("Forget") {
                         asking = false
                         scope.launch {
                             withContext(Dispatchers.IO) { dao.forget(path) }
                             play = null
                         }
                     },
-                ) { Text("Forget") }
-            },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep") } },
-        )
+                ),
+        ) { Text("How often it has been played, and when, is forgotten.") }
     }
 }

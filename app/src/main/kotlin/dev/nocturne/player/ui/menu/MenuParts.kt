@@ -161,20 +161,11 @@ internal fun MenuBlock(
 ) {
     val plain = LocalAppearance.current.menuShape == MenuShape.Art
     val tint = groupTint(index)
-    val line = Color.White.copy(alpha = LINE)
-    val block =
-        if (plain) {
-            Modifier.fillMaxWidth()
-        } else {
-            Modifier.fillMaxWidth()
-                .padding(horizontal = Side, vertical = BlockGap)
-                .clip(RoundedCornerShape(BlockCorner))
-                .background(menuColours().block)
-        }
-    Column(block) {
-        if (plain) HorizontalDivider(Modifier.padding(horizontal = Side), color = line)
+    PopupBlock(padded = false) {
         rows.forEachIndexed { place, choice ->
-            if (place > 0 && !plain) HorizontalDivider(Modifier.padding(horizontal = Side), color = line)
+            if (place > 0 && !plain) {
+                HorizontalDivider(Modifier.padding(horizontal = Side), color = Color.White.copy(alpha = LINE))
+            }
             MenuRow(choice.icon, tint, choice.label, choice.detail) { pick(choice) }
         }
     }
@@ -219,8 +210,6 @@ private fun MenuRow(
 private val GroupTints = listOf(Color(0xFF9FB3FF), Color(0xFFD7A8FF), Color(0xFF8FD6B4))
 private val Side = 14.dp
 private val Gap = 8.dp
-private val BlockGap = 5.dp
-private val BlockCorner = 18.dp
 private val TileHeight = 70.dp
 private val TileCorner = 16.dp
 private val Circle = 58.dp
