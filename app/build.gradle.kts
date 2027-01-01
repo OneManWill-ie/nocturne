@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,13 @@ plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
 }
+
+// The release key is kept outside the repository; tools/new-release-key.ps1 makes it.
+val signingDetails =
+    file(
+        providers.gradleProperty("nocturne.signing").orNull
+            ?: "${System.getProperty("user.home")}/.nocturne/signing.properties",
+    )
 
 android {
     namespace = "dev.nocturne.player"
@@ -18,14 +27,26 @@ android {
         versionName = "0.8.2"
     }
 
+    signingConfigs {
+        if (signingDetails.isFile) {
+            create("release") {
+                val details = Properties().apply { signingDetails.inputStream().use(::load) }
+                storeFile = signingDetails.resolveSibling(details.getProperty("storeFile"))
+                storePassword = details.getProperty("password")
+                keyAlias = details.getProperty("keyAlias")
+                keyPassword = details.getProperty("password")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // The build that goes on the phone: optimised, and signed with the debug key so it
-            // installs over earlier builds without losing the library. Debug builds run Compose
-            // interpreted and lag badly with a large queue.
+            // The build that goes on the phone: optimised, as debug builds run Compose
+            // interpreted and lag badly with a large queue. Without the release key (a
+            // fresh clone) it is signed with the debug key, so that it still builds.
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

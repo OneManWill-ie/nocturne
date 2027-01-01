@@ -66,9 +66,10 @@ JDK 17 to 21 and the Android SDK. `gradle.properties` points
 
 The installable file is `app/build/outputs/apk/release/app-release.apk`.
 
-Release builds are signed with the debug key of the machine that builds them.
-Publish releases from the same machine every time (and raise `versionCode`),
-or nobody can update without uninstalling first.
+Release builds are signed with the key in `.nocturne` in your user folder, made
+once with `tools/new-release-key.ps1`. Without one they are signed with the
+machine's debug key. Publish releases with the same key every time (and raise
+`versionCode`), or nobody can update without uninstalling first.
 
 ## Layout
 
