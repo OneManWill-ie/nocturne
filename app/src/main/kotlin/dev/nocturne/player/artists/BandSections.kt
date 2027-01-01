@@ -76,7 +76,7 @@ fun LazyListScope.memberActivity(
     rows: BandRows,
 ) {
     if (activity.isEmpty()) return
-    item(key = "activity") { SectionTitle("Other activity from this group's members:") }
+    item(key = "activity") { SectionTitle("Other work by this group's members:") }
     for (one in activity) {
         val person = one.member.name
         item(key = "activity:$person") { MemberHeading(one.member, rows) }

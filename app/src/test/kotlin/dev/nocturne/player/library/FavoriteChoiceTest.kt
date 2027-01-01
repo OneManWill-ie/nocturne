@@ -6,7 +6,7 @@ import org.junit.Test
 class FavoriteChoiceTest {
     @Test
     fun theWordSaysWhatTappingWillDo() {
-        assertEquals("Favorite", favoriteChoice(isFavorite = false) {}.word)
-        assertEquals("Unfavorite", favoriteChoice(isFavorite = true) {}.word)
+        assertEquals("Favourite", favoriteChoice(isFavorite = false) {}.word)
+        assertEquals("Unfavourite", favoriteChoice(isFavorite = true) {}.word)
     }
 }

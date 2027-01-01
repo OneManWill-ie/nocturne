@@ -5,7 +5,7 @@ object NameOrder {
     /** The leading words that can be passed over. */
     val words = listOf("The", "A", "An")
 
-    /** Those being passed over: with "The", "The Beatles" sorts, and is lettered, under B. */
+    /** Those being passed over: with "The", "The Signals" sorts, and is lettered, under S. */
     @Volatile
     var skipped: Set<String> = emptySet()
 

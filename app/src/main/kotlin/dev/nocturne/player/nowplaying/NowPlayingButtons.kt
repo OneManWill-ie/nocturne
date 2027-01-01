@@ -21,7 +21,7 @@ fun FavoriteButton(
     IconButton(onClick = { onFavorite(listOf(track), !track.favorite) }) {
         Icon(
             if (track.favorite) Glyphs.Heart else Glyphs.HeartOutline,
-            contentDescription = if (track.favorite) "Remove from favorites" else "Add to favorites",
+            contentDescription = if (track.favorite) "Remove from favourites" else "Add to favourites",
             tint =
                 if (track.favorite) {
                     MaterialTheme.colorScheme.primary

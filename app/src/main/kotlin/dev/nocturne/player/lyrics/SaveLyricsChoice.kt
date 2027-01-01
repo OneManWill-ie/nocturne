@@ -38,7 +38,8 @@ fun saveLyricsChoice(
     val saveAs = rememberLyricSettings().saveAs
     val retimed = LyricDrafts.of(track.path)?.kind == DraftKind.Retimed
     if (!can) return null
-    return MenuChoice(Glyphs.Note, "Save lyrics", detail = if (retimed) "Where they came from" else whereTo(saveAs)) {
+    val detail = if (retimed) "Back where they came from" else whereTo(saveAs)
+    return MenuChoice(Glyphs.Note, "Save lyrics", detail = detail) {
         menus.playing = null
         menus.savingLyrics = track
     }

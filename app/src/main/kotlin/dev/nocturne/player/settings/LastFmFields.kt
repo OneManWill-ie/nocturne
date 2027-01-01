@@ -44,15 +44,15 @@ fun LastFmFields(
     FormatField("Album", formats.album) { change(formats.copy(album = it)) }
     FormatField("Title", formats.title, TagFormats.TITLE) { change(formats.copy(title = it)) }
     FormatField("MusicBrainz track id", formats.mbid) { change(formats.copy(mbid = it)) }
-    FormatField("Skip when this is non-empty", formats.skip, presets = skipPresets) {
+    FormatField("Skip songs where this isn't empty", formats.skip, presets = skipPresets) {
         change(formats.copy(skip = it))
     }
     SettingNote("To skip only some values, use %tag=value%, such as %genre=podcast% or %rating=1%.", note)
     Preview(account)
-    SettingSwitch("Of several artists, send only the first", account.firstArtistOnly) {
+    SettingSwitch("Send only the first artist", account.firstArtistOnly) {
         save(account.copy(firstArtistOnly = it))
     }
-    TextButton(onClick = { change(TagFormats()) }) { Text("Reset to the usual") }
+    TextButton(onClick = { change(TagFormats()) }) { Text("Reset to defaults") }
 }
 
 /** One format, typed freely or picked from the common ones. */

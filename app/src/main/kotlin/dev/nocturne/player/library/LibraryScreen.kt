@@ -353,7 +353,7 @@ private fun EmptyLibrary(
 // Not "page": earlier builds kept a number under that name.
 private const val PAGE_KEY = "page_name"
 internal const val NOTHING_MATCHES = "Nothing here matches the filter."
-private const val NO_FAVORITES = "No favorites yet. Long-press a song, or tap the heart while it plays."
+private const val NO_FAVORITES = "No favourites yet. Long-press a song, or tap the heart while it plays."
 private const val NO_PLAYLISTS = "No .m3u or .m3u8 files found in the Music folder."
 private val ScreenPadding = 16.dp
 private val TabEdge = 4.dp

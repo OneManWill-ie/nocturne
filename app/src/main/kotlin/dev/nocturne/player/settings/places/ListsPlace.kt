@@ -52,7 +52,7 @@ private fun tabsAndSorting() =
             listOf(
                 live("Open folders one level at a time", { BrowseFolders.levels }, BrowseFolders::set),
                 live(
-                    "Keep search's switched-off kinds for next time",
+                    "Remember what you leave out of search",
                     { SearchFilters.remembered },
                     SearchFilters::set,
                 ),
@@ -105,7 +105,7 @@ private fun albumPage() =
         Place.Lists,
         "Album page",
         listOf(
-            live("Head an album's discs with their names, where tagged", { DiscTitles.shown }, DiscTitles::set),
+            live("Show disc names as headings, where tagged", { DiscTitles.shown }, DiscTitles::set),
             link("Songs in parts", DetailKind.SongParts, "Group a long song's parts on album pages"),
             live(
                 "Don't repeat the album artist under songs on an album page",

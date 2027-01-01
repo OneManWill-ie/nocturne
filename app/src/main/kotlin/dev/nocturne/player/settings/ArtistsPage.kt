@@ -40,17 +40,17 @@ fun ArtistsPage(onBack: () -> Unit) {
     }
     SettingsColumn("Multiple artists", onBack) {
         SettingNote(
-            "Some files name several artists in one tag, such as \"Ed; Sam\" or \"Ed / Sam\". Tick the " +
+            "Some files name several artists in one tag, such as \"Alex; Sam\" or \"Alex / Sam\". Tick the " +
                 "marks your files put between names, and each artist is listed on their own.",
             Modifier.padding(SettingSide, Space),
         )
         SettingNote(
-            "Only tick a mark if it isn't part of a name you have: ticking & would turn " +
-                "\"Simon & Garfunkel\" into two artists.",
+            "Only tick a mark if it isn't part of a name you have: ticking & would split a name " +
+                "like \"Bright & Early\" in two.",
             Modifier.padding(SettingSide, Space),
         )
         SectionTitle("Split names at")
-        AlwaysRow("Semicolon  ;", "Always, as are artist tags repeated in a file")
+        AlwaysRow("Semicolon  ;", "Always split here, as are artist tags repeated in a file")
         for (mark in Usual + (chosen - Usual.toSet()).sorted()) {
             MarkRow(mark, mark in chosen) { on -> save(if (on) chosen + mark else chosen - mark) }
         }
@@ -61,7 +61,7 @@ fun ArtistsPage(onBack: () -> Unit) {
             shownArtistMark = it
         }
         SettingNote(
-            "In the notification this shows from the next song you queue.",
+            "The notification picks this up from the next song you queue.",
             Modifier.padding(SettingSide, Space),
         )
     }

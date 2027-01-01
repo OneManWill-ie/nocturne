@@ -19,7 +19,7 @@ import dev.nocturne.player.ui.Glyphs
 
 /** The short list the settings open on: each a place to look. */
 enum class Place(val title: String, val detail: String, val icon: ImageVector, val tint: Color) {
-    Library("Library and files", "Folder, scanning, tags, favorites", Glyphs.Folder, Color(0xFF9FB3FF)),
+    Library("Library and files", "Folder, scanning, tags, favourites", Glyphs.Folder, Color(0xFF9FB3FF)),
     Look("Look", "Colours, background, menus, widgets", Glyphs.Colour, Color(0xFFF2A7C3)),
     Lists("Lists and pages", "Tabs, sorting, artist and album pages", Glyphs.Queue, Color(0xFF8FD6B4)),
     Pictures("Pictures and band info", "Logos, icons, members", Glyphs.Picture, Color(0xFFE8C37A)),

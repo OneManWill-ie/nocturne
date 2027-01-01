@@ -24,7 +24,7 @@ fun artistsBesides(
 /** Stands for "feat.", "ft." and "featuring" among the separators. */
 const val FEATURING = "feat."
 
-// The full stop keeps "Little Feat" whole.
+// The full stop keeps a name ending in "Feat" whole.
 private const val FEAT_WORDS = """(?:feat\.|ft\.|featuring(?=\s))\s*"""
 
 // "(feat. B)" or "[ft. B]": the guest is what's inside, brackets within it and all.

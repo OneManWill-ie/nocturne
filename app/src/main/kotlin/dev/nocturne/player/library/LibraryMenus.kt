@@ -142,8 +142,8 @@ fun favoriteChoice(
     run: () -> Unit,
 ) = MenuChoice(
     if (isFavorite) Glyphs.Heart else Glyphs.HeartOutline,
-    if (isFavorite) "Remove from favorites" else "Add to favorites",
-    if (isFavorite) "Unfavorite" else "Favorite",
+    if (isFavorite) "Remove from favourites" else "Add to favourites",
+    if (isFavorite) "Unfavourite" else "Favourite",
     lit = isFavorite,
     run = run,
 )

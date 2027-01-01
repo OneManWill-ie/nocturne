@@ -57,7 +57,7 @@ private fun Matching(
         TagBox("Pattern (regular expression)", settings.pattern) { save(settings.copy(pattern = it)) }
         val advice =
             if (isUsablePattern(settings.pattern)) {
-                "What it matches is taken off the name; its first group is where the word is looked for."
+                "The match is removed from the name, and the version word is looked for in its first group."
             } else {
                 "That isn't a regular expression yet, so nothing is grouped."
             }

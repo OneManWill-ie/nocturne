@@ -21,8 +21,8 @@ import java.io.File
 
 /** The ways a group of parts can be drawn. */
 enum class PartsLook(val label: String, val detail: String) {
-    Bracket("Bracket", "The parts set in, with a thin bracket beside them"),
-    Panel("Soft panel", "The parts together on a faint card, closer together"),
+    Bracket("Bracket", "Parts indented, with a thin bracket beside them"),
+    Panel("Soft panel", "Parts closer together on a faint card"),
 }
 
 /** Whether a long song's parts are grouped on album pages, how, and the tags that name them. */

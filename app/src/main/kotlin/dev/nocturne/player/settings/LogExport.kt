@@ -50,7 +50,7 @@ internal fun ExportLogs(title: String) {
                 Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
             }
         }
-    Setting(title, "The last few hours, to a file. It names the songs played.") {
+    Setting(title, "Save the last few hours to a file. It includes the names of songs played.") {
         save.launch("nocturne-log-${LocalDate.now()}.txt")
     }
 }

@@ -74,7 +74,7 @@ private fun MoreButton(
         BarButton(Glyphs.More, "More", Modifier.fillMaxWidth()) { open = true }
         val favorites =
             listOf(true, false).map { favorite ->
-                val label = if (favorite) "Add to favorites" else "Remove from favorites"
+                val label = if (favorite) "Add to favourites" else "Remove from favourites"
                 PopItem(label, if (favorite) Glyphs.Heart else Glyphs.HeartOutline) {
                     actions.track.setFavorite(selection.tracks, favorite)
                     selection.clear()

@@ -46,7 +46,7 @@ internal fun VersionWordsPage(
 ) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
-        BackRow(onBack, "Version words", "The highest one an album has is shown")
+        BackRow(onBack, "Version words", "An album shows its version highest in this list")
         AddWord { save(settings.adding(it)) }
         SettingNote(
             "\"Original\" is the album with no version in its name.",

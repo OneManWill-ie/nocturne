@@ -13,7 +13,7 @@ data class ParsedTags(
     val album: String? = null,
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
-    /** The disc's own title, as "Juggernaut: Alpha". */
+    /** The disc's own title, as "Part One: Departure". */
     val discName: String? = null,
     val year: Int? = null,
     val genre: String? = null,

@@ -109,8 +109,8 @@ private fun OwnTitle(
     SectionTitle("The song's own title")
     FormatField("Its tag", choices.title, TitleChoices.TITLE, titlePresets) { save(choices.copy(title = it)) }
     SettingNote(
-        "It goes beside a big title taken from another tag, unless there's a tag to go there. " +
-            "Where both of those are big ones, the original leads.",
+        "When a translated or original title is the big one, this sits beside it, unless another " +
+            "tag is set to go there. If both are set as the big title, the original wins.",
         Modifier.padding(SettingSide, 0.dp),
     )
 }
@@ -122,7 +122,7 @@ private fun TitleTiming(
 ) {
     SectionTitle("When the grey one shows")
     PageChoices(TitleWhen.entries, choices.showWhen, { it.label }) { save(choices.copy(showWhen = it)) }
-    FormatField("Only if this is non-empty", choices.onlyIf, presets = onlyPresets) {
+    FormatField("Only when this tag isn't empty", choices.onlyIf, presets = onlyPresets) {
         save(choices.copy(onlyIf = it))
     }
 }

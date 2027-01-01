@@ -20,7 +20,7 @@ fun BandsPage(onBack: () -> Unit) {
                 "as in \"Jane Doe|drums|2014–2018, 2020–present\".",
             note,
         )
-        SettingSwitch("Members' other activity", settings.otherActivity, settings.on) {
+        SettingSwitch("Members' other work", settings.otherActivity, settings.on) {
             BandChoices.set(context, settings.copy(otherActivity = it))
         }
         SettingNote("What else they've done, at the bottom of artist and album pages.", note)

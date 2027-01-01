@@ -59,9 +59,9 @@ private fun files() =
 private fun tags() =
     SettingSection(
         Place.Library,
-        "Tags and favorites",
+        "Tags and favourites",
         listOf(
-            link("Favorites", DetailKind.Favorites, "Which list the heart goes by") {
+            link("Favourites", DetailKind.Favorites, "Which playlist the heart button uses") {
                 val key = LocalSettingsHost.current.actions.playlists.favoritesKey
                 key?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Kept in Nocturne"
             },

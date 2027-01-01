@@ -77,7 +77,7 @@ fun CustomiseSheet(
                 }
                 SettingDivider()
             }
-            SettingLink("All these settings") { host.open(DetailKind.SettingsPlace, screen.all) }
+            SettingLink("Open settings") { host.open(DetailKind.SettingsPlace, screen.all) }
         }
     }
 }

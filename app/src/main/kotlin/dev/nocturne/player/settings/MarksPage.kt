@@ -27,7 +27,7 @@ fun MarksPage(onBack: () -> Unit) {
     val save = store::save
     val note = Modifier.padding(SettingSide, 4.dp)
     SettingsColumn("Title marks", onBack) {
-        SettingNote("A tag box takes several names, with commas between.", note)
+        SettingNote("To list more than one tag in a box, separate them with commas.", note)
         SectionTitle("Explicit")
         SettingSwitch("Show E after explicit songs", choices.explicit) { save(choices.copy(explicit = it)) }
         if (choices.explicit) RuleFields(choices.explicitRule) { save(choices.copy(explicitRule = it)) }
@@ -45,7 +45,7 @@ private fun InstrumentalWays(
     choices: MarkChoices,
     save: (MarkChoices) -> Unit,
 ) {
-    SettingNote("A song counts if any of these says so.", Modifier.padding(SettingSide, 4.dp))
+    SettingNote("A song counts as instrumental if any of these is true.", Modifier.padding(SettingSide, 4.dp))
     SettingSwitch("Its lyrics say \"instrumental\"", choices.byLyrics) { save(choices.copy(byLyrics = it)) }
     SettingSwitch("Its title says (Instrumental)", choices.byTitle) { save(choices.copy(byTitle = it)) }
     SettingSwitch("A tag says so", choices.byTag) { save(choices.copy(byTag = it)) }

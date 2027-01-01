@@ -126,7 +126,7 @@ private fun SleepForm(
             color = MaterialTheme.colorScheme.onSurface,
         )
         SleepDial(choices.minutes) { onChange(choices.copy(minutes = it)) }
-        TickLine("Play last song to end", choices.finishSong) { onChange(choices.copy(finishSong = it)) }
+        TickLine("Let the last song finish", choices.finishSong) { onChange(choices.copy(finishSong = it)) }
     }
 }
 

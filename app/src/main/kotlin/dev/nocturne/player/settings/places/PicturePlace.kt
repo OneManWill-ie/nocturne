@@ -66,7 +66,7 @@ private fun logos() =
                 only = ::named,
             ),
             logo.switch(
-                "Narrow logos up beside the back arrow",
+                "Move narrow logos up beside the back arrow",
                 Field({ it.raise }) { s, v -> s.copy(raise = v) },
                 "On an artist's page, for a logo that wouldn't run into the arrow there.",
                 only = ::named,
@@ -90,7 +90,7 @@ private fun severalLogos() =
                 only = ::named,
             ),
             logo.text(
-                "Names for the others",
+                "File names for extra logos",
                 Field({ it.more }) { s, v -> s.copy(more = v) },
                 "{n} counts from 2: $MORE_LOGOS finds logo2.png, logo3.png beside logo.png.",
                 only = ::several,
@@ -193,7 +193,7 @@ private fun searching() =
             picture.text(
                 "Search the web with",
                 Field({ it.searchAddress }) { s, v -> s.copy(searchAddress = v) },
-                "An https address with {q} where the words go. Emptied, Google Images is used.",
+                "An https address with {q} where the search words go. Leave it empty to use Google Images.",
             ),
         ),
     )

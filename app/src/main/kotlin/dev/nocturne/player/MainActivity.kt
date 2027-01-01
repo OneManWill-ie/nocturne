@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
         if (shelf.favoritesKey == null) {
             lifecycleScope.launch { tracks.forEach { dao.setFavorite(it.id, favorite) } }
         } else if (!shelf.setInFavorites(tracks, favorite)) {
-            val message = "Your favorites playlist can't be found. Choose it again in Settings."
+            val message = "Your favourites playlist can't be found. Choose it again in Settings."
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }

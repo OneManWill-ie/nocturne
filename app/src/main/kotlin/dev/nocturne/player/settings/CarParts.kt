@@ -72,7 +72,7 @@ private fun connectLabel(choice: OnConnect): String =
 
 private fun connectDetail(choice: OnConnect): String =
     when (choice) {
-        OnConnect.Nothing -> "Nocturne waits to be asked"
+        OnConnect.Nothing -> "Nothing plays until you press play"
         OnConnect.Show -> "The car's screen has it ready, paused"
         OnConnect.Play -> "Carries on where you left off"
     }

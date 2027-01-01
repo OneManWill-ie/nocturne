@@ -22,7 +22,7 @@ import dev.nocturne.player.queue.playAll
 
 /** The library's pages, in swipe order (spec-ui §1). */
 enum class LibraryPage(val title: String) {
-    Favorites("Favorites"),
+    Favorites("Favourites"),
     Playlists("Playlists"),
     Tracks("Tracks"),
     Albums("Albums"),

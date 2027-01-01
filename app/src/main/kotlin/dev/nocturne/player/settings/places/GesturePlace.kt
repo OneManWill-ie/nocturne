@@ -61,14 +61,14 @@ private fun holding() =
 private fun grip() =
     SettingSection(
         Place.Gestures,
-        "The grip down the side of a list",
+        "The scroll handle on lists",
         listOf(
             secondLetter.switch(
-                "Pull the grip out for the second letter",
+                "Pull the scroll handle out for a second letter",
                 whole(),
-                "While dragging the grip, move your finger left to go through CA, CE, CO within the letter. " +
+                "While dragging the handle, move your finger left to go through CA, CE, CO within the letter. " +
                     "The further left you go, the harder it is to slip onto another first letter. " +
-                    "A second bar shows down the left once right out. Move back to carry on as before.",
+                    "Pulled all the way, a second bar appears down the left. Move back to carry on as before.",
             ),
             pulled.choose(
                 "While pulled out, show the letters",

@@ -9,7 +9,7 @@ private val gaps = Regex("\\s+")
 
 /**
  * [text] as searching compares it: lower case, without accents or the marks
- * that join a name, so "acdc" finds AC/DC and "beyonce" finds Beyoncé.
+ * that join a name, so "abxy" finds AB/XY and "zoe" finds Zoë.
  */
 fun foldForSearch(text: String): String =
     Normalizer.normalize(

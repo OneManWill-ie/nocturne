@@ -24,10 +24,10 @@ fun FavoritesPage(
     val shelf = actions.playlists
     LaunchedEffect(Unit) { shelf.reload() }
     val files = state.playlists.orEmpty()
-    SettingsColumn("Favorites", actions.navigator::back) {
+    SettingsColumn("Favourites", actions.navigator::back) {
         SettingNote(
-            "With a playlist chosen, the Favorites tab shows it and the heart adds to and removes " +
-                "from the file itself. Favorites kept in Nocturne are left as they are.",
+            "With a playlist chosen, the Favourites tab shows it and the heart adds to and removes " +
+                "from the file itself. Favourites kept in Nocturne are left as they are.",
             Modifier.padding(horizontal = SettingSide),
         )
         PageChoices<TrackGroup?>(

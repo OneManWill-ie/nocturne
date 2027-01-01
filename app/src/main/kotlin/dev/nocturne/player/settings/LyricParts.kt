@@ -58,12 +58,12 @@ internal fun SwearList() {
         OutlinedTextField(
             value = settings.swears ?: USUAL_SWEARS.joinToString(", "),
             onValueChange = { save(settings.copy(swears = it)) },
-            label = { Text("Words, likeliest first") },
+            label = { Text("Words, most likely first") },
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth().padding(SettingSide, 4.dp),
         )
         if (settings.swears != null) {
-            TextButton(onClick = { save(settings.copy(swears = null)) }) { Text("Use the usual list") }
+            TextButton(onClick = { save(settings.copy(swears = null)) }) { Text("Use the default list") }
         }
     }
 }

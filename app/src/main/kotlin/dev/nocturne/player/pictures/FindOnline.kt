@@ -118,7 +118,7 @@ fun FindOnline(
             keyboardActions = KeyboardActions(onSearch = { go() }),
             trailingIcon = { IconButton(onClick = go) { Icon(Glyphs.Search, contentDescription = "Search") } },
         )
-        Note("The name is sent to the sites searched.")
+        Note("What you search for is sent to each of the sites.")
         when (val now = search) {
             Search.Looking ->
                 Box(Modifier.fillMaxWidth().padding(Side), Alignment.Center) { CircularProgressIndicator() }
@@ -208,7 +208,7 @@ private fun Results(
     if (keyless) {
         Note("fanart.tv has the most. Add your key for it in Settings to search it.")
     }
-    for (source in offers.failed) Note("${source.label} couldn't be asked.")
+    for (source in offers.failed) Note("Couldn't reach ${source.label}.")
     if (offers.found.isEmpty()) Note("Nothing found.")
     if (fetching) Note("Fetching…")
     if (failed) Note("That one couldn't be fetched.")

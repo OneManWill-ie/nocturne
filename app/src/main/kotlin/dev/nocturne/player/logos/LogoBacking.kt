@@ -2,9 +2,9 @@ package dev.nocturne.player.logos
 
 /** What goes behind a logo on an artist page that has no cover picture. */
 enum class LogoBacking(val label: String, val detail: String?) {
-    Brightness("Light or dark", "By how bright the logo is on the whole"),
-    Dark("Dark unless it would vanish", "Light only behind a logo that is nearly all black"),
-    Tinted("A page of its colour", "Colours the page from the logo; a page colour you choose replaces it"),
+    Brightness("Light or dark", "Goes by how bright the logo is overall"),
+    Dark("Mostly dark", "Light only behind a logo that is nearly all black"),
+    Tinted("Colour the whole page", "Takes the colour from the logo; a page colour you choose replaces it"),
     Glow("A glow round dark logos", "The page stays as it is"),
     None("Nothing", null),
 }

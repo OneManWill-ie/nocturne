@@ -13,7 +13,7 @@ import dev.nocturne.player.library.arrange
 enum class NowButton(val title: String) {
     Shuffle("Shuffle"),
     Repeat("Repeat"),
-    Favorite("Favorite"),
+    Favorite("Favourite"),
     Lyrics("Lyrics"),
     Queue("Queue"),
     Sleep("Sleep timer"),

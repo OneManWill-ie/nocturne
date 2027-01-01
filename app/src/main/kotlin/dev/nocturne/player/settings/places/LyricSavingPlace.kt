@@ -24,10 +24,10 @@ private fun saving() =
         listOf(
             remark(
                 "How found lyrics are saved",
-                "Found lyrics are kept inside Nocturne until saved: with the save button beside the menu " +
-                    "while they are on screen, or from that menu. Saving needs \"All files access\". " +
-                    "Lyrics a song already has are only written over by saving a search or a change of " +
-                    "timing, and you are asked first.",
+                "Found lyrics stay inside Nocturne until you save them, with the save button beside the " +
+                    "menu while they are on screen, or from the menu itself. Saving needs \"All files access\". " +
+                    "Lyrics a song already has are only replaced when you save a new search result or a " +
+                    "timing change, and you are asked first.",
             ),
             words.choose(
                 "Save lyrics",

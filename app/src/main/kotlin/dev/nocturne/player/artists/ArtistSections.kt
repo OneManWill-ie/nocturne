@@ -194,7 +194,7 @@ private fun albumChoices(albums: AlbumSort): List<PopItem> =
     listOf(
         PopItem("Albums by year", ticked = !albums.byName) { albums.choose(false, albums.descending) },
         PopItem("Albums by name", ticked = albums.byName) { albums.choose(true, albums.descending) },
-        PopItem("Newest or last first", ticked = albums.descending) {
+        PopItem("Reverse order", ticked = albums.descending) {
             albums.choose(albums.byName, !albums.descending)
         },
     )

@@ -69,12 +69,12 @@ private fun timing() =
             },
             Entry("Reset timing") { name -> ResetTiming(name) },
             words.pick(
-                "A tap of Sooner or Later moves by (ms)",
+                "How far one tap of Sooner or Later moves (ms)",
                 Field({ it.nudgeMs }) { s, v -> s.copy(nudgeMs = v) },
                 NUDGE_STEPS.map { it to "$it" },
             ),
             remark(
-                "Where Sooner and Later are",
+                "Finding Sooner and Later",
                 "The buttons are under lyrics that have been searched for, or after \"Adjust lyric timing\" " +
                     "in the player's menu. Holding one moves a whole second.",
             ),
