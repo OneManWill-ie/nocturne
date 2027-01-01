@@ -28,7 +28,7 @@ enum class Place(val title: String, val detail: String, val icon: ImageVector, v
     Sound("Sound and playback", "ReplayGain, fades, sleep timer", Glyphs.Analysis, Color(0xFFF0A58A)),
     Gestures("Gestures", "Swiping, holding and scrolling", Glyphs.Swipe, Color(0xFFC0D67A)),
     Car("Car, Bluetooth and notification", "What happens when you connect or tap", Glyphs.Car, Color(0xFFA9B4C8)),
-    Accounts("Accounts, backup and logs", "Last.fm, export and import", Glyphs.Globe, Color(0xFFB7B9C4)),
+    Accounts("Accounts, backup and logs", "Last.fm, updates, export and import", Glyphs.Globe, Color(0xFFB7B9C4)),
 }
 
 /** One setting, known by its [title]: it is shown in its place, found by search and lent to Customise. */

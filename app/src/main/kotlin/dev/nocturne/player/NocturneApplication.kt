@@ -7,6 +7,7 @@ import dev.nocturne.playback.log.EventLog
 import dev.nocturne.player.car.AppCarLibrary
 import dev.nocturne.player.files.MediaWatch
 import dev.nocturne.player.settings.applyHeldSettings
+import dev.nocturne.player.update.UpdateJob
 
 /** Started before anything else, so a car that starts playback cold finds its library. */
 class NocturneApplication : Application() {
@@ -19,5 +20,6 @@ class NocturneApplication : Application() {
         applyHeldSettings(this)
         CarLibraries.create = ::AppCarLibrary
         MediaWatch.start(this)
+        UpdateJob.schedule(this)
     }
 }

@@ -29,6 +29,7 @@ internal val SettingsFiles =
         "replaygain",
         "sleep",
         "titles",
+        "updates",
         "widget",
     )
 
@@ -52,6 +53,7 @@ private val staysHere =
             setOf("music_folder", "tags_version", "page_name", "ratings_in_app_only", "asked_all_files") +
             "changed_caught_up",
         "lastfm" to setOf("token", "session_key", "user"),
+        "updates" to setOf("latest", "checked_at", "skipped", "told", "installing"),
         "widget" to setOf("title", "artist", "playing", "path", "place"),
     )
 

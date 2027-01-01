@@ -47,6 +47,7 @@ import dev.nocturne.player.pictures.PictureAssigner
 import dev.nocturne.player.pictures.PictureShelf
 import dev.nocturne.player.playlists.PlaylistShelf
 import dev.nocturne.player.ui.NocturneTheme
+import dev.nocturne.player.update.UpdateNudge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
                             ),
                     )
                     writeGate.Prompt()
+                    UpdateNudge()
                     pictures.Prompt()
                     AllFilesPrompt(hasLibrary = tracks.isNotEmpty() || keeper.status != null)
                 }
